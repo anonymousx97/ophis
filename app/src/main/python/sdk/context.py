@@ -1,0 +1,365 @@
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+from . import _state, screen
+from .errors import ActionFailed, AdapterError, ContextMismatch, ServicePaused
+from .types import Chat, ContextMatch, Message
+
+
+class _WorkingGuard:
+    """Context manager (and callable stop guard) for the working pill overlay."""
+
+    def __init__(self, session_id: str) -> None:
+        self._session_id = session_id
+        self._stopped = False
+
+    def __call__(self) -> None:
+        if self._stopped:
+            return
+        self._stopped = True
+        _state.get_bridge().ctxStopWorking(self._session_id)
+
+    def __enter__(self) -> _WorkingGuard:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self()
+
+
+class NotifyHandle:
+    def __init__(self, notif_id: str, ctx: Context) -> None:
+        self.id = notif_id
+        self._ctx = ctx
+
+    def edit(self, text: str, clear_input: bool = False, mark_done: bool = False) -> NotifyHandle:
+        self._ctx.notify(text, clear_input=clear_input, mark_done=mark_done, edit_id=self.id)
+        return self
+
+    def __str__(self) -> str:
+        return self.id
+
+
+def _encode_reply(reply: Message | dict[str, Any] | None) -> str | None:
+    if reply is None:
+        return None
+    msg = Message.from_reply_dict(reply)
+    if msg is None:
+        raise ActionFailed(action="send", reason="invalid_reply")
+    return json.dumps(msg.to_reply_dict(), ensure_ascii=False)
+
+
+class Context:
+    """Base app-agnostic command context.
+
+    App adapters under `adapters/<package>.py` subclass `Context` to override
+    `read_messages()`, `find_messages()`, `scroll()`, and `reply_to()`.
+    """
+
+    def __init__(self, meta: dict[str, Any], module_id: str) -> None:
+        self._module_id = module_id
+        self._acted = False
+        self.id: str = str(meta["id"])
+        self.package: str = str(meta["package"])
+        self.cmd: str = str(meta["cmd"])
+        self.prefix: str = str(meta.get("prefix") or "")
+        self.suffix: str | None = meta.get("suffix")
+        self.trigger: str = str(meta.get("trigger") or (self.prefix + self.cmd))
+        self.before: str = str(meta.get("before") or "")
+        self.after: str = str(meta.get("after") or "")
+        self.chat: Chat = Chat.from_dict(meta.get("chat"), package=self.package, ctx=self)
+        self.reply_to_message: Message | None = Message.from_reply_dict(
+            meta.get("reply"),
+            chat=self.chat,
+            ctx=self,
+        )
+        self.is_reply: bool = bool(meta.get("is_reply", False)) or self.reply_to_message is not None
+        args_text = str(meta.get("text") or "")
+        raw_text = str(meta["raw"]) if meta.get("raw") is not None else args_text
+        self.message: Message = Message(
+            text=raw_text,
+            input=args_text,
+            chat=self.chat,
+            reply_to_message=self.reply_to_message,
+            _ctx=self,
+        )
+        self.dump: screen.Snapshot | None = screen.parse_snapshot(meta.get("dump"))
+
+    @property
+    def acted(self) -> bool:
+        return self._acted
+
+    @property
+    def paused(self) -> bool:
+        return bool(_state.get_bridge().isPaused())
+
+    @property
+    def context_changed(self) -> bool:
+        return bool(_state.get_bridge().isContextChanged(self.id))
+
+    @property
+    def text(self) -> str:
+        """Raw text including the command trigger."""
+        return self.message.text
+
+    @property
+    def input(self) -> str:
+        """Command arguments without the trigger."""
+        return self.message.input
+
+    @property
+    def filtered(self) -> str:
+        """Command arguments without the trigger and leading-line flags."""
+        return self.message.filtered
+
+    @property
+    def text_list(self) -> list[str]:
+        """Raw text split in full via str.split()."""
+        return self.message.text_list
+
+    @property
+    def flags(self) -> list[str]:
+        return self.message.flags
+
+    def get_flag_value(self, flag: str) -> str | None:
+        return self.message.get_flag_value(flag)
+
+    @property
+    def reply_text(self) -> str:
+        return self.reply_to_message.text if self.reply_to_message is not None else ""
+
+    @property
+    def reply_text_list(self) -> list[str]:
+        return self.reply_to_message.text_list if self.reply_to_message is not None else []
+
+    @property
+    def chat_id(self) -> str | None:
+        return self.chat.key
+
+    @property
+    def task_id(self) -> str:
+        return f"{self.chat.key or self.package}-{self.id}"
+
+    def invoke(
+        self,
+        method_name: str,
+        *args: Any,
+        action: str = "",
+        mutates: bool = False,
+        check_paused: bool = True,
+        check_context: bool = False,
+    ) -> Any:
+        """Centralized bridge invocation for Context methods; always raises SdkError on failure."""
+        act = action or method_name
+        if check_paused and self.paused:
+            raise ServicePaused(action=act, cmd=self.cmd, chat=self.chat)
+        if check_context and self.context_changed:
+            raise ContextMismatch(action=act, cmd=self.cmd, chat=self.chat, reason="context_changed")
+        if mutates:
+            self._acted = True
+        return _state.invoke(method_name, *args, action=act)
+
+    def __str__(self) -> str:
+        data = {
+            "id": self.id,
+            "package": self.package,
+            "cmd": self.cmd,
+            "prefix": self.prefix,
+            "suffix": self.suffix,
+            "trigger": self.trigger,
+            "text": self.text,
+            "input": self.input,
+            "before": self.before,
+            "after": self.after,
+            "chat": self.chat.to_dict(),
+            "chat_id": self.chat_id,
+            "task_id": self.task_id,
+            "is_reply": self.is_reply,
+            "reply_to_message": (self.reply_to_message.to_dict() if self.reply_to_message is not None else None),
+            "dump": f"<Snapshot count={self.dump.count}>" if self.dump is not None else None,
+        }
+        return json.dumps(data, indent=2, ensure_ascii=False, default=str)
+
+    def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
+        return self.invoke(
+            "ctxInsert",
+            self._module_id,
+            self.id,
+            str(text),
+            bool(clear_input),
+            bool(mark_done),
+            action="insert",
+            mutates=True,
+        )
+
+    def send(
+        self,
+        text: str,
+        clear_input: bool = False,
+        mark_done: bool = False,
+        reply: Message | dict[str, Any] | None = None,
+    ) -> Any:
+        reply_json = _encode_reply(reply)
+        return self.invoke(
+            "ctxSend",
+            self._module_id,
+            self.id,
+            str(text),
+            bool(clear_input),
+            bool(mark_done),
+            reply_json,
+            action="send",
+            mutates=True,
+        )
+
+    def notify(
+        self,
+        text: str,
+        clear_input: bool = False,
+        mark_done: bool = False,
+        edit_id: NotifyHandle | str | None = None,
+    ) -> NotifyHandle:
+        raw_edit = edit_id.id if isinstance(edit_id, NotifyHandle) else edit_id
+        notif_id = self.invoke(
+            "ctxNotify",
+            self._module_id,
+            self.id,
+            str(text),
+            bool(clear_input),
+            bool(mark_done),
+            raw_edit,
+            action="notify",
+            mutates=True,
+            check_paused=bool(clear_input),
+        )
+        if not notif_id:
+            raise ActionFailed(action="notify", cmd=self.cmd, chat=self.chat, reason="notify_failed")
+        return NotifyHandle(str(notif_id), self)
+
+    def clear_input(self) -> bool:
+        return bool(self.invoke("ctxClearInput", self._module_id, self.id, action="clear_input", mutates=True))
+
+    def set_text(self, text: str, undo_text: str | None = None) -> bool:
+        return bool(
+            self.invoke(
+                "ctxSetText",
+                self._module_id,
+                self.id,
+                str(text),
+                undo_text,
+                action="set_text",
+                mutates=True,
+            )
+        )
+
+    def paste(self, keep_prefix: str = "", undo_text: str | None = None) -> bool:
+        return bool(
+            self.invoke(
+                "ctxPaste",
+                self._module_id,
+                self.id,
+                str(keep_prefix),
+                undo_text,
+                action="paste",
+                mutates=True,
+            )
+        )
+
+    def undo(self, current_text: str = "") -> bool:
+        return bool(
+            self.invoke(
+                "ctxUndo",
+                self._module_id,
+                self.id,
+                str(current_text),
+                action="undo",
+                mutates=True,
+            )
+        )
+
+    def fg(self, preceding_text: str = "") -> Any:
+        return self.invoke(
+            "ctxFg",
+            self._module_id,
+            self.id,
+            str(preceding_text),
+            action="fg",
+            mutates=True,
+        )
+
+    def working(self, label: str = "Working…") -> _WorkingGuard:
+        _state.get_bridge().ctxWorking(self.id, str(label))
+        return _WorkingGuard(self.id)
+
+    def stop_working(self) -> None:
+        _state.get_bridge().ctxStopWorking(self.id)
+
+    def is_same_chat(self) -> ContextMatch:
+        raw = self.invoke(
+            "ctxIsSameChat",
+            self._module_id,
+            self.id,
+            action="is_same_chat",
+            check_paused=False,
+        )
+        return ContextMatch.from_raw(raw)
+
+    def snapshot(
+        self,
+        raw: bool = False,
+        tree: bool = False,
+        max_nodes: int = 600,
+        max_depth: int = 40,
+        include_ref: bool = True,
+    ) -> screen.Snapshot:
+        return screen.snapshot(
+            raw=raw,
+            tree=tree,
+            max_nodes=max_nodes,
+            max_depth=max_depth,
+            expected_package=self.package,
+            include_ref=include_ref,
+        )
+
+    # ---- App-specific hooks (overridden by adapters/<package>.py) ----
+
+    def _no_adapter(self, hook: str) -> AdapterError:
+        return AdapterError(
+            action=hook,
+            cmd=self.cmd,
+            chat=self.chat,
+            reason=f"not_implemented_for_{self.package}",
+        )
+
+    def read_messages(self, snap: screen.Snapshot | None = None) -> list[Message]:
+        raise self._no_adapter("read_messages")
+
+    def scroll(self, steps: int = 3, direction: str = "backward") -> Iterator[screen.Snapshot]:
+        raise self._no_adapter("scroll")
+
+    def find_messages(
+        self,
+        query: str | None = None,
+        *,
+        limit: int | None = None,
+        search_limit: int = 50,
+        scroll: bool = True,
+        regex: bool = False,
+        budget_ms: int | None = None,
+    ) -> Iterator[Message]:
+        raise self._no_adapter("find_messages")
+
+    def find_message(self, query: str | None = None, **kwargs: Any) -> Message | None:
+        kwargs["limit"] = 1
+        return next(self.find_messages(query, **kwargs), None)
+
+    def reply_to(
+        self,
+        message: Message,
+        text: str,
+        clear_input: bool = False,
+        mark_done: bool = False,
+    ) -> Any:
+        raise self._no_adapter("reply_to")

@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from . import _state
+from .errors import ActionFailed
+
+MAX_BUTTONS = 3
+
+
+@dataclass(frozen=True)
+class DialogButton:
+    label: str
+    id: str | None = None
+    primary: bool = False
+
+
+def show_dialog(
+    title: str,
+    body: str = "",
+    *,
+    subtitle: str | None = None,
+    details: str | None = None,
+    buttons: list[DialogButton | tuple[str, str] | str] | None = None,
+    timeout_ms: int = 30_000,
+    cancelable: bool = True,
+) -> str | None:
+    """Show a generic overlay dialog and return the chosen button id (or None if cancelled)."""
+    btn_specs: list[dict[str, Any]] = []
+    if buttons:
+        for idx, raw_btn in enumerate(buttons[:MAX_BUTTONS]):
+            if isinstance(raw_btn, DialogButton):
+                label = str(raw_btn.label).strip()
+                btn_id = str(raw_btn.id or f"btn_{idx}").strip()
+                primary = bool(raw_btn.primary)
+            elif isinstance(raw_btn, tuple) and len(raw_btn) == 2:
+                label = str(raw_btn[0]).strip()
+                btn_id = str(raw_btn[1]).strip()
+                primary = False
+            elif isinstance(raw_btn, str):
+                label = raw_btn.strip()
+                btn_id = label.lower().replace(" ", "_") or f"btn_{idx}"
+                primary = False
+            else:
+                raise ActionFailed(action="show_dialog", reason="invalid_button")
+            if not label or not btn_id:
+                raise ActionFailed(action="show_dialog", reason="invalid_button")
+            btn_specs.append({"id": btn_id, "label": label, "primary": primary})
+    else:
+        btn_specs = [{"id": "ok", "label": "OK", "primary": True}]
+
+    spec: dict[str, Any] = {
+        "title": str(title),
+        "subtitle": str(subtitle) if subtitle is not None else None,
+        "body": str(body),
+        "details": str(details) if details is not None else None,
+        "buttons": btn_specs,
+        "timeout_ms": int(timeout_ms),
+        "cancelable": bool(cancelable),
+    }
+    scope = _state.get_scope()
+    choice = _state.invoke(
+        "showDialog",
+        scope.module_id,
+        json.dumps(spec, ensure_ascii=False),
+        action="show_dialog",
+        check_paused=True,
+    )
+    return str(choice) if choice else None
+
+
+def default_confirm_send(
+    trigger: str,
+    text: str,
+    chat_label: str,
+    reply_json: str | None = None,
+) -> str:
+    """Generic fallback send confirmation prompt when an app has no custom adapter."""
+    details = None
+    if reply_json:
+        try:
+            rep = json.loads(reply_json) if isinstance(reply_json, str) else reply_json
+            if isinstance(rep, dict):
+                snippet = str(rep.get("snippet") or rep.get("text") or "").strip()
+                sender = str(rep.get("sender") or rep.get("from_user") or "").strip()
+                if snippet:
+                    details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
+        except Exception:
+            pass
+    choice = show_dialog(
+        title=f"{trigger} wants to send",
+        subtitle=f"In: {chat_label}" if chat_label else None,
+        body=text,
+        details=details,
+        buttons=[
+            DialogButton("Reject", id="reject"),
+            DialogButton("Insert only", id="insert"),
+            DialogButton("Allow", id="allow", primary=True),
+        ],
+    )
+    return choice if choice in ("allow", "insert", "reject") else "reject"

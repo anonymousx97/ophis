@@ -1,0 +1,15 @@
+package com.anonymousx97.ophis.model
+
+import androidx.compose.runtime.Immutable
+
+enum class CommandType {
+    TEXT_REPLACER
+}
+
+@Immutable
+data class Command(
+    val trigger: String,
+    val prompt: String,
+    val isBuiltIn: Boolean = false,
+    val type: CommandType = CommandType.TEXT_REPLACER
+)

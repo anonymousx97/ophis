@@ -1,0 +1,17 @@
+Ophis is an offline-first, sandboxed Python 3.13 Accessibility bot for Android powered by Chaquopy 17.2.0 (arm64-v8a).
+
+It runs hot-loadable flat .py plugins, standalone scheduled/event-driven tasks, editable per-app adapters, and an in-app Python REPL console — with no AI SDKs, API keys, or cloud telemetry.
+
+Features:
+
+• Embedded Python 3.13 engine (Chaquopy 17.2.0, arm64-v8a) with sync and async handlers
+• Magisk-style flat .py plugins editable in-app or via any SAF file manager under python/
+• Standalone Tasks with AlarmManager scheduling (cron, every, after, at) and system/app events
+• Editable app adapters (bundled: com.whatsapp.py) with chat fingerprinting and reply handling
+• RAM-first media handles (MemStore), ACTION_SEND receiver, and confined external storage (sdk.storage)
+• Built-in commands: .ping, .py, .dump, .now, .undo, .copy, .cut, .paste, .replace
+• In-app REPL console, 3s delayed dump, and optional loopback-only Dev Mode (127.0.0.1, default OFF, bearer token)
+• Kotlin-enforced security: Global Pause + Quick Settings tile, opt-in App Allowlist, isPassword blocking/redaction, and per-action confirmation before auto-send
+• AMOLED dark and light Material 3 theme
+
+Based on SwiftSlate by Musheer Alam.

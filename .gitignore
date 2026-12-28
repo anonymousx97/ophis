@@ -1,0 +1,45 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Android Studio 3.2
+/.idea/codeStyles
+/.idea/gradle.xml
+/.idea/misc.xml
+
+# Mac
+.DS_Store
+
+app/build
+app/release
+release.keystore
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+secret.properties
+.env
+.env.*
+dumps/
+*.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/

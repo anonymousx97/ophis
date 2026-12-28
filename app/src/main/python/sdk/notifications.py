@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from . import _state
+from .errors import ActionFailed
+
+MAX_BUTTONS = 3
+
+_lock = threading.RLock()
+_next_id = 10_000
+_callbacks: dict[str, dict[str, Any]] = {}
+
+
+@dataclass(frozen=True)
+class NotificationButton:
+    label: str
+    callback: Callable[[], Any]
+    id: str | None = None
+
+
+class NotificationHandle:
+    def __init__(self, notif_id: int) -> None:
+        self.id = int(notif_id)
+
+    def edit(
+        self,
+        *,
+        title: str | None = None,
+        body: str | None = None,
+        sub_text: str | None = None,
+        big_text: str | None = None,
+        progress: tuple[int, int, bool] | None = None,
+        ongoing: bool = False,
+        auto_cancel: bool = True,
+        silent: bool = True,
+        buttons: list[NotificationButton | tuple[str, Callable[[], Any]]] | None = None,
+        on_tap: Callable[[], Any] | None = None,
+        on_dismiss: Callable[[], Any] | None = None,
+    ) -> NotificationHandle:
+        return show_notification(
+            title=title or "",
+            body=body or "",
+            sub_text=sub_text,
+            big_text=big_text,
+            progress=progress,
+            ongoing=ongoing,
+            auto_cancel=auto_cancel,
+            silent=silent,
+            buttons=buttons,
+            on_tap=on_tap,
+            on_dismiss=on_dismiss,
+            notif_id=self.id,
+        )
+
+    def cancel(self) -> bool:
+        clear_callbacks(self.id)
+        return bool(_state.invoke("cancelNotification", self.id, action="cancel_notification"))
+
+    def __str__(self) -> str:
+        return str(self.id)
+
+
+def _alloc_notif_id(existing: NotificationHandle | int | None) -> int:
+    global _next_id
+    if isinstance(existing, NotificationHandle):
+        return existing.id
+    if isinstance(existing, int) and existing > 0:
+        return existing
+    with _lock:
+        _next_id += 1
+        return _next_id
+
+
+def clear_callbacks(notif_id: int | None = None) -> None:
+    with _lock:
+        if notif_id is None:
+            _callbacks.clear()
+        else:
+            _callbacks.pop(str(notif_id), None)
+
+
+def clear_module_callbacks(module_id: str) -> None:
+    with _lock:
+        stale = [nid for nid, entry in _callbacks.items() if entry.get("module_id") == module_id]
+        for nid in stale:
+            _callbacks.pop(nid, None)
+
+
+def show_notification(
+    title: str,
+    body: str = "",
+    *,
+    sub_text: str | None = None,
+    big_text: str | None = None,
+    progress: tuple[int, int, bool] | None = None,
+    ongoing: bool = False,
+    auto_cancel: bool = True,
+    silent: bool = True,
+    buttons: list[NotificationButton | tuple[str, Callable[[], Any]]] | None = None,
+    on_tap: Callable[[], Any] | None = None,
+    on_dismiss: Callable[[], Any] | None = None,
+    notif_id: NotificationHandle | int | None = None,
+) -> NotificationHandle:
+    """Show or update a customizable notification with RAM-only Python callbacks."""
+    nid = _alloc_notif_id(notif_id)
+    scope = _state.get_scope()
+    btn_specs: list[dict[str, str]] = []
+    btn_map: dict[str, Callable[[], Any]] = {}
+
+    if buttons:
+        for idx, raw_btn in enumerate(buttons[:MAX_BUTTONS]):
+            if isinstance(raw_btn, NotificationButton):
+                label = str(raw_btn.label)
+                cb = raw_btn.callback
+                action_id = raw_btn.id or f"btn_{idx}"
+            elif isinstance(raw_btn, tuple) and len(raw_btn) == 2:
+                label = str(raw_btn[0])
+                cb = raw_btn[1]
+                action_id = f"btn_{idx}"
+            else:
+                raise ActionFailed(action="show_notification", reason="invalid_button")
+            if not callable(cb):
+                raise ActionFailed(action="show_notification", reason="button_callback_not_callable")
+            btn_specs.append({"id": action_id, "label": label})
+            btn_map[action_id] = cb
+
+    spec: dict[str, Any] = {
+        "id": nid,
+        "title": str(title),
+        "body": str(body),
+        "sub_text": str(sub_text) if sub_text is not None else None,
+        "big_text": str(big_text) if big_text is not None else None,
+        "ongoing": bool(ongoing),
+        "auto_cancel": bool(auto_cancel),
+        "silent": bool(silent),
+        "buttons": btn_specs,
+        "has_tap": callable(on_tap),
+        "has_dismiss": callable(on_dismiss),
+    }
+    if progress is not None:
+        current, maximum, indeterminate = progress
+        spec["progress"] = {
+            "current": int(current),
+            "max": int(maximum),
+            "indeterminate": bool(indeterminate),
+        }
+
+    with _lock:
+        _callbacks[str(nid)] = {
+            "module_id": scope.module_id,
+            "expected_package": scope.expected_package,
+            "buttons": btn_map,
+            "on_tap": on_tap if callable(on_tap) else None,
+            "on_dismiss": on_dismiss if callable(on_dismiss) else None,
+        }
+
+    try:
+        posted = _state.invoke(
+            "showNotification",
+            scope.module_id,
+            json.dumps(spec, ensure_ascii=False),
+            action="show_notification",
+        )
+    except Exception:
+        clear_callbacks(nid)
+        raise
+
+    if not posted:
+        clear_callbacks(nid)
+        raise ActionFailed(action="show_notification", reason="notification_failed")
+    return NotificationHandle(nid)
+
+
+def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "") -> str:
+    """Invoked by Kotlin SessionActionReceiver on a background thread."""
+    key = str(notif_id)
+    with _lock:
+        entry = _callbacks.get(key)
+    if entry is None:
+        return json.dumps({"ok": False, "code": "missing_callback"})
+
+    if event_kind == "dismiss":
+        cb = entry.get("on_dismiss")
+        clear_callbacks(notif_id)
+    elif event_kind == "tap":
+        cb = entry.get("on_tap")
+    elif event_kind == "button":
+        cb = (entry.get("buttons") or {}).get(action_id)
+    else:
+        return json.dumps({"ok": False, "code": "invalid_event"})
+
+    if not callable(cb):
+        return json.dumps({"ok": True, "called": False})
+
+    scope = _state.CallScope(
+        owner_id=f"notif:{notif_id}",
+        module_id=entry.get("module_id"),
+        cmd=f"notif:{event_kind}",
+        expected_package=entry.get("expected_package"),
+    )
+    try:
+        with _state.use_scope(scope, clear_refs=True):
+            cb()
+        return json.dumps({"ok": True, "called": True})
+    except Exception as exc:
+        return _state.format_error_json(exc)

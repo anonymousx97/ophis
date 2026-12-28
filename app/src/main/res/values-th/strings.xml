@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ophis</string>
+    <string name="accessibility_service_label">ผู้ช่วย Ophis</string>
+    <string name="accessibility_service_desc">ให้การแทนที่ข้อความด้วย AI ทั่วทั้งระบบเมื่อพิมพ์คำสั่งทริกเกอร์</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">แดชบอร์ด</string>
+    <string name="service_status_active">ทำงาน</string>
+    <string name="service_status_inactive">ไม่ทำงาน</string>
+    <string name="service_enable">เปิดใช้งาน</string>
+    <string name="dashboard_monthly_requests">เดือนนี้</string>
+    <string name="dashboard_favorite_command">คำสั่งยอดนิยม</string>
+    <string name="dashboard_no_data">—</string>
+    <string name="dashboard_last_7_days">7 วันที่ผ่านมา</string>
+
+    <!-- Keys -->
+
+    <!-- Commands -->
+    <string name="commands_title">คำสั่ง</string>
+    <string name="commands_add_custom_title">เพิ่มคำสั่งที่กำหนดเอง</string>
+    <string name="commands_trigger_label">ทริกเกอร์ (เช่น %1$scode)</string>
+    <string name="commands_add_command">เพิ่มคำสั่ง</string>
+    <string name="commands_delete_command">ลบ</string>
+    <string name="commands_edit_command">แก้ไข</string>
+    <string name="commands_save_command">บันทึกคำสั่ง</string>
+    <string name="commands_cancel">ยกเลิก</string>
+    <string name="commands_replacement_label">ข้อความแทนที่ (เช่น myemail@example.com)</string>
+    <string name="commands_built_in">ในตัว</string>
+    <string name="commands_error_prefix">ทริกเกอร์ต้องขึ้นต้นด้วย \'%1$s\'</string>
+    <string name="commands_error_duplicate">มีคำสั่งที่มีทริกเกอร์นี้อยู่แล้ว</string>
+    <string name="commands_error_conflict">ขัดแย้งกับคำสั่งที่มีอยู่ \'%1$s\' — ทริกเกอร์หนึ่งเป็นคำนำหน้าของอีกอัน</string>
+    <string name="commands_error_empty_trigger">ทริกเกอร์ต้องมีชื่อหลังคำนำหน้า</string>
+
+    <!-- Settings -->
+    <string name="settings_title">การตั้งค่า</string>
+    <string name="settings_trigger_prefix_desc">สัญลักษณ์ที่ใช้ก่อนชื่อคำสั่ง (เช่น %1$sfix)</string>
+    <string name="settings_prefix_error_length">ต้องมีอักขระ 1 ตัวพอดี</string>
+    <string name="settings_prefix_error_whitespace">ต้องไม่เป็นช่องว่าง</string>
+    <string name="settings_prefix_error_alphanumeric">ต้องไม่เป็นตัวอักษรหรือตัวเลข</string>
+
+    <!-- Backup -->
+    <string name="backup_desc">ส่งออกหรือนำเข้าคำสั่งของคุณเป็นไฟล์ JSON</string>
+    <string name="backup_export">ส่งออก</string>
+    <string name="backup_import">นำเข้า</string>
+    <string name="backup_export_success">ส่งออกคำสั่งสำเร็จแล้ว</string>
+    <string name="backup_export_error">การส่งออกล้มเหลว</string>
+    <string name="backup_import_success">นำเข้าคำสั่งสำเร็จแล้ว</string>
+    <string name="backup_import_error">ไฟล์สำรองไม่ถูกต้อง</string>
+    <string name="backup_import_confirm">การดำเนินการนี้จะแทนที่คำสั่งที่กำหนดเองที่มีอยู่ทั้งหมดของคุณ ดำเนินการต่อ?</string>
+    <string name="backup_import_cancel">ยกเลิก</string>
+    <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
+    <string name="commands_collapse">ยุบ</string>
+    <string name="commands_expand">ขยาย</string>
+    <string name="commands_search_hint">ค้นหาคำสั่ง…</string>
+    <string name="commands_search_close">ปิดการค้นหา</string>
+    <string name="commands_search_empty">ไม่พบคำสั่ง</string>
+
+    <!-- Delete confirmation -->
+    <string name="delete_confirm_command_title">ลบคำสั่งนี้?</string>
+    <string name="delete_confirm_message">ไม่สามารถเลิกทำการดำเนินการนี้ได้</string>
+    <string name="delete_confirm_button">ลบ</string>
+
+    <!-- Toasts &amp; errors -->
+    <string name="toast_replace_failed">ไม่สามารถแทนที่ข้อความได้</string>
+    <string name="process_text_title">ใช้คำสั่ง</string>
+    <string name="process_text_replace">แทนที่</string>
+    <string name="process_text_copy">คัดลอก</string>
+    <string name="process_text_back">กลับ</string>
+    <string name="process_text_copied">คัดลอกแล้ว</string>
+    <string name="process_text_no_selection">ไม่ได้เลือกข้อความ</string>
+    <string name="process_text_no_commands">ไม่มีคำสั่งที่ใช้ได้ เพิ่มคำสั่งใน Ophis</string>
+    <string name="toast_nothing_to_undo">ไม่มีสิ่งที่จะเลิกทำ</string>
+    <string name="toast_undo_failed">ไม่สามารถเลิกทำได้</string>
+    <string name="toast_nothing_to_copy">ไม่มีสิ่งที่จะคัดลอก</string>
+    <string name="toast_copied">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
+    <string name="toast_nothing_to_cut">ไม่มีสิ่งที่จะตัด</string>
+    <string name="toast_cut">ตัดไปยังคลิปบอร์ดแล้ว</string>
+    <string name="toast_clipboard_empty">คลิปบอร์ดว่างเปล่า</string>
+    <string name="toast_clipboard_failed">การดำเนินการคลิปบอร์ดล้มเหลว</string>
+
+    <!-- Updates &amp; command descriptions -->
+    <string name="dashboard_service_killed_title">Ophis ถูกขัดจังหวะ</string>
+    <string name="dashboard_service_killed_message">บริการพื้นหลังหยุดทำงานโดยไม่คาดคิด เปิดใช้งานอีกครั้งในการตั้งค่าการเข้าถึงเพื่อใช้คำสั่งต่อไป</string>
+    <string name="dashboard_service_killed_dismiss">ปิด</string>
+</resources>

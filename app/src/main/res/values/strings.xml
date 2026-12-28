@@ -1,0 +1,403 @@
+<resources>
+    <string name="app_name">Ophis</string>
+    <string name="accessibility_service_label">Ophis Assistant</string>
+    <string name="accessibility_service_desc">Runs typed commands, text replacements, and Python plugins in allowed apps.</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Dashboard</string>
+    <string name="service_status_active">Active</string>
+    <string name="service_status_inactive">Inactive</string>
+    <string name="service_enable">Enable</string>
+    <string name="dashboard_monthly_requests">This Month</string>
+    <string name="dashboard_favorite_command">Top Command</string>
+    <string name="dashboard_no_data">—</string>
+    <string name="dashboard_last_7_days">Last 7 Days</string>
+
+    <!-- Commands -->
+    <string name="commands_title">Commands</string>
+    <string name="commands_add_custom_title">Add Custom Command</string>
+    <string name="commands_trigger_label">Trigger (e.g., %1$scode)</string>
+    <string name="commands_add_command">Add Command</string>
+    <string name="commands_delete_command">Delete</string>
+    <string name="commands_edit_command">Edit</string>
+    <string name="commands_save_command">Save Command</string>
+    <string name="commands_cancel">Cancel</string>
+    <string name="commands_replacement_label">Replacement Text (e.g., myemail@example.com)</string>
+    <string name="commands_built_in">Built-in</string>
+    <string name="commands_error_prefix">Trigger must start with \'%1$s\'</string>
+    <string name="commands_error_duplicate">A command with this trigger already exists</string>
+    <string name="commands_error_conflict">Conflicts with existing command \'%1$s\' — one trigger is a prefix of the other</string>
+    <string name="commands_error_empty_trigger">Trigger must have a name after the prefix</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_trigger_prefix_desc">Symbol used before command names (e.g., %1$sping).</string>
+    <string name="settings_prefix_error_length">Cannot be empty</string>
+    <string name="settings_prefix_error_whitespace">Cannot be whitespace</string>
+    <string name="settings_prefix_error_alphanumeric">Cannot be a letter or digit</string>
+    <string name="settings_closing_trigger_toggle" translatable="false">Closing trigger (optional)</string>
+    <string name="settings_closing_trigger_desc" translatable="false">Only used by commands that need an ending marker (e.g., .now and .py). One trigger only — single or multiple symbols, no spaces.</string>
+    <string name="settings_closing_trigger_error_empty" translatable="false">Cannot be empty</string>
+    <string name="settings_closing_trigger_error_whitespace" translatable="false">Use one trigger only (no spaces)</string>
+
+    <!-- Backup -->
+    <string name="backup_desc">Export or import your commands as a JSON file.</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_export_success">Commands exported successfully</string>
+    <string name="backup_export_error">Export failed</string>
+    <string name="backup_import_success">Commands imported successfully</string>
+    <string name="backup_import_error">Invalid backup file</string>
+    <string name="backup_import_confirm">This will replace all your existing custom commands. Continue?</string>
+    <string name="backup_import_cancel">Cancel</string>
+    <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
+    <string name="settings_github" translatable="false">GitHub</string>
+    <string name="commands_collapse">Collapse</string>
+    <string name="commands_expand">Expand</string>
+    <string name="commands_search_hint">Search commands…</string>
+    <string name="commands_search_close">Close search</string>
+    <string name="commands_search_empty">No commands found</string>
+
+    <!-- Delete confirmation -->
+    <string name="delete_confirm_command_title">Delete this command?</string>
+    <string name="delete_confirm_message">This action cannot be undone.</string>
+    <string name="delete_confirm_button">Delete</string>
+
+    <!-- Runtime toasts (accessibility service) -->
+    <string name="toast_replace_failed">Could not replace text</string>
+
+    <!-- Text-selection (PROCESS_TEXT) flow -->
+    <string name="process_text_title">Apply a command</string>
+    <string name="process_text_replace">Replace</string>
+    <string name="process_text_copy">Copy</string>
+    <string name="process_text_back">Back</string>
+    <string name="process_text_copied">Copied</string>
+    <string name="process_text_no_selection">No text selected</string>
+    <string name="process_text_no_commands">No commands available. Add one in Ophis.</string>
+    <string name="toast_nothing_to_undo">Nothing to undo</string>
+    <string name="toast_undo_failed">Could not undo</string>
+    <string name="toast_nothing_to_copy">Nothing to copy</string>
+    <string name="toast_copied">Copied to clipboard</string>
+    <string name="toast_nothing_to_cut">Nothing to cut</string>
+    <string name="toast_cut">Cut to clipboard</string>
+    <string name="toast_clipboard_empty">Clipboard is empty</string>
+    <string name="toast_clipboard_failed">Clipboard operation failed</string>
+
+    <string name="dashboard_service_killed_title">Ophis was interrupted</string>
+    <string name="dashboard_service_killed_message">The background service stopped unexpectedly. Re-enable it in accessibility settings to keep using commands.</string>
+    <string name="dashboard_service_killed_dismiss">Dismiss</string>
+
+    <!-- Diagnostic logs (RAM only) -->
+    <string name="logs_desc" translatable="false">Recent app logs (%1$d lines). User text isn\'t logged.</string>
+    <string name="logs_copy" translatable="false">Copy Logs</string>
+    <string name="logs_clear" translatable="false">Clear</string>
+    <string name="logs_copied" translatable="false">Copied %1$d log lines to clipboard</string>
+    <string name="logs_empty" translatable="false">No logs recorded yet</string>
+    <string name="logs_cleared" translatable="false">Logs cleared</string>
+
+    <!-- Screen dumps (RAM only) -->
+    <string name="toast_dump_saved" translatable="false">Screen dumped (%1$d nodes)</string>
+    <string name="toast_dump_failed" translatable="false">Could not dump screen</string>
+    <string name="dumps_desc" translatable="false">Saved screen trees (%1$d lines). Passwords are hidden.</string>
+    <string name="dumps_copy" translatable="false">Copy Dump</string>
+    <string name="dumps_clear" translatable="false">Clear</string>
+    <string name="dumps_copied" translatable="false">Copied %1$d dump lines to clipboard</string>
+    <string name="dumps_empty" translatable="false">No screen dump recorded yet</string>
+    <string name="dumps_cleared" translatable="false">Screen dumps cleared</string>
+
+    <!-- Global Pause & Quick Settings tile -->
+    <string name="service_status_paused" translatable="false">Paused</string>
+    <string name="dashboard_pause" translatable="false">Pause</string>
+    <string name="dashboard_resume" translatable="false">Resume</string>
+    <string name="dashboard_global_pause_title" translatable="false">Global Pause</string>
+    <string name="dashboard_global_pause_on" translatable="false">All triggers and actions are blocked</string>
+    <string name="dashboard_global_pause_off" translatable="false">Active in allowed apps</string>
+    <string name="dashboard_allowlist_empty" translatable="false">No apps allowed — add apps in Settings</string>
+    <string name="dashboard_allowlist_count" translatable="false">%1$d app(s) allowed</string>
+    <string name="qs_tile_label" translatable="false">Ophis</string>
+    <string name="qs_tile_status_active" translatable="false">Active</string>
+    <string name="qs_tile_status_paused" translatable="false">Paused</string>
+    <string name="qs_tile_label_active" translatable="false">Ophis: Active</string>
+    <string name="qs_tile_label_paused" translatable="false">Ophis: Paused</string>
+
+    <!-- App Allowlist (Settings) -->
+    <string name="allowlist_title" translatable="false">App Allowlist</string>
+    <string name="allowlist_desc_empty" translatable="false">No apps allowed. All apps are blocked until you opt in.</string>
+    <string name="allowlist_desc_count" translatable="false">%1$d app(s) allowed. Unlisted apps are always blocked.</string>
+    <string name="allowlist_manage" translatable="false">Manage Apps</string>
+    <string name="allowlist_search_hint" translatable="false">Search apps or package…</string>
+    <string name="allowlist_empty_results" translatable="false">No matching apps</string>
+    <string name="allowlist_clear_all" translatable="false">Clear All</string>
+    <string name="allowlist_done" translatable="false">Done</string>
+    <string name="allowlist_uninstalled" translatable="false">Not installed / hidden</string>
+    <string name="allowlist_select_all" translatable="false">Select All</string>
+    <string name="allowlist_deselect_all" translatable="false">Deselect All</string>
+    <string name="allowlist_selected_count" translatable="false">%1$d / %2$d selected</string>
+    <string name="allowlist_select_all_confirm_title" translatable="false">Allow all listed apps?</string>
+    <string name="allowlist_select_all_confirm_message" translatable="false">This will allow %1$d apps, including any sensitive or banking apps in the list. Password fields remain blocked.</string>
+
+    <!-- Built-in toggles and app scope (Commands) -->
+    <string name="builtins_per_app_title" translatable="false">Built-ins follow allowlist</string>
+    <string name="builtins_scope_follow" translatable="false">Uses Settings → App Allowlist</string>
+    <string name="builtins_scope_custom_empty" translatable="false">No apps selected — using Settings allowlist</string>
+    <string name="builtins_scope_custom_count" translatable="false">Using %1$d app(s) — ignores Settings allowlist</string>
+    <string name="builtin_apps_action" translatable="false">Select Apps</string>
+    <string name="builtins_apps_empty_hint" translatable="false">None (uses Settings allowlist)</string>
+    <string name="builtin_apps_count" translatable="false">%1$d app(s)</string>
+    <string name="builtins_apps_dialog_title" translatable="false">Built-in Apps</string>
+    <string name="builtin_global_label" translatable="false">Global (all apps)</string>
+    <string name="builtin_global_active" translatable="false">Global — ignores allowlist</string>
+    <string name="builtin_toggle_label" translatable="false">Enable %1$s</string>
+
+    <!-- Python Plugins -->
+    <string name="modules_title" translatable="false">Plugins</string>
+    <string name="modules_desc" translatable="false">Import .py plugins or edit them in your file manager under python/.</string>
+    <string name="modules_global_paused_note" translatable="false">Global Pause is ON — plugins will not load or run until resumed.</string>
+    <string name="modules_import" translatable="false">Import</string>
+    <string name="modules_new_script" translatable="false">New Script</string>
+    <string name="modules_reload_all" translatable="false">Reload All</string>
+    <string name="modules_empty" translatable="false">No plugins installed yet. Import a .py script or tap New Script.</string>
+    <string name="modules_tab_user" translatable="false">Plugins (%1$d)</string>
+    <string name="modules_tab_builtins" translatable="false">Built-ins (%1$d)</string>
+    <string name="modules_builtins_empty" translatable="false">No built-in commands found.</string>
+    <string name="modules_tab_adapters" translatable="false">Adapters (%1$d)</string>
+    <string name="modules_menu_show_adapters" translatable="false">Show Adapters</string>
+    <string name="modules_menu_reset_sdk" translatable="false">Reset SDK</string>
+    <string name="modules_sdk_reset_done" translatable="false">Python SDK reset to bundled defaults</string>
+    <string name="modules_menu_more" translatable="false">More options</string>
+    <string name="modules_adapters_new" translatable="false">New Adapter</string>
+    <string name="modules_adapters_empty" translatable="false">No adapters found in adapters/.</string>
+    <string name="modules_adapters_new_title" translatable="false">New App Adapter</string>
+    <string name="modules_adapters_pkg_label" translatable="false">Package Name</string>
+    <string name="modules_adapters_pkg_hint" translatable="false">e.g. org.telegram.messenger</string>
+    <string name="modules_adapters_pkg_invalid" translatable="false">Enter a valid Android package name (e.g. com.example.app).</string>
+    <string name="modules_adapters_create" translatable="false">Create</string>
+    <string name="modules_adapters_saved" translatable="false">Saved adapter %1$s</string>
+    <string name="modules_adapters_reset_title" translatable="false">Reset adapter %1$s?</string>
+    <string name="modules_adapters_reset_msg" translatable="false">Restores the bundled default adapter script.</string>
+    <string name="modules_adapters_reset_done" translatable="false">Adapter reset to default</string>
+    <string name="modules_adapters_delete_title" translatable="false">Delete adapter %1$s?</string>
+    <string name="modules_adapters_deleted" translatable="false">Adapter deleted</string>
+    <string name="modules_adapters_read_error" translatable="false">Could not read adapter script</string>
+    <string name="modules_adapters_editor_title" translatable="false">Edit Adapter — %1$s</string>
+    <string name="modules_import_success" translatable="false">Installed %1$s</string>
+    <string name="modules_import_paused_hint" translatable="false">Paused globally</string>
+    <string name="modules_import_error" translatable="false">Import failed: %1$s</string>
+    <string name="modules_reloaded" translatable="false">Plugins reloaded</string>
+    <string name="modules_deleted" translatable="false">Plugin deleted</string>
+    <string name="modules_apps_all_allowlisted" translatable="false">All allowlisted apps</string>
+    <string name="modules_apps_inherited_count" translatable="false">Script default: %1$d app(s)</string>
+    <string name="modules_apps_count" translatable="false">%1$d app(s)</string>
+    <string name="modules_apps_pool_empty" translatable="false">No apps in Settings → App Allowlist yet</string>
+    <string name="modules_info_apps" translatable="false">Apps: %1$s</string>
+    <string name="modules_info_prefix_global" translatable="false">Prefix: %1$s (global)</string>
+    <string name="modules_info_prefix_single" translatable="false">Prefix: %1$s</string>
+    <string name="modules_info_prefix_multi" translatable="false">Prefixes: %1$s</string>
+    <string name="modules_info_triggers" translatable="false">Triggers: %1$s</string>
+    <string name="modules_info_limits" translatable="false">Limits: %1$d MB RAM · %2$d ms timeout</string>
+    <string name="modules_documents_summary" translatable="false">Python plugins &amp; SDK</string>
+    <string name="modules_documents_root_name" translatable="false">python</string>
+    <string name="modules_info_allow_send_on" translatable="false">Auto-Send: ON</string>
+    <string name="modules_info_allow_send_off" translatable="false">Auto-Send: OFF</string>
+    <string name="modules_edit_allow_send" translatable="false">Allow Auto-Send</string>
+    <string name="modules_edit_allow_send_hint" translatable="false">Off by default. Lets this plugin tap Send when the chat hasn\'t changed.</string>
+    <string name="modules_badge_auto_paused" translatable="false">Auto-paused (%1$s) · Tap for trace</string>
+    <string name="modules_badge_errors" translatable="false">%1$d/%2$d errors · Tap for trace</string>
+    <string name="modules_conflict_builtin" translatable="false">built-in</string>
+    <string name="modules_conflict_custom" translatable="false">custom</string>
+    <string name="modules_conflict_module" translatable="false">plugin</string>
+    <string name="modules_conflict_line" translatable="false">Conflict: %1$s vs %2$s (%3$s)</string>
+    <string name="modules_conflict_more" translatable="false">+%1$d more conflict(s)</string>
+    <string name="modules_action_edit" translatable="false">Edit</string>
+    <string name="modules_action_script" translatable="false">Script</string>
+    <string name="modules_action_reload" translatable="false">Reload</string>
+    <string name="modules_editor_title_new" translatable="false">New Python Plugin</string>
+    <string name="modules_editor_title_edit" translatable="false">Edit Script — %1$s</string>
+    <string name="modules_editor_hint" translatable="false">Set ID, COMMANDS, and @s.cmd(...) hooks, then tap Save. Changing ID creates a new plugin.</string>
+    <string name="modules_editor_read_error" translatable="false">Could not read plugin script</string>
+    <string name="modules_action_delete" translatable="false">Delete</string>
+    <string name="modules_overridden_badge" translatable="false">Modified</string>
+    <string name="modules_trace_title" translatable="false">%1$s — Error Trace</string>
+    <string name="modules_trace_meta" translatable="false">Reason: %1$s · Consecutive errors: %2$d</string>
+    <string name="modules_trace_unavailable" translatable="false">Error details were cleared after restart.</string>
+    <string name="modules_trace_retry" translatable="false">Clear &amp; Retry</string>
+    <string name="modules_close" translatable="false">Close</string>
+    <string name="modules_delete_title" translatable="false">Delete %1$s?</string>
+    <string name="modules_edit_title" translatable="false">Edit %1$s</string>
+    <string name="modules_edit_apps_label" translatable="false">Target Apps (within Allowlist)</string>
+    <string name="modules_inherit_header" translatable="false">Use script default</string>
+    <string name="modules_edit_triggers_label" translatable="false">Trigger Prefixes</string>
+    <string name="modules_edit_triggers_hint" translatable="false">Blank uses global prefix (%1$s). Separate multiple with spaces.</string>
+    <string name="modules_edit_ram_label" translatable="false">Max RAM (MB, 1–64)</string>
+    <string name="modules_edit_timeout_label" translatable="false">Timeout (ms, 50–30000)</string>
+    <string name="modules_edit_reply_lookup_label" translatable="false">Reply lookup timeout (ms, 0–10000)</string>
+    <string name="modules_error_triggers" translatable="false">Use up to 8 symbol prefixes (1–4 chars, no letters/spaces).</string>
+    <string name="modules_error_numbers" translatable="false">RAM, timeout, and reply lookup must be whole numbers.</string>
+    <string name="modules_reset_overrides" translatable="false">Reset Overrides</string>
+    <string name="modules_save" translatable="false">Save</string>
+    <string name="modules_search_hint" translatable="false">Search plugins…</string>
+    <string name="modules_search_empty" translatable="false">No plugins found</string>
+    <string name="modules_apps_builtin_custom" translatable="false">%1$d app(s) (custom)</string>
+    <string name="modules_action_reset" translatable="false">Reset</string>
+    <string name="modules_builtin_reset_title" translatable="false">Reset %1$s?</string>
+    <string name="modules_builtin_reset_msg" translatable="false">Restores the default script and resets its settings.</string>
+    <string name="modules_builtin_reset_done" translatable="false">Built-in reset to default</string>
+    <string name="modules_advanced_title" translatable="false">Advanced (Built-in)</string>
+    <string name="modules_advanced_global_desc" translatable="false">Run in all apps (Pause &amp; password blocking still apply).</string>
+    <string name="modules_advanced_follow_title" translatable="false">Use Settings → App Allowlist</string>
+    <string name="modules_advanced_apps_title" translatable="false">%1$s Apps</string>
+    <string name="toast_module_failed" translatable="false">Plugin command failed</string>
+    <string name="toast_module_auto_paused" translatable="false">Plugin paused after errors</string>
+
+    <!-- Deferred sessions & notifications -->
+    <string name="session_channel_name" translatable="false">Deferred Results</string>
+    <string name="session_channel_desc" translatable="false">Silent notifications for plugin results when you leave the chat.</string>
+    <string name="custom_notif_channel_name" translatable="false">Plugin Alerts</string>
+    <string name="custom_notif_channel_desc" translatable="false">Notifications posted by Python plugins.</string>
+    <string name="tasks_title" translatable="false">Tasks</string>
+    <string name="tasks_empty" translatable="false">No tasks in python/tasks/</string>
+    <string name="tasks_add_trigger" translatable="false">Add trigger</string>
+    <string name="tasks_run_now" translatable="false">Run</string>
+    <string name="tasks_new_script" translatable="false">New task</string>
+    <string name="tasks_paused_label" translatable="false">Paused</string>
+    <string name="tasks_active_label" translatable="false">Active</string>
+    <string name="tasks_pick_apps" translatable="false">Pick apps</string>
+    <string name="settings_write_settings_title" translatable="false">Modify System Settings</string>
+    <string name="settings_write_settings_desc" translatable="false">Lets plugins change brightness, screen timeout, and auto-rotate.</string>
+    <string name="settings_dnd_access_title" translatable="false">Do Not Disturb Access</string>
+    <string name="settings_dnd_access_desc" translatable="false">Lets plugins change silent mode and Do Not Disturb.</string>
+    <string name="settings_notif_access_title" translatable="false">Notification Access</string>
+    <string name="settings_notif_access_desc" translatable="false">Needed for .now and plugins that read what\'s currently playing.</string>
+    <string name="media_listener_label" translatable="false">Ophis Media Reader</string>
+    <string name="media_ime_label" translatable="false">Ophis Media Sender</string>
+    <string name="settings_media_ime_title" translatable="false">Media Keyboard (Stickers)</string>
+    <string name="settings_media_ime_desc" translatable="false">Optional keyboard used only to send stickers and media.</string>
+    <string name="settings_perm_granted" translatable="false">Granted</string>
+    <string name="settings_perm_grant" translatable="false">Grant</string>
+    <string name="qs_dump_tile_label" translatable="false">Dump Screen</string>
+    <string name="session_notif_title" translatable="false">Result ready (%1$s)</string>
+    <string name="session_notif_body" translatable="false">Chat changed — tap Insert or Copy</string>
+    <string name="session_notif_body_input_changed" translatable="false">Draft changed — tap Insert or Copy</string>
+    <string name="session_notif_body_write_failed" translatable="false">Could not insert — tap Insert or Copy</string>
+    <string name="session_action_insert" translatable="false">Insert</string>
+    <string name="session_action_copy" translatable="false">Copy</string>
+    <string name="toast_session_deferred" translatable="false">Result saved — check notification</string>
+    <string name="toast_session_expired" translatable="false">Result is no longer available</string>
+    <string name="toast_session_paused" translatable="false">Ophis is paused</string>
+    <string name="toast_session_open_original" translatable="false">Open the original chat and try again</string>
+    <string name="toast_session_context_mismatch" translatable="false">Wrong chat — result kept in notification</string>
+    <string name="overlay_finding_context" translatable="false">Finding chat…</string>
+    <string name="toast_session_reply_conflict" translatable="false">Different reply active — text inserted</string>
+    <string name="toast_session_reply_ambiguous" translatable="false">Reply message ambiguous — text inserted</string>
+    <string name="toast_session_reply_not_found" translatable="false">Reply message not found — text inserted</string>
+    <string name="toast_session_reply_attach_failed" translatable="false">Could not attach reply — text inserted</string>
+
+    <!-- Foreground FIFO (.fg / .jobs) -->
+    <string name="toast_fg_none" translatable="false">No ready results for this chat</string>
+    <string name="toast_fg_merged" translatable="false">Inserted %1$d results</string>
+    <string name="toast_fg_partial" translatable="false">1/%1$d inserted</string>
+    <string name="toast_fg_skipped_ambiguous" translatable="false">Skipped %1$d ambiguous result(s)</string>
+    <string name="toast_fg_running" translatable="false">%1$d job(s) still running</string>
+
+    <!-- RAM quotas & TTL -->
+    <string name="session_notif_title_discarded" translatable="false">Result discarded (%1$s)</string>
+    <string name="session_discard_expired" translatable="false">Expired after 10 min</string>
+    <string name="session_discard_module_quota" translatable="false">Discarded: plugin memory limit</string>
+    <string name="session_discard_global_quota" translatable="false">Discarded: memory limit</string>
+    <string name="session_discard_count_cap" translatable="false">Discarded: too many saved items</string>
+    <string name="session_discard_low_memory" translatable="false">Discarded: low memory</string>
+    <string name="session_discard_screen_lock" translatable="false">Discarded: screen locked</string>
+    <string name="ram_title" translatable="false">Memory Limits</string>
+    <string name="ram_usage_desc" translatable="false">Using %1$s of %2$d MB (recommended max %3$d MB). Large items expire after 10 min.</string>
+    <string name="ram_max_label" translatable="false">Max memory (MB)</string>
+    <string name="ram_threshold_label" translatable="false">Auto-expire items over (MB)</string>
+    <string name="ram_clear_on_lock_title" translatable="false">Clear saved items on lock</string>
+    <string name="ram_clear_on_lock_desc" translatable="false">Removes temporary media, dumps, and pending results when you lock the screen.</string>
+    <string name="ram_save" translatable="false">Apply</string>
+    <string name="ram_saved" translatable="false">Memory limits updated</string>
+    <string name="ram_error_invalid" translatable="false">Enter valid whole numbers</string>
+
+    <!-- Console REPL & Dump helper notification -->
+    <string name="console_title" translatable="false">Console</string>
+    <string name="console_empty" translatable="false">Console is empty. Run Python below or trigger a plugin.</string>
+    <string name="console_input_hint" translatable="false">Python expression or statement…</string>
+    <string name="console_run" translatable="false">Run</string>
+    <string name="console_dump_3s" translatable="false">Dump (3s)</string>
+    <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
+    <string name="console_reload_all" translatable="false">Reload All</string>
+    <string name="console_clear" translatable="false">Clear</string>
+    <string name="console_paused_note" translatable="false">Global Pause is ON — screen actions are blocked.</string>
+    <string name="dump_notif_title" translatable="false">Ophis Screen Capture</string>
+    <string name="dump_notif_body" translatable="false">Tap to capture the current app\'s screen</string>
+    <string name="dump_notif_action" translatable="false">Dump Screen</string>
+    <string name="dump_notif_toggle_title" translatable="false">Dump Screen Notification</string>
+    <string name="dump_notif_toggle_desc" translatable="false">Persistent silent notification to capture the current screen without switching apps.</string>
+
+    <!-- Dev Mode loopback bridge -->
+    <string name="devmode_title" translatable="false">Dev Mode (127.0.0.1)</string>
+    <string name="devmode_desc_off" translatable="false">Off. Local server is stopped.</string>
+    <string name="devmode_desc_on" translatable="false">Listening on 127.0.0.1:%1$d (bearer token required).</string>
+    <string name="devmode_copy_token" translatable="false">Copy Token</string>
+    <string name="devmode_regen_token" translatable="false">Regenerate</string>
+    <string name="devmode_token_copied" translatable="false">Bearer token copied to clipboard</string>
+    <string name="devmode_token_regenerated" translatable="false">Bearer token regenerated</string>
+
+    <!-- Shared media receiver -->
+    <string name="share_received" translatable="false">Media saved temporarily</string>
+    <string name="share_unsupported_type" translatable="false">Only audio and images are supported</string>
+    <string name="share_too_large" translatable="false">File is too large</string>
+    <string name="share_failed" translatable="false">Could not read shared media</string>
+
+    <!-- Storage access -->
+    <string name="storage_title" translatable="false">Storage Access</string>
+    <string name="storage_desc_granted" translatable="false">Granted. Plugins can read shared files (app-private folders stay blocked).</string>
+    <string name="storage_desc_denied" translatable="false">Not granted. Needed for plugins that read shared files or media.</string>
+    <string name="storage_grant" translatable="false">Grant Storage Access</string>
+    <string name="storage_manage" translatable="false">Manage Access</string>
+
+    <!-- Floating pills & deferred notification toggle -->
+    <string name="overlay_working" translatable="false">Working…</string>
+    <string name="overlay_resume_insert" translatable="false">Insert</string>
+    <string name="overlay_resume_insert_count" translatable="false">Insert (%1$d)</string>
+    <string name="settings_deferred_notif_title" translatable="false">Deferred result notifications</string>
+    <string name="settings_deferred_notif_desc" translatable="false">Show a silent notification alongside the floating Insert button.</string>
+    <string name="toast_send_failed" translatable="false">Could not send — result saved</string>
+    <string name="session_action_send" translatable="false">Send</string>
+    <string name="session_notif_body_send_context" translatable="false">Chat changed — tap Send, Insert, or Copy</string>
+    <string name="session_notif_body_send_draft" translatable="false">Input isn\'t empty — tap Send, Insert, or Copy</string>
+    <string name="session_notif_body_send_failed" translatable="false">Could not auto-send (%1$s) — tap Send, Insert, or Copy</string>
+    <string name="toast_send_failed_reason" translatable="false">Could not send (%1$s) — result saved</string>
+    <string name="python_deps_title" translatable="false">Python Dependencies</string>
+    <string name="python_deps_summary_empty" translatable="false">Python 3.13 · No extra packages installed</string>
+    <string name="python_deps_summary_count" translatable="false">Python 3.13 · %1$d package(s) installed</string>
+    <string name="python_deps_empty_detail" translatable="false">No extra packages installed yet.</string>
+    <string name="python_sdk_custom" translatable="false">SDK: custom (files/python/sdk/)</string>
+    <string name="python_sdk_fallback" translatable="false">SDK: built-in fallback (custom sdk/ failed to load)</string>
+    <string name="python_deps_meta" translatable="false">Version: %1$s · Size: %2$s</string>
+    <string name="python_deps_required_by" translatable="false">Required by: %1$s</string>
+    <string name="python_deps_required_none" translatable="false">Required by: none</string>
+    <string name="python_deps_select_all" translatable="false">Select all</string>
+    <string name="python_deps_clear_selection" translatable="false">Clear</string>
+    <string name="python_deps_delete_selected" translatable="false">Delete (%1$d)</string>
+    <string name="python_deps_delete_all" translatable="false">Delete all</string>
+    <string name="python_deps_delete_one" translatable="false">Delete package</string>
+    <string name="python_deps_delete_confirm_title" translatable="false">Delete dependencies?</string>
+    <string name="python_deps_delete_confirm_body" translatable="false">Remove %1$s? Plugins that need it may stop working.</string>
+    <string name="python_deps_deleted" translatable="false">Deleted %1$d package(s)</string>
+    <string name="python_deps_add" translatable="false">Install package</string>
+    <string name="python_deps_add_title" translatable="false">Install Python package</string>
+    <string name="python_deps_add_hint" translatable="false">Pure-Python packages only (e.g. requests, pkg==1.0, pkg&gt;=2.0). Packages with native code aren\'t supported here.</string>
+    <string name="python_deps_add_label" translatable="false">Package (e.g. requests&gt;=2.31)</string>
+    <string name="python_deps_install_action" translatable="false">Install</string>
+    <string name="python_deps_check_action" translatable="false">Check</string>
+    <string name="python_deps_checking" translatable="false">Checking PyPI and dependencies…</string>
+    <string name="python_deps_installing" translatable="false">Installing packages…</string>
+    <string name="python_deps_plan_found" translatable="false">Found: %1$s</string>
+    <string name="python_deps_plan_deps" translatable="false">Will also install (%1$d): %2$s</string>
+    <string name="python_deps_plan_size" translatable="false">Total download size: %1$s</string>
+    <string name="python_deps_sub_show" translatable="false">Show deps (%1$d)</string>
+    <string name="python_deps_sub_hide" translatable="false">Hide deps (%1$d)</string>
+    <string name="modules_action_install_reqs" translatable="false">Install deps</string>
+    <string name="share_received_uri" translatable="false">Audio ready</string>
+    <string name="toast_send_kept_reason" translatable="false">Could not send (%1$s) — result kept</string>
+</resources>

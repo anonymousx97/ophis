@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ophis</string>
+    <string name="accessibility_service_label">Ophis-assistent</string>
+    <string name="accessibility_service_desc">Giver systemdækkende AI-teksterstatninger, når udløserkommandoer indtastes.</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Dashboard</string>
+    <string name="service_status_active">Aktiv</string>
+    <string name="service_status_inactive">Inaktiv</string>
+    <string name="service_enable">Aktivér</string>
+    <string name="dashboard_monthly_requests">Denne måned</string>
+    <string name="dashboard_favorite_command">Topkommando</string>
+    <string name="dashboard_no_data">—</string>
+    <string name="dashboard_last_7_days">Sidste 7 dage</string>
+
+    <!-- Keys -->
+
+    <!-- Commands -->
+    <string name="commands_title">Kommandoer</string>
+    <string name="commands_add_custom_title">Tilføj brugerdefineret kommando</string>
+    <string name="commands_trigger_label">Udløser (f.eks. %1$scode)</string>
+    <string name="commands_add_command">Tilføj kommando</string>
+    <string name="commands_delete_command">Slet</string>
+    <string name="commands_edit_command">Rediger</string>
+    <string name="commands_save_command">Gem kommando</string>
+    <string name="commands_cancel">Annuller</string>
+    <string name="commands_replacement_label">Erstatningstekst (f.eks. myemail@example.com)</string>
+    <string name="commands_built_in">Indbygget</string>
+    <string name="commands_error_prefix">Udløser skal starte med \'%1$s\'</string>
+    <string name="commands_error_duplicate">Der findes allerede en kommando med denne udløser</string>
+    <string name="commands_error_conflict">Konflikt med eksisterende kommando \'%1$s\' — den ene udløser er præfiks for den anden</string>
+    <string name="commands_error_empty_trigger">Udløser skal have et navn efter præfikset</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Indstillinger</string>
+    <string name="settings_trigger_prefix_desc">Symbol brugt før kommandonavne (f.eks. %1$sfix).</string>
+    <string name="settings_prefix_error_length">Skal være præcis 1 tegn</string>
+    <string name="settings_prefix_error_whitespace">Må ikke være mellemrum</string>
+    <string name="settings_prefix_error_alphanumeric">Må ikke være et bogstav eller ciffer</string>
+
+    <!-- Backup -->
+    <string name="backup_desc">Eksporter eller importer dine kommandoer som en JSON-fil.</string>
+    <string name="backup_export">Eksporter</string>
+    <string name="backup_import">Importer</string>
+    <string name="backup_export_success">Kommandoer eksporteret succesfuldt</string>
+    <string name="backup_export_error">Eksport mislykkedes</string>
+    <string name="backup_import_success">Kommandoer importeret succesfuldt</string>
+    <string name="backup_import_error">Ugyldig backup-fil</string>
+    <string name="backup_import_confirm">Dette vil erstatte alle dine eksisterende brugerdefinerede kommandoer. Fortsæt?</string>
+    <string name="backup_import_cancel">Annuller</string>
+    <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
+    <string name="commands_collapse">Skjul</string>
+    <string name="commands_expand">Vis</string>
+    <string name="commands_search_hint">Søg kommandoer…</string>
+    <string name="commands_search_close">Luk søgning</string>
+    <string name="commands_search_empty">Ingen kommandoer fundet</string>
+
+    <!-- Delete confirmation -->
+    <string name="delete_confirm_command_title">Slet denne kommando?</string>
+    <string name="delete_confirm_message">Denne handling kan ikke fortrydes.</string>
+    <string name="delete_confirm_button">Slet</string>
+
+    <!-- Toasts and errors -->
+    <string name="toast_replace_failed">Teksten kunne ikke erstattes</string>
+    <string name="process_text_title">Anvend en kommando</string>
+    <string name="process_text_replace">Erstat</string>
+    <string name="process_text_copy">Kopiér</string>
+    <string name="process_text_back">Tilbage</string>
+    <string name="process_text_copied">Kopieret</string>
+    <string name="process_text_no_selection">Ingen tekst markeret</string>
+    <string name="process_text_no_commands">Ingen kommandoer tilgængelige. Tilføj en i Ophis.</string>
+    <string name="toast_nothing_to_undo">Intet at fortryde</string>
+    <string name="toast_undo_failed">Kunne ikke fortryde</string>
+    <string name="toast_nothing_to_copy">Intet at kopiere</string>
+    <string name="toast_copied">Kopieret til udklipsholder</string>
+    <string name="toast_nothing_to_cut">Intet at klippe</string>
+    <string name="toast_cut">Klippet til udklipsholder</string>
+    <string name="toast_clipboard_empty">Udklipsholderen er tom</string>
+    <string name="toast_clipboard_failed">Handling med udklipsholder mislykkedes</string>
+
+    <!-- Updates -->
+
+    <!-- Command descriptions -->
+    <string name="dashboard_service_killed_title">Ophis blev afbrudt</string>
+    <string name="dashboard_service_killed_message">Baggrundstjenesten stoppede uventet. Aktivér den igen i tilgængelighedsindstillingerne for at fortsætte med at bruge kommandoer.</string>
+    <string name="dashboard_service_killed_dismiss">Afvis</string>
+</resources>

@@ -1,0 +1,49 @@
+name: Feature Request
+description: Suggest a new feature, SDK API, adapter, or improvement for Ophis
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make Ophis better? Describe it below.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New built-in command
+        - Python SDK / API
+        - Plugin / Task system
+        - App adapter
+        - UI / UX improvement
+        - Translation / localization
+        - Performance / reliability
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the feature
+      placeholder: What should it do? How would a user or plugin author interact with it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      placeholder: Why is this useful? What problem does it solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      placeholder: Can this already be built as a plugin/task/adapter? If not, what's missing?
+    validations:
+      required: false

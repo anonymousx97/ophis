@@ -1,0 +1,73 @@
+name: Bug Report
+description: Something isn't working as expected in Ophis
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in the details below so the issue can be reproduced and fixed.
+        Do **not** paste personal messages, real tokens, bearer secrets, or unredacted screen dumps.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Accessibility Service (triggers / text replacement)
+        - Python Engine / SDK (`sdk/`, Chaquopy)
+        - Plugins (`plugins/`, hot reload, SAF provider)
+        - Built-in Commands (`.ping`, `.py`, `.now`, `.dump`, clipboard, `.undo`)
+        - Tasks & Scheduler (`tasks/`, alarms, events)
+        - App Adapters (e.g., `com.whatsapp.py`)
+        - Console / REPL / Screen Dumps
+        - Dev Mode (`127.0.0.1`)
+        - Storage / Media / Share Receiver / Media IME
+        - Security (Global Pause / Allowlist / `isPassword` / Auto-Send)
+        - UI / Theme
+        - Settings
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: Describe the bug clearly. What did you expect vs what actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enable Ophis Accessibility Service and allow app X
+        2. Run ".ping" or trigger plugin/task Y
+        3. Observe: ...
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: "e.g., Pixel 8 Pro, Android 15 (arm64-v8a)"
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: Ophis version / build
+      placeholder: "e.g., v1.0.x or preview-<branch>-<sha>"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      placeholder: Redacted Console logs, Python traceback, or screenshots.
+    validations:
+      required: false
