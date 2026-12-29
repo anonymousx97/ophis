@@ -12,20 +12,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">命令</string>
-    <string name="commands_add_custom_title">添加自定义命令</string>
-    <string name="commands_trigger_label">触发词（例如 %1$scode）</string>
-    <string name="commands_add_command">添加命令</string>
-    <string name="commands_delete_command">删除</string>
-    <string name="commands_edit_command">编辑</string>
-    <string name="commands_save_command">保存命令</string>
     <string name="commands_cancel">取消</string>
-    <string name="commands_replacement_label">替换文本（例如 myemail@example.com）</string>
-    <string name="commands_built_in">内置</string>
-    <string name="commands_error_prefix">触发词必须以 \'%1$s\' 开头</string>
-    <string name="commands_error_duplicate">已存在使用此触发词的命令</string>
-    <string name="commands_error_conflict">与现有命令 \'%1$s\' 冲突——一个触发词是另一个的前缀</string>
-    <string name="commands_error_empty_trigger">前缀后必须有触发词名称</string>
 
     <!-- Settings -->
     <string name="settings_title">设置</string>
@@ -35,25 +22,14 @@
     <string name="settings_prefix_error_alphanumeric">不能为字母或数字</string>
 
     <!-- Backup -->
-    <string name="backup_desc">将自定义命令导出或导入为 JSON 文件。</string>
     <string name="backup_export">导出</string>
     <string name="backup_import">导入</string>
-    <string name="backup_export_success">命令导出成功</string>
-    <string name="backup_import_success">命令导入成功</string>
-    <string name="backup_import_error">无效的备份文件</string>
-    <string name="backup_import_confirm">这将替换所有现有的自定义命令。是否继续？</string>
     <string name="backup_import_cancel">取消</string>
-    <string name="commands_collapse">收起</string>
-    <string name="commands_expand">展开</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">删除此命令？</string>
     <string name="delete_confirm_message">此操作无法撤销。</string>
     <string name="delete_confirm_button">删除</string>
-    <string name="backup_export_error">导出失败</string>
-    <string name="commands_search_hint">搜索命令…</string>
     <string name="commands_search_close">关闭搜索</string>
-    <string name="commands_search_empty">未找到命令</string>
     <string name="dashboard_monthly_requests">本月</string>
     <string name="dashboard_favorite_command">常用命令</string>
     <string name="dashboard_no_data">—</string>
@@ -62,20 +38,8 @@
 
     <!-- Toasts &amp; errors -->
     <string name="toast_replace_failed">无法替换文本</string>
-    <string name="process_text_title">应用命令</string>
-    <string name="process_text_replace">替换</string>
-    <string name="process_text_copy">复制</string>
     <string name="process_text_back">返回</string>
-    <string name="process_text_copied">已复制</string>
-    <string name="process_text_no_selection">未选择文本</string>
-    <string name="process_text_no_commands">没有可用命令。请在 Ophis 中添加一个命令。</string>
-    <string name="toast_nothing_to_undo">没有可撤销的内容</string>
-    <string name="toast_undo_failed">无法撤销</string>
-    <string name="toast_nothing_to_copy">没有可复制的内容</string>
     <string name="toast_copied">已复制到剪贴板</string>
-    <string name="toast_nothing_to_cut">没有可剪切的内容</string>
-    <string name="toast_cut">已剪切到剪贴板</string>
-    <string name="toast_clipboard_empty">剪贴板为空</string>
     <string name="toast_clipboard_failed">剪贴板操作失败</string>
 
     <!-- Updates &amp; command descriptions -->

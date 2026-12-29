@@ -101,6 +101,20 @@ class ModuleEnvStore internal constructor(
         prefs.edit().remove(KEY_PREFIX + moduleId).apply()
     }
 
+    @Synchronized
+    fun listAllModuleIds(): List<String> {
+        val all = try {
+            prefs.all
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return all.keys
+            .filter { it.startsWith(KEY_PREFIX) }
+            .map { it.removePrefix(KEY_PREFIX) }
+            .filter { ModuleLimits.isValidModuleId(it) }
+            .sorted()
+    }
+
     private fun readMap(moduleId: String): JSONObject {
         val raw = try {
             prefs.getString(KEY_PREFIX + moduleId, null)

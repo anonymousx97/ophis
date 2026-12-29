@@ -33,11 +33,8 @@ import com.anonymousx97.ophis.BuildConfig
 import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.OphisApp
 import com.anonymousx97.ophis.manager.CommandManager
-import com.anonymousx97.ophis.manager.DumpBuffer
-import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.manager.RamPolicy
 import com.anonymousx97.ophis.manager.SecurityGuard
-import com.anonymousx97.ophis.mem.readStreamBoundedBytes
 import com.anonymousx97.ophis.module.ModuleLimits
 import com.anonymousx97.ophis.service.MediaImeService
 import com.anonymousx97.ophis.service.MediaNotificationListener
@@ -51,8 +48,8 @@ import com.anonymousx97.ophis.ui.components.SlateCard
 import com.anonymousx97.ophis.ui.components.SlateDivider
 import com.anonymousx97.ophis.ui.components.SlateTextField
 import com.anonymousx97.ophis.ui.components.loadAppEntries
+import com.anonymousx97.ophis.ui.settings.BackupCard
 import com.anonymousx97.ophis.ui.settings.PythonDepsCard
-import java.io.InputStream
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,27 +78,6 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
     var closingAppliedStatus by remember { mutableStateOf<String?>(null) }
     val closingErrorEmpty = stringResource(R.string.settings_closing_trigger_error_empty)
     val closingErrorWhitespace = stringResource(R.string.settings_closing_trigger_error_whitespace)
-
-    var backupMessage by remember { mutableStateOf<String?>(null) }
-    var backupSuccess by remember { mutableStateOf(false) }
-    var showImportConfirm by remember { mutableStateOf(false) }
-
-    val exportSuccessMsg = stringResource(R.string.backup_export_success)
-    val exportErrorMsg = stringResource(R.string.backup_export_error)
-    val importSuccessMsg = stringResource(R.string.backup_import_success)
-    val importErrorMsg = stringResource(R.string.backup_import_error)
-
-    var logCount by remember { mutableIntStateOf(LogBuffer.size()) }
-    var logStatus by remember { mutableStateOf<String?>(null) }
-    val logsCopiedTemplate = stringResource(R.string.logs_copied)
-    val logsEmptyMsg = stringResource(R.string.logs_empty)
-    val logsClearedMsg = stringResource(R.string.logs_cleared)
-
-    var dumpCount by remember { mutableIntStateOf(DumpBuffer.size()) }
-    var dumpStatus by remember { mutableStateOf<String?>(null) }
-    val dumpsCopiedTemplate = stringResource(R.string.dumps_copied)
-    val dumpsEmptyMsg = stringResource(R.string.dumps_empty)
-    val dumpsClearedMsg = stringResource(R.string.dumps_cleared)
 
     var maxRamText by remember { mutableStateOf(app.ramPolicy.getMaxRamMb().toString()) }
     var thresholdText by remember { mutableStateOf(app.ramPolicy.getLargeThresholdMb().toString()) }
@@ -137,8 +113,6 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            logCount = LogBuffer.size()
-            dumpCount = DumpBuffer.size()
             managedRamBytes = app.currentManagedRamBytes()
             clearOnLock = app.ramPolicy.isClearOnLockEnabled()
             dumpHelperEnabled = app.isDumpHelperNotifEnabled()
@@ -150,49 +124,6 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
             dndAccessGranted = app.deviceController.hasDndAccess()
             notifAccessGranted = MediaNotificationListener.hasNotificationAccess(context)
             mediaImeEnabled = MediaImeService.isImeEnabled(context)
-        }
-    }
-
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let {
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(it)?.use { os ->
-                            os.write(commandManager.exportCommands().toByteArray())
-                        }
-                    }
-                    backupMessage = exportSuccessMsg
-                    backupSuccess = true
-                } catch (_: Exception) {
-                    backupMessage = exportErrorMsg
-                    backupSuccess = false
-                }
-            }
-        }
-    }
-
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let {
-            scope.launch {
-                try {
-                    val json = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(it)?.use { stream ->
-                            readBoundedUtf8(stream)
-                        }
-                    }
-                    if (json != null && commandManager.importCommands(json)) {
-                        backupMessage = importSuccessMsg
-                        backupSuccess = true
-                    } else {
-                        backupMessage = importErrorMsg
-                        backupSuccess = false
-                    }
-                } catch (_: Exception) {
-                    backupMessage = importErrorMsg
-                    backupSuccess = false
-                }
-            }
         }
     }
 
@@ -389,50 +320,11 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
-        // Backup
-        SlateCard {
-            Text(
-                text = stringResource(R.string.backup_desc),
-                fontSize = rhythm.bodySize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(rhythm.groupGap))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        backupMessage = null
-                        exportLauncher.launch("swiftslate-commands.json")
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 44.dp)
-                ) {
-                    Text(stringResource(R.string.backup_export))
-                }
-                OutlinedButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        backupMessage = null
-                        showImportConfirm = true
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 44.dp)
-                ) {
-                    Text(stringResource(R.string.backup_import))
-                }
-            }
-            backupMessage?.let { msg ->
-                Text(
-                    text = msg,
-                    color = if (backupSuccess) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                    fontSize = rhythm.bodySize,
-                    modifier = Modifier.padding(top = rhythm.formGap)
-                )
-            }
-        }
+        BackupCard(
+            app = app,
+            commandManager = commandManager,
+            securityGuard = securityGuard
+        )
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
@@ -917,33 +809,4 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
         }
     }
     }
-
-    if (showImportConfirm) {
-        AlertDialog(
-            onDismissRequest = { showImportConfirm = false },
-            title = { Text(stringResource(R.string.backup_import)) },
-            text = { Text(stringResource(R.string.backup_import_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    showImportConfirm = false
-                    importLauncher.launch(arrayOf("application/json"))
-                }) { Text(stringResource(R.string.backup_import)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showImportConfirm = false }) {
-                    Text(stringResource(R.string.backup_import_cancel))
-                }
-            }
-        )
-    }
 }
-
-internal const val MAX_IMPORT_BYTES = 1_000_000
-
-/**
- * Reads up to [maxBytes] UTF-8 bytes from [input] without buffering unbounded content into memory.
- * Returns null if the stream exceeds [maxBytes]. Strips a leading UTF-8 BOM if present.
- */
-internal fun readBoundedUtf8(input: InputStream, maxBytes: Int = MAX_IMPORT_BYTES): String? =
-    readStreamBoundedBytes(input, maxBytes)?.toString(Charsets.UTF_8)?.removePrefix("\uFEFF")

@@ -12,6 +12,7 @@ import android.os.Process
 import android.util.Log
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
+import com.anonymousx97.ophis.backup.BackupIo
 import com.anonymousx97.ophis.dev.DevModeConfig
 import com.anonymousx97.ophis.dev.DevModeHandler
 import com.anonymousx97.ophis.dev.DevModeServer
@@ -460,7 +461,6 @@ class OphisApp : Application() {
         // Pre-warm SharedPreferences — triggers async disk load so they're
         // in memory by the time the ViewModel creates managers
         getSharedPreferences("settings", Context.MODE_PRIVATE)
-        getSharedPreferences("commands", Context.MODE_PRIVATE)
         getSharedPreferences("stats", Context.MODE_PRIVATE)
         getSharedPreferences("module_overrides", Context.MODE_PRIVATE)
         getSharedPreferences("module_runtime", Context.MODE_PRIVATE)
@@ -505,7 +505,10 @@ class OphisApp : Application() {
         }
         deviceController = DeviceController(this)
         moduleRuntime.onTasksReloaded = { tasks -> taskScheduler.reconcileDeclaredTasks(tasks) }
-        backendExecutor.execute { taskScheduler.warmIndex() }
+        backendExecutor.execute {
+            BackupIo.cleanupTempDir(noBackupFilesDir)
+            taskScheduler.warmIndex()
+        }
 
         hostBridge = HostBridge(
             securityGuard = securityGuard,
@@ -678,7 +681,7 @@ class OphisApp : Application() {
             return@synchronized
         }
         current?.close()
-        val commandManager = CommandManager(this, securityGuard)
+        val commandManager = CommandManager(this)
         val server = DevModeServer(
             port = devModeConfig.getPort(),
             tokenProvider = { devModeConfig.getOrCreateToken() },

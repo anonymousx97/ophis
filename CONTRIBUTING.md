@@ -53,6 +53,7 @@ app/src/main/java/com/anonymousx97/ophis/
   service/    → AssistantService, ScreenBridge, QS tiles, overlays, media IME/listener,
                 plus assistant/ helpers and session/ runners
   session/    → AppAdapterHost, ChatFingerprint, SessionManager, notifications
+  backup/     → Password-protected streaming AES-256-GCM .json.aes backup/restore
   manager/    → CommandManager, SecurityGuard, RamPolicy, LogBuffer, DumpBuffer, StatsManager
   mem/        → MemStore, InMemoryFileProvider, ShareReceiverActivity
   storage/    → ConfinedStorage (traversal & app-private directory blocking)

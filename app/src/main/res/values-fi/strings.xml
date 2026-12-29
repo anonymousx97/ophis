@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Komennot</string>
-    <string name="commands_add_custom_title">Lisää mukautettu komento</string>
-    <string name="commands_trigger_label">Käynnistin (esim. %1$scode)</string>
-    <string name="commands_add_command">Lisää komento</string>
-    <string name="commands_delete_command">Poista</string>
-    <string name="commands_edit_command">Muokkaa</string>
-    <string name="commands_save_command">Tallenna komento</string>
     <string name="commands_cancel">Peruuta</string>
-    <string name="commands_replacement_label">Korvaava teksti (esim. myemail@example.com)</string>
-    <string name="commands_built_in">Sisäänrakennettu</string>
-    <string name="commands_error_prefix">Käynnistimen on alettava merkillä \'%1$s\'</string>
-    <string name="commands_error_duplicate">Tällä käynnistimellä oleva komento on jo olemassa</string>
-    <string name="commands_error_conflict">Ristiriita olemassa olevan komennon \'%1$s\' kanssa — toinen käynnistin on toisen etuliite</string>
-    <string name="commands_error_empty_trigger">Käynnistimellä on oltava nimi etuliitteen jälkeen</string>
 
     <!-- Settings -->
     <string name="settings_title">Asetukset</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Ei voi olla kirjain tai numero</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Vie tai tuo komentosi JSON-tiedostona.</string>
     <string name="backup_export">Vie</string>
     <string name="backup_import">Tuo</string>
-    <string name="backup_export_success">Komennot viety onnistuneesti</string>
-    <string name="backup_export_error">Vienti epäonnistui</string>
-    <string name="backup_import_success">Komennot tuotu onnistuneesti</string>
-    <string name="backup_import_error">Virheellinen varmuuskopiotiedosto</string>
-    <string name="backup_import_confirm">Tämä korvaa kaikki olemassa olevat mukautetut komentosi. Jatketaanko?</string>
     <string name="backup_import_cancel">Peruuta</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Sulje</string>
-    <string name="commands_expand">Laajenna</string>
-    <string name="commands_search_hint">Hae komentoja…</string>
     <string name="commands_search_close">Sulje haku</string>
-    <string name="commands_search_empty">Komentoja ei löytynyt</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Poistetaanko tämä komento?</string>
     <string name="delete_confirm_message">Tätä toimintoa ei voi peruuttaa.</string>
     <string name="delete_confirm_button">Poista</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">Tekstin korvaaminen epäonnistui</string>
-    <string name="process_text_title">Käytä komentoa</string>
-    <string name="process_text_replace">Korvaa</string>
-    <string name="process_text_copy">Kopioi</string>
     <string name="process_text_back">Takaisin</string>
-    <string name="process_text_copied">Kopioitu</string>
-    <string name="process_text_no_selection">Tekstiä ei ole valittu</string>
-    <string name="process_text_no_commands">Komentoja ei ole käytettävissä. Lisää komento Ophisssa.</string>
-    <string name="toast_nothing_to_undo">Ei mitään kumottavaa</string>
-    <string name="toast_undo_failed">Kumoaminen epäonnistui</string>
-    <string name="toast_nothing_to_copy">Ei mitään kopioitavaa</string>
     <string name="toast_copied">Kopioitu leikepöydälle</string>
-    <string name="toast_nothing_to_cut">Ei mitään leikattavaa</string>
-    <string name="toast_cut">Leikattu leikepöydälle</string>
-    <string name="toast_clipboard_empty">Leikepöytä on tyhjä</string>
     <string name="toast_clipboard_failed">Leikepöytätoiminto epäonnistui</string>
 
     <!-- Updates and command descriptions -->

@@ -152,6 +152,25 @@ class ModuleStore(val pythonRoot: File) {
         BundledSyncResult(updated = updated, diverged = diverged)
     }
 
+    internal fun bundledResourceMap(): Map<String, String> = LinkedHashMap<String, String>().apply {
+        for (name in SDK_FILES) put("$SDK_DIR/$name", "/sdk/$name")
+        for (name in DEFAULT_BUILTINS.values) put("$BUILTINS_DIR/$name", "/builtins/$name")
+        for ((pkg, res) in DEFAULT_BUNDLED_ADAPTERS) put("$ADAPTERS_DIR/$pkg.py", res)
+    }
+
+    internal fun readBundledHashesSnapshot(): Map<String, String> = synchronized(lock) {
+        readHashesMap(File(pythonRoot, ".bundled_hashes.json"))
+    }
+
+    internal fun computeApkBundledHash(relPath: String): String? {
+        val resourcePath = bundledResourceMap()[relPath] ?: return null
+        val bytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
+            ?: return null
+        return sha256Hex(bytes)
+    }
+
+    fun isBundledRelPath(relPath: String): Boolean = relPath in bundledResourceMap()
+
     fun resetSdk(): Boolean = synchronized(lock) {
         ensureDirsLocked()
         var allOk = true

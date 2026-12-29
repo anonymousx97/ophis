@@ -11,7 +11,7 @@ class SwiftSlateViewModel(application: Application) : AndroidViewModel(applicati
     internal val app = application as OphisApp
     val prefs: SharedPreferences = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
     val securityGuard = app.securityGuard
-    val commandManager = CommandManager(application, securityGuard)
+    val commandManager = CommandManager(application)
     val statsManager = StatsManager(application)
     internal val moduleRuntime = app.moduleRuntime
 }

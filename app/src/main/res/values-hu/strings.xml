@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Parancsok</string>
-    <string name="commands_add_custom_title">Egyéni parancs hozzáadása</string>
-    <string name="commands_trigger_label">Trigger (pl. %1$scode)</string>
-    <string name="commands_add_command">Parancs hozzáadása</string>
-    <string name="commands_delete_command">Törlés</string>
-    <string name="commands_edit_command">Szerkesztés</string>
-    <string name="commands_save_command">Parancs mentése</string>
     <string name="commands_cancel">Mégse</string>
-    <string name="commands_replacement_label">Helyettesítő szöveg (pl. myemail@example.com)</string>
-    <string name="commands_built_in">Beépített</string>
-    <string name="commands_error_prefix">A triggernek \'%1$s\' karakterrel kell kezdődnie</string>
-    <string name="commands_error_duplicate">Már létezik parancs ezzel a triggerrel</string>
-    <string name="commands_error_conflict">Ütközés a meglévő \'%1$s\' paranccsal — az egyik trigger előtagja a másiknak</string>
-    <string name="commands_error_empty_trigger">A triggernek az előtag után nevet kell tartalmaznia</string>
 
     <!-- Settings -->
     <string name="settings_title">Beállítások</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Nem lehet betű vagy számjegy</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Exportálja vagy importálja parancsait JSON-fájlként.</string>
     <string name="backup_export">Exportálás</string>
     <string name="backup_import">Importálás</string>
-    <string name="backup_export_success">A parancsok sikeresen exportálva</string>
-    <string name="backup_export_error">Az exportálás sikertelen</string>
-    <string name="backup_import_success">A parancsok sikeresen importálva</string>
-    <string name="backup_import_error">Érvénytelen biztonsági mentés</string>
-    <string name="backup_import_confirm">Ez az összes meglévő egyéni parancsot lecseréli. Folytatja?</string>
     <string name="backup_import_cancel">Mégse</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Összecsuk</string>
-    <string name="commands_expand">Kibont</string>
-    <string name="commands_search_hint">Parancsok keresése…</string>
     <string name="commands_search_close">Keresés bezárása</string>
-    <string name="commands_search_empty">Nem található parancs</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Törli ezt a parancsot?</string>
     <string name="delete_confirm_message">Ez a művelet nem vonható vissza.</string>
     <string name="delete_confirm_button">Törlés</string>
 
     <!-- Toasts & errors -->
     <string name="toast_replace_failed">Nem sikerült lecserélni a szöveget</string>
-    <string name="process_text_title">Parancs alkalmazása</string>
-    <string name="process_text_replace">Csere</string>
-    <string name="process_text_copy">Másolás</string>
     <string name="process_text_back">Vissza</string>
-    <string name="process_text_copied">Másolva</string>
-    <string name="process_text_no_selection">Nincs kijelölt szöveg</string>
-    <string name="process_text_no_commands">Nincs elérhető parancs. Adjon hozzá egyet a Ophis-ben.</string>
-    <string name="toast_nothing_to_undo">Nincs mit visszavonni</string>
-    <string name="toast_undo_failed">Nem sikerült a visszavonás</string>
-    <string name="toast_nothing_to_copy">Nincs mit másolni</string>
     <string name="toast_copied">Vágólapra másolva</string>
-    <string name="toast_nothing_to_cut">Nincs mit kivágni</string>
-    <string name="toast_cut">Vágólapra kivágva</string>
-    <string name="toast_clipboard_empty">A vágólap üres</string>
     <string name="toast_clipboard_failed">A vágólapművelet sikertelen</string>
 
     <!-- Updates -->

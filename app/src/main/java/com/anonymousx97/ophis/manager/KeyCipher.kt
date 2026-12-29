@@ -11,12 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypt/decrypt seam for the stored API-key blob.
- *
- * Extracted from [KeyManager] so its storage, caching and rotation logic can actually be tested:
- * AndroidKeyStore's AES-GCM provider is HAL-backed and not implemented under Robolectric, so 11
- * of KeyManagerTest's 17 cases used to end in an `Assume` skip. The suite reported green while
- * the security-critical path was never exercised.
+ * Encrypt/decrypt seam for AndroidKeyStore-backed secrets (used by [com.anonymousx97.ophis.module.ModuleEnvStore]).
  */
 internal interface KeyCipher {
     /** False when the backing key could not be created or loaded. */
@@ -39,8 +34,7 @@ internal class AndroidKeystoreCipher : KeyCipher {
         const val GCM_TAG_BITS = 128
         /**
          * Separates the base64 IV from the base64 ciphertext. Safe because base64 (NO_WRAP)
-         * emits only A-Za-z0-9+/= — see [KeyManager] for why detecting the *legacy* plaintext
-         * format by the absence of this character was not safe.
+         * emits only A-Za-z0-9+/=.
          */
         const val IV_SEPARATOR = "]"
     }

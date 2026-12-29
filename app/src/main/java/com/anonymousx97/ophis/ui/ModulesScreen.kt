@@ -174,13 +174,10 @@ internal fun ModulesScreen(
         val paused = securityGuard.isPaused()
         val (list, conflictMap, adapterList) = withContext(Dispatchers.IO) {
             val installed = moduleRuntime.refreshCache(currentPrefix)
-            val cmds = commandManager.getCommands()
-            val builtIns = cmds.filter { it.isBuiltIn }.map { it.trigger }.toSet()
-            val customs = cmds.filter { !it.isBuiltIn }.map { it.trigger }.toSet()
             val conflicts = detectModuleConflicts(
                 modules = installed.map { it.effective },
-                builtInTriggers = builtIns,
-                customTriggers = customs,
+                builtInTriggers = emptySet(),
+                customTriggers = emptySet(),
                 globalPrefix = currentPrefix
             )
             Triple(installed, conflicts.groupBy { it.moduleId }, moduleRuntime.store.listAdapters())

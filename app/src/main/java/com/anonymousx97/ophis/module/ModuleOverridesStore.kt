@@ -108,6 +108,20 @@ class ModuleOverridesStore(
         overridesPrefs.edit().remove(PREFIX_OVERRIDE + moduleId).apply()
     }
 
+    @Synchronized
+    fun listAllOverrideIds(): List<String> {
+        val all = try {
+            overridesPrefs.all
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return all.keys
+            .filter { it.startsWith(PREFIX_OVERRIDE) }
+            .map { it.removePrefix(PREFIX_OVERRIDE) }
+            .filter { ModuleLimits.isValidModuleId(it) }
+            .sorted()
+    }
+
     fun getPersistedErrorState(moduleId: String): ModuleErrorState {
         if (!ModuleLimits.isValidModuleId(moduleId)) return ModuleErrorState()
         return try {

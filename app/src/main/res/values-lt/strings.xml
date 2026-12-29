@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Komandos</string>
-    <string name="commands_add_custom_title">Pridėti pasirinktinę komandą</string>
-    <string name="commands_trigger_label">Aktyviklis (pvz., %1$scode)</string>
-    <string name="commands_add_command">Pridėti komandą</string>
-    <string name="commands_delete_command">Ištrinti</string>
-    <string name="commands_edit_command">Redaguoti</string>
-    <string name="commands_save_command">Išsaugoti komandą</string>
     <string name="commands_cancel">Atšaukti</string>
-    <string name="commands_replacement_label">Pakeitimo tekstas (pvz., myemail@example.com)</string>
-    <string name="commands_built_in">Integruota</string>
-    <string name="commands_error_prefix">Aktyviklis turi prasidėti simboliu \'%1$s\'</string>
-    <string name="commands_error_duplicate">Komanda su tokiu aktyvikliu jau yra</string>
-    <string name="commands_error_conflict">Konfliktuoja su esama komanda \'%1$s\' — vienas aktyviklis yra kito priešdėlis</string>
-    <string name="commands_error_empty_trigger">Po priešdėlio turi būti komandos pavadinimas</string>
 
     <!-- Settings -->
     <string name="settings_title">Nustatymai</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Negali būti raidė ar skaitmuo</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Eksportuokite arba importuokite komandas kaip JSON failą.</string>
     <string name="backup_export">Eksportuoti</string>
     <string name="backup_import">Importuoti</string>
-    <string name="backup_export_success">Komandos sėkmingai eksportuotos</string>
-    <string name="backup_export_error">Eksportuoti nepavyko</string>
-    <string name="backup_import_success">Komandos sėkmingai importuotos</string>
-    <string name="backup_import_error">Neteisingas atsarginės kopijos failas</string>
-    <string name="backup_import_confirm">Tai pakeis visas esamas pasirinktines komandas. Tęsti?</string>
     <string name="backup_import_cancel">Atšaukti</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Suskleisti</string>
-    <string name="commands_expand">Išskleisti</string>
-    <string name="commands_search_hint">Ieškoti komandų…</string>
     <string name="commands_search_close">Uždaryti paiešką</string>
-    <string name="commands_search_empty">Komandų nerasta</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Ištrinti šią komandą?</string>
     <string name="delete_confirm_message">Šio veiksmo anuliuoti negalima.</string>
     <string name="delete_confirm_button">Ištrinti</string>
 
     <!-- Toast & error messages -->
     <string name="toast_replace_failed">Nepavyko pakeisti teksto</string>
-    <string name="process_text_title">Taikyti komandą</string>
-    <string name="process_text_replace">Pakeisti</string>
-    <string name="process_text_copy">Kopijuoti</string>
     <string name="process_text_back">Atgal</string>
-    <string name="process_text_copied">Nukopijuota</string>
-    <string name="process_text_no_selection">Nepasirinktas tekstas</string>
-    <string name="process_text_no_commands">Nėra galimų komandų. Pridėkite komandą programoje „Ophis“.</string>
-    <string name="toast_nothing_to_undo">Nėra ką anuliuoti</string>
-    <string name="toast_undo_failed">Nepavyko anuliuoti</string>
-    <string name="toast_nothing_to_copy">Nėra ką kopijuoti</string>
     <string name="toast_copied">Nukopijuota į iškarpinę</string>
-    <string name="toast_nothing_to_cut">Nėra ko iškirpti</string>
-    <string name="toast_cut">Iškirpta į iškarpinę</string>
-    <string name="toast_clipboard_empty">Iškarpinė tuščia</string>
     <string name="toast_clipboard_failed">Iškarpinės operacija nepavyko</string>
 
     <!-- Update notifications -->

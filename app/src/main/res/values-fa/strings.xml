@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">دستورات</string>
-    <string name="commands_add_custom_title">افزودن دستور سفارشی</string>
-    <string name="commands_trigger_label">محرک (مثلاً %1$scode)</string>
-    <string name="commands_add_command">افزودن دستور</string>
-    <string name="commands_delete_command">حذف</string>
-    <string name="commands_edit_command">ویرایش</string>
-    <string name="commands_save_command">ذخیره دستور</string>
     <string name="commands_cancel">لغو</string>
-    <string name="commands_replacement_label">متن جایگزین (مثلاً myemail@example.com)</string>
-    <string name="commands_built_in">ساخته‌شده</string>
-    <string name="commands_error_prefix">محرک باید با \'%1$s\' شروع شود</string>
-    <string name="commands_error_duplicate">دستوری با این محرک از قبل وجود دارد</string>
-    <string name="commands_error_conflict">تداخل با دستور موجود \'%1$s\' — یک محرک پیشوند دیگری است</string>
-    <string name="commands_error_empty_trigger">محرک باید پس از پیشوند یک نام داشته باشد</string>
 
     <!-- Settings -->
     <string name="settings_title">تنظیمات</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">نمی‌تواند حرف یا رقم باشد</string>
 
     <!-- Backup -->
-    <string name="backup_desc">دستورات خود را به عنوان فایل JSON صادر یا وارد کنید.</string>
     <string name="backup_export">صادرات</string>
     <string name="backup_import">واردات</string>
-    <string name="backup_export_success">دستورات با موفقیت صادر شدند</string>
-    <string name="backup_export_error">صادرات ناموفق</string>
-    <string name="backup_import_success">دستورات با موفقیت وارد شدند</string>
-    <string name="backup_import_error">فایل پشتیبان نامعتبر</string>
-    <string name="backup_import_confirm">این کار تمام دستورات سفارشی موجود شما را جایگزین می‌کند. ادامه می‌دهید؟</string>
     <string name="backup_import_cancel">لغو</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">جمع کردن</string>
-    <string name="commands_expand">باز کردن</string>
-    <string name="commands_search_hint">جستجوی دستورات…</string>
     <string name="commands_search_close">بستن جستجو</string>
-    <string name="commands_search_empty">هیچ دستوری یافت نشد</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">آیا این دستور حذف شود؟</string>
     <string name="delete_confirm_message">این عمل قابل بازگشت نیست.</string>
     <string name="delete_confirm_button">حذف</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">جایگزینی متن انجام نشد</string>
-    <string name="process_text_title">اعمال یک فرمان</string>
-    <string name="process_text_replace">جایگزینی</string>
-    <string name="process_text_copy">کپی</string>
     <string name="process_text_back">بازگشت</string>
-    <string name="process_text_copied">کپی شد</string>
-    <string name="process_text_no_selection">هیچ متنی انتخاب نشده است</string>
-    <string name="process_text_no_commands">هیچ فرمانی موجود نیست. یکی در Ophis اضافه کنید.</string>
-    <string name="toast_nothing_to_undo">چیزی برای واگرد وجود ندارد</string>
-    <string name="toast_undo_failed">واگرد انجام نشد</string>
-    <string name="toast_nothing_to_copy">چیزی برای کپی وجود ندارد</string>
     <string name="toast_copied">در کلیپ‌بورد کپی شد</string>
-    <string name="toast_nothing_to_cut">چیزی برای برش وجود ندارد</string>
-    <string name="toast_cut">در کلیپ‌بورد برش داده شد</string>
-    <string name="toast_clipboard_empty">کلیپ‌بورد خالی است</string>
     <string name="toast_clipboard_failed">عملیات کلیپ‌بورد ناموفق بود</string>
 
     <!-- Updates and command descriptions -->

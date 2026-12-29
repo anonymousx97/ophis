@@ -218,7 +218,7 @@ internal class TextEditor(
 
         val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val oldClip = clipboard.primaryClip
-        setClipboardText(service, "SwiftSlate Result", newText, sensitive = true)
+        setClipboardText(service, "Ophis Result", newText, sensitive = true)
 
         if (!source.refresh() || !isAllowedForNode(source, builtInId, moduleId) || source.text == null) {
             if (!callerOwnsClipboard) restoreClipboard(clipboard, oldClip, newText)
@@ -262,7 +262,7 @@ internal class TextEditor(
         try {
             val current = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
             if (current != null && current != ourText) return
-            val recovered = oldClip ?: lastCopiedText?.let { ClipData.newPlainText("SwiftSlate", it) }
+            val recovered = oldClip ?: lastCopiedText?.let { ClipData.newPlainText("Ophis", it) }
             clipboard.setPrimaryClip(recovered ?: ClipData.newPlainText("", ""))
         } catch (_: Exception) {
         }

@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Ordres</string>
-    <string name="commands_add_custom_title">Afegeix una ordre personalitzada</string>
-    <string name="commands_trigger_label">Disparador (p. ex. %1$scode)</string>
-    <string name="commands_add_command">Afegeix ordre</string>
-    <string name="commands_delete_command">Suprimeix</string>
-    <string name="commands_edit_command">Edita</string>
-    <string name="commands_save_command">Desa l’ordre</string>
     <string name="commands_cancel">Cancel·la</string>
-    <string name="commands_replacement_label">Text de substitució (p. ex. myemail@example.com)</string>
-    <string name="commands_built_in">Integrat</string>
-    <string name="commands_error_prefix">El disparador ha de començar amb \'%1$s\'</string>
-    <string name="commands_error_duplicate">Ja existeix una ordre amb aquest disparador</string>
-    <string name="commands_error_conflict">Conflicte amb l’ordre existent \'%1$s\' — un disparador és prefix de l’altre</string>
-    <string name="commands_error_empty_trigger">El disparador ha de tenir un nom després del prefix</string>
 
     <!-- Settings -->
     <string name="settings_title">Configuració</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">No pot ser una lletra ni un dígit</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Exporta o importa les teves ordres com a fitxer JSON.</string>
     <string name="backup_export">Exporta</string>
     <string name="backup_import">Importa</string>
-    <string name="backup_export_success">Ordres exportades correctament</string>
-    <string name="backup_export_error">Ha fallat l’exportació</string>
-    <string name="backup_import_success">Ordres importades correctament</string>
-    <string name="backup_import_error">Fitxer de còpia de seguretat no vàlid</string>
-    <string name="backup_import_confirm">Això substituirà totes les teves ordres personalitzades existents. Continues?</string>
     <string name="backup_import_cancel">Cancel·la</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Col·lapsa</string>
-    <string name="commands_expand">Expandeix</string>
-    <string name="commands_search_hint">Cerca ordres…</string>
     <string name="commands_search_close">Tanca la cerca</string>
-    <string name="commands_search_empty">No s’han trobat ordres</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Vols suprimir aquesta ordre?</string>
     <string name="delete_confirm_message">Aquesta acció no es pot desfer.</string>
     <string name="delete_confirm_button">Suprimeix</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">No s’ha pogut substituir el text</string>
-    <string name="process_text_title">Aplica una ordre</string>
-    <string name="process_text_replace">Substitueix</string>
-    <string name="process_text_copy">Copia</string>
     <string name="process_text_back">Enrere</string>
-    <string name="process_text_copied">S’ha copiat</string>
-    <string name="process_text_no_selection">No hi ha text seleccionat</string>
-    <string name="process_text_no_commands">No hi ha ordres disponibles. Afegeix-ne una a Ophis.</string>
-    <string name="toast_nothing_to_undo">No hi ha res per desfer</string>
-    <string name="toast_undo_failed">No s’ha pogut desfer</string>
-    <string name="toast_nothing_to_copy">No hi ha res per copiar</string>
     <string name="toast_copied">Copiat al porta-retalls</string>
-    <string name="toast_nothing_to_cut">No hi ha res per retallar</string>
-    <string name="toast_cut">Retallat al porta-retalls</string>
-    <string name="toast_clipboard_empty">El porta-retalls és buit</string>
     <string name="toast_clipboard_failed">L’operació del porta-retalls ha fallat</string>
 
     <!-- Updates -->

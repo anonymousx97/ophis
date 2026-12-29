@@ -14,20 +14,7 @@
     <string name="dashboard_last_7_days">Last 7 Days</string>
 
     <!-- Commands -->
-    <string name="commands_title">Commands</string>
-    <string name="commands_add_custom_title">Add Custom Command</string>
-    <string name="commands_trigger_label">Trigger (e.g., %1$scode)</string>
-    <string name="commands_add_command">Add Command</string>
-    <string name="commands_delete_command">Delete</string>
-    <string name="commands_edit_command">Edit</string>
-    <string name="commands_save_command">Save Command</string>
     <string name="commands_cancel">Cancel</string>
-    <string name="commands_replacement_label">Replacement Text (e.g., myemail@example.com)</string>
-    <string name="commands_built_in">Built-in</string>
-    <string name="commands_error_prefix">Trigger must start with \'%1$s\'</string>
-    <string name="commands_error_duplicate">A command with this trigger already exists</string>
-    <string name="commands_error_conflict">Conflicts with existing command \'%1$s\' — one trigger is a prefix of the other</string>
-    <string name="commands_error_empty_trigger">Trigger must have a name after the prefix</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -41,25 +28,14 @@
     <string name="settings_closing_trigger_error_whitespace" translatable="false">Use one trigger only (no spaces)</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Export or import your commands as a JSON file.</string>
     <string name="backup_export">Export</string>
     <string name="backup_import">Import</string>
-    <string name="backup_export_success">Commands exported successfully</string>
-    <string name="backup_export_error">Export failed</string>
-    <string name="backup_import_success">Commands imported successfully</string>
-    <string name="backup_import_error">Invalid backup file</string>
-    <string name="backup_import_confirm">This will replace all your existing custom commands. Continue?</string>
     <string name="backup_import_cancel">Cancel</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
     <string name="settings_github" translatable="false">GitHub</string>
-    <string name="commands_collapse">Collapse</string>
-    <string name="commands_expand">Expand</string>
-    <string name="commands_search_hint">Search commands…</string>
     <string name="commands_search_close">Close search</string>
-    <string name="commands_search_empty">No commands found</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Delete this command?</string>
     <string name="delete_confirm_message">This action cannot be undone.</string>
     <string name="delete_confirm_button">Delete</string>
 
@@ -67,20 +43,8 @@
     <string name="toast_replace_failed">Could not replace text</string>
 
     <!-- Text-selection (PROCESS_TEXT) flow -->
-    <string name="process_text_title">Apply a command</string>
-    <string name="process_text_replace">Replace</string>
-    <string name="process_text_copy">Copy</string>
     <string name="process_text_back">Back</string>
-    <string name="process_text_copied">Copied</string>
-    <string name="process_text_no_selection">No text selected</string>
-    <string name="process_text_no_commands">No commands available. Add one in Ophis.</string>
-    <string name="toast_nothing_to_undo">Nothing to undo</string>
-    <string name="toast_undo_failed">Could not undo</string>
-    <string name="toast_nothing_to_copy">Nothing to copy</string>
     <string name="toast_copied">Copied to clipboard</string>
-    <string name="toast_nothing_to_cut">Nothing to cut</string>
-    <string name="toast_cut">Cut to clipboard</string>
-    <string name="toast_clipboard_empty">Clipboard is empty</string>
     <string name="toast_clipboard_failed">Clipboard operation failed</string>
 
     <string name="dashboard_service_killed_title">Ophis was interrupted</string>
@@ -88,32 +52,13 @@
     <string name="dashboard_service_killed_dismiss">Dismiss</string>
 
     <!-- Diagnostic logs (RAM only) -->
-    <string name="logs_desc" translatable="false">Recent app logs (%1$d lines). User text isn\'t logged.</string>
-    <string name="logs_copy" translatable="false">Copy Logs</string>
-    <string name="logs_clear" translatable="false">Clear</string>
-    <string name="logs_copied" translatable="false">Copied %1$d log lines to clipboard</string>
-    <string name="logs_empty" translatable="false">No logs recorded yet</string>
-    <string name="logs_cleared" translatable="false">Logs cleared</string>
 
     <!-- Screen dumps (RAM only) -->
     <string name="toast_dump_saved" translatable="false">Screen dumped (%1$d nodes)</string>
     <string name="toast_dump_failed" translatable="false">Could not dump screen</string>
-    <string name="dumps_desc" translatable="false">Saved screen trees (%1$d lines). Passwords are hidden.</string>
-    <string name="dumps_copy" translatable="false">Copy Dump</string>
-    <string name="dumps_clear" translatable="false">Clear</string>
-    <string name="dumps_copied" translatable="false">Copied %1$d dump lines to clipboard</string>
-    <string name="dumps_empty" translatable="false">No screen dump recorded yet</string>
-    <string name="dumps_cleared" translatable="false">Screen dumps cleared</string>
 
     <!-- Global Pause & Quick Settings tile -->
     <string name="service_status_paused" translatable="false">Paused</string>
-    <string name="dashboard_pause" translatable="false">Pause</string>
-    <string name="dashboard_resume" translatable="false">Resume</string>
-    <string name="dashboard_global_pause_title" translatable="false">Global Pause</string>
-    <string name="dashboard_global_pause_on" translatable="false">All triggers and actions are blocked</string>
-    <string name="dashboard_global_pause_off" translatable="false">Active in allowed apps</string>
-    <string name="dashboard_allowlist_empty" translatable="false">No apps allowed — add apps in Settings</string>
-    <string name="dashboard_allowlist_count" translatable="false">%1$d app(s) allowed</string>
     <string name="qs_tile_label" translatable="false">Ophis</string>
     <string name="qs_tile_status_active" translatable="false">Active</string>
     <string name="qs_tile_status_paused" translatable="false">Paused</string>
@@ -122,9 +67,6 @@
 
     <!-- App Allowlist (Settings) -->
     <string name="allowlist_title" translatable="false">App Allowlist</string>
-    <string name="allowlist_desc_empty" translatable="false">No apps allowed. All apps are blocked until you opt in.</string>
-    <string name="allowlist_desc_count" translatable="false">%1$d app(s) allowed. Unlisted apps are always blocked.</string>
-    <string name="allowlist_manage" translatable="false">Manage Apps</string>
     <string name="allowlist_search_hint" translatable="false">Search apps or package…</string>
     <string name="allowlist_empty_results" translatable="false">No matching apps</string>
     <string name="allowlist_clear_all" translatable="false">Clear All</string>
@@ -137,25 +79,20 @@
     <string name="allowlist_select_all_confirm_message" translatable="false">This will allow %1$d apps, including any sensitive or banking apps in the list. Password fields remain blocked.</string>
 
     <!-- Built-in toggles and app scope (Commands) -->
-    <string name="builtins_per_app_title" translatable="false">Built-ins follow allowlist</string>
     <string name="builtins_scope_follow" translatable="false">Uses Settings → App Allowlist</string>
     <string name="builtins_scope_custom_empty" translatable="false">No apps selected — using Settings allowlist</string>
     <string name="builtins_scope_custom_count" translatable="false">Using %1$d app(s) — ignores Settings allowlist</string>
     <string name="builtin_apps_action" translatable="false">Select Apps</string>
     <string name="builtins_apps_empty_hint" translatable="false">None (uses Settings allowlist)</string>
     <string name="builtin_apps_count" translatable="false">%1$d app(s)</string>
-    <string name="builtins_apps_dialog_title" translatable="false">Built-in Apps</string>
     <string name="builtin_global_label" translatable="false">Global (all apps)</string>
     <string name="builtin_global_active" translatable="false">Global — ignores allowlist</string>
-    <string name="builtin_toggle_label" translatable="false">Enable %1$s</string>
 
     <!-- Python Plugins -->
     <string name="modules_title" translatable="false">Plugins</string>
-    <string name="modules_desc" translatable="false">Import .py plugins or edit them in your file manager under python/.</string>
     <string name="modules_global_paused_note" translatable="false">Global Pause is ON — plugins will not load or run until resumed.</string>
     <string name="modules_import" translatable="false">Import</string>
     <string name="modules_new_script" translatable="false">New Script</string>
-    <string name="modules_reload_all" translatable="false">Reload All</string>
     <string name="modules_empty" translatable="false">No plugins installed yet. Import a .py script or tap New Script.</string>
     <string name="modules_tab_user" translatable="false">Plugins (%1$d)</string>
     <string name="modules_tab_builtins" translatable="false">Built-ins (%1$d)</string>
@@ -194,13 +131,8 @@
     <string name="modules_info_prefix_single" translatable="false">Prefix: %1$s</string>
     <string name="modules_info_prefix_multi" translatable="false">Prefixes: %1$s</string>
     <string name="modules_info_triggers" translatable="false">Triggers: %1$s</string>
-    <string name="modules_info_limits" translatable="false">Limits: %1$d MB RAM · %2$d ms timeout</string>
     <string name="modules_documents_summary" translatable="false">Python plugins &amp; SDK</string>
     <string name="modules_documents_root_name" translatable="false">python</string>
-    <string name="modules_info_allow_send_on" translatable="false">Auto-Send: ON</string>
-    <string name="modules_info_allow_send_off" translatable="false">Auto-Send: OFF</string>
-    <string name="modules_edit_allow_send" translatable="false">Allow Auto-Send</string>
-    <string name="modules_edit_allow_send_hint" translatable="false">Off by default. Lets this plugin tap Send when the chat hasn\'t changed.</string>
     <string name="modules_badge_auto_paused" translatable="false">Auto-paused (%1$s) · Tap for trace</string>
     <string name="modules_badge_errors" translatable="false">%1$d/%2$d errors · Tap for trace</string>
     <string name="modules_conflict_builtin" translatable="false">built-in</string>
@@ -228,11 +160,7 @@
     <string name="modules_inherit_header" translatable="false">Use script default</string>
     <string name="modules_edit_triggers_label" translatable="false">Trigger Prefixes</string>
     <string name="modules_edit_triggers_hint" translatable="false">Blank uses global prefix (%1$s). Separate multiple with spaces.</string>
-    <string name="modules_edit_ram_label" translatable="false">Max RAM (MB, 1–64)</string>
-    <string name="modules_edit_timeout_label" translatable="false">Timeout (ms, 50–30000)</string>
-    <string name="modules_edit_reply_lookup_label" translatable="false">Reply lookup timeout (ms, 0–10000)</string>
     <string name="modules_error_triggers" translatable="false">Use up to 8 symbol prefixes (1–4 chars, no letters/spaces).</string>
-    <string name="modules_error_numbers" translatable="false">RAM, timeout, and reply lookup must be whole numbers.</string>
     <string name="modules_reset_overrides" translatable="false">Reset Overrides</string>
     <string name="modules_save" translatable="false">Save</string>
     <string name="modules_search_hint" translatable="false">Search plugins…</string>
@@ -302,7 +230,6 @@
     <!-- RAM quotas & TTL -->
     <string name="session_notif_title_discarded" translatable="false">Result discarded (%1$s)</string>
     <string name="session_discard_expired" translatable="false">Expired after 10 min</string>
-    <string name="session_discard_module_quota" translatable="false">Discarded: plugin memory limit</string>
     <string name="session_discard_global_quota" translatable="false">Discarded: memory limit</string>
     <string name="session_discard_count_cap" translatable="false">Discarded: too many saved items</string>
     <string name="session_discard_low_memory" translatable="false">Discarded: low memory</string>
@@ -322,9 +249,7 @@
     <string name="console_empty" translatable="false">Console is empty. Run Python below or trigger a plugin.</string>
     <string name="console_input_hint" translatable="false">Python expression or statement…</string>
     <string name="console_run" translatable="false">Run</string>
-    <string name="console_dump_3s" translatable="false">Dump (3s)</string>
     <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
-    <string name="console_reload_all" translatable="false">Reload All</string>
     <string name="console_clear" translatable="false">Clear</string>
     <string name="console_paused_note" translatable="false">Global Pause is ON — screen actions are blocked.</string>
     <string name="dump_notif_title" translatable="false">Ophis Screen Capture</string>
@@ -357,11 +282,8 @@
 
     <!-- Floating pills & deferred notification toggle -->
     <string name="overlay_working" translatable="false">Working…</string>
-    <string name="overlay_resume_insert" translatable="false">Insert</string>
-    <string name="overlay_resume_insert_count" translatable="false">Insert (%1$d)</string>
     <string name="settings_deferred_notif_title" translatable="false">Deferred result notifications</string>
     <string name="settings_deferred_notif_desc" translatable="false">Show a silent notification alongside the floating Insert button.</string>
-    <string name="toast_send_failed" translatable="false">Could not send — result saved</string>
     <string name="session_action_send" translatable="false">Send</string>
     <string name="session_notif_body_send_context" translatable="false">Chat changed — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_draft" translatable="false">Input isn\'t empty — tap Send, Insert, or Copy</string>

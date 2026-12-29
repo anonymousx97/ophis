@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Comenzi</string>
-    <string name="commands_add_custom_title">Adaugă comandă personalizată</string>
-    <string name="commands_trigger_label">Declanșator (ex. %1$scode)</string>
-    <string name="commands_add_command">Adaugă comandă</string>
-    <string name="commands_delete_command">Șterge</string>
-    <string name="commands_edit_command">Editează</string>
-    <string name="commands_save_command">Salvează comanda</string>
     <string name="commands_cancel">Anulează</string>
-    <string name="commands_replacement_label">Text de înlocuire (ex. myemail@example.com)</string>
-    <string name="commands_built_in">Încorporat</string>
-    <string name="commands_error_prefix">Declanșatorul trebuie să înceapă cu \'%1$s\'</string>
-    <string name="commands_error_duplicate">Există deja o comandă cu acest declanșator</string>
-    <string name="commands_error_conflict">Conflict cu comanda existentă \'%1$s\' — un declanșator este prefixul celuilalt</string>
-    <string name="commands_error_empty_trigger">Declanșatorul trebuie să aibă un nume după prefix</string>
 
     <!-- Settings -->
     <string name="settings_title">Setări</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Nu poate fi literă sau cifră</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Exportă sau importă comenzile tale ca fișier JSON.</string>
     <string name="backup_export">Exportă</string>
     <string name="backup_import">Importă</string>
-    <string name="backup_export_success">Comenzile au fost exportate cu succes</string>
-    <string name="backup_export_error">Exportul a eșuat</string>
-    <string name="backup_import_success">Comenzile au fost importate cu succes</string>
-    <string name="backup_import_error">Fișier de rezervă invalid</string>
-    <string name="backup_import_confirm">Aceasta va înlocui toate comenzile personalizate existente. Continui?</string>
     <string name="backup_import_cancel">Anulează</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Restrânge</string>
-    <string name="commands_expand">Extinde</string>
-    <string name="commands_search_hint">Caută comenzi…</string>
     <string name="commands_search_close">Închide căutarea</string>
-    <string name="commands_search_empty">Nu s-au găsit comenzi</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Ștergi această comandă?</string>
     <string name="delete_confirm_message">Această acțiune nu poate fi anulată.</string>
     <string name="delete_confirm_button">Șterge</string>
 
     <!-- Toast & error messages -->
     <string name="toast_replace_failed">Textul nu a putut fi înlocuit</string>
-    <string name="process_text_title">Aplică o comandă</string>
-    <string name="process_text_replace">Înlocuiește</string>
-    <string name="process_text_copy">Copiază</string>
     <string name="process_text_back">Înapoi</string>
-    <string name="process_text_copied">Copiat</string>
-    <string name="process_text_no_selection">Niciun text selectat</string>
-    <string name="process_text_no_commands">Nu există comenzi disponibile. Adaugă una în Ophis.</string>
-    <string name="toast_nothing_to_undo">Nimic de anulat</string>
-    <string name="toast_undo_failed">Anularea nu a reușit</string>
-    <string name="toast_nothing_to_copy">Nimic de copiat</string>
     <string name="toast_copied">Copiat în clipboard</string>
-    <string name="toast_nothing_to_cut">Nimic de decupat</string>
-    <string name="toast_cut">Decupat în clipboard</string>
-    <string name="toast_clipboard_empty">Clipboard-ul este gol</string>
     <string name="toast_clipboard_failed">Operațiunea din clipboard a eșuat</string>
 
     <!-- Updates & command descriptions -->

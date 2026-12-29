@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Příkazy</string>
-    <string name="commands_add_custom_title">Přidat vlastní příkaz</string>
-    <string name="commands_trigger_label">Spouštěč (např. %1$scode)</string>
-    <string name="commands_add_command">Přidat příkaz</string>
-    <string name="commands_delete_command">Smazat</string>
-    <string name="commands_edit_command">Upravit</string>
-    <string name="commands_save_command">Uložit příkaz</string>
     <string name="commands_cancel">Zrušit</string>
-    <string name="commands_replacement_label">Nahrazující text (např. myemail@example.com)</string>
-    <string name="commands_built_in">Vestavěný</string>
-    <string name="commands_error_prefix">Spouštěč musí začínat \'%1$s\'</string>
-    <string name="commands_error_duplicate">Příkaz s tímto spouštěčem již existuje</string>
-    <string name="commands_error_conflict">Konflikt s existujícím příkazem \'%1$s\' — jeden spouštěč je předponou druhého</string>
-    <string name="commands_error_empty_trigger">Spouštěč musí mít název za předponou</string>
 
     <!-- Settings -->
     <string name="settings_title">Nastavení</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Nemůže být písmeno ani číslice</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Exportujte nebo importujte své příkazy jako soubor JSON.</string>
     <string name="backup_export">Export</string>
     <string name="backup_import">Import</string>
-    <string name="backup_export_success">Příkazy byly úspěšně exportovány</string>
-    <string name="backup_export_error">Export selhal</string>
-    <string name="backup_import_success">Příkazy byly úspěšně importovány</string>
-    <string name="backup_import_error">Neplatný záložní soubor</string>
-    <string name="backup_import_confirm">Tím nahradíte všechny své stávající vlastní příkazy. Pokračovat?</string>
     <string name="backup_import_cancel">Zrušit</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Sbalit</string>
-    <string name="commands_expand">Rozbalit</string>
-    <string name="commands_search_hint">Hledat příkazy…</string>
     <string name="commands_search_close">Zavřít vyhledávání</string>
-    <string name="commands_search_empty">Nebyly nalezeny žádné příkazy</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Smazat tento příkaz?</string>
     <string name="delete_confirm_message">Tuto akci nelze vrátit zpět.</string>
     <string name="delete_confirm_button">Smazat</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">Text se nepodařilo nahradit</string>
-    <string name="process_text_title">Použít příkaz</string>
-    <string name="process_text_replace">Nahradit</string>
-    <string name="process_text_copy">Kopírovat</string>
     <string name="process_text_back">Zpět</string>
-    <string name="process_text_copied">Zkopírováno</string>
-    <string name="process_text_no_selection">Není vybrán žádný text</string>
-    <string name="process_text_no_commands">Nejsou k dispozici žádné příkazy. Přidejte jeden ve Ophis.</string>
-    <string name="toast_nothing_to_undo">Není co vrátit zpět</string>
-    <string name="toast_undo_failed">Nepodařilo se vrátit zpět</string>
-    <string name="toast_nothing_to_copy">Není co kopírovat</string>
     <string name="toast_copied">Zkopírováno do schránky</string>
-    <string name="toast_nothing_to_cut">Není co vyjmout</string>
-    <string name="toast_cut">Vyjmuto do schránky</string>
-    <string name="toast_clipboard_empty">Schránka je prázdná</string>
     <string name="toast_clipboard_failed">Operace se schránkou selhala</string>
 
     <!-- Updates -->

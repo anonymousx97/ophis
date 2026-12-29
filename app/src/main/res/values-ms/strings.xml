@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Arahan</string>
-    <string name="commands_add_custom_title">Tambah Arahan Tersuai</string>
-    <string name="commands_trigger_label">Pencetus (contoh: %1$scode)</string>
-    <string name="commands_add_command">Tambah Arahan</string>
-    <string name="commands_delete_command">Padam</string>
-    <string name="commands_edit_command">Sunting</string>
-    <string name="commands_save_command">Simpan Arahan</string>
     <string name="commands_cancel">Batal</string>
-    <string name="commands_replacement_label">Teks Pengganti (contoh: myemail@example.com)</string>
-    <string name="commands_built_in">Binaan</string>
-    <string name="commands_error_prefix">Pencetus mesti bermula dengan \'%1$s\'</string>
-    <string name="commands_error_duplicate">Arahan dengan pencetus ini sudah wujud</string>
-    <string name="commands_error_conflict">Konflik dengan arahan sedia ada \'%1$s\' — satu pencetus adalah awalan yang lain</string>
-    <string name="commands_error_empty_trigger">Pencetus mesti mempunyai nama selepas awalan</string>
 
     <!-- Settings -->
     <string name="settings_title">Tetapan</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Tidak boleh berupa huruf atau digit</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Eksport atau import arahan anda sebagai fail JSON.</string>
     <string name="backup_export">Eksport</string>
     <string name="backup_import">Import</string>
-    <string name="backup_export_success">Arahan berjaya dieksport</string>
-    <string name="backup_export_error">Eksport gagal</string>
-    <string name="backup_import_success">Arahan berjaya diimport</string>
-    <string name="backup_import_error">Fail sandaran tidak sah</string>
-    <string name="backup_import_confirm">Ini akan menggantikan semua arahan tersuai sedia ada anda. Teruskan?</string>
     <string name="backup_import_cancel">Batal</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Runtuhkan</string>
-    <string name="commands_expand">Kembangkan</string>
-    <string name="commands_search_hint">Cari arahan…</string>
     <string name="commands_search_close">Tutup carian</string>
-    <string name="commands_search_empty">Tiada arahan ditemui</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Padam arahan ini?</string>
     <string name="delete_confirm_message">Tindakan ini tidak boleh dibatalkan.</string>
     <string name="delete_confirm_button">Padam</string>
 
     <!-- Toast & error messages -->
     <string name="toast_replace_failed">Tidak dapat menggantikan teks</string>
-    <string name="process_text_title">Gunakan perintah</string>
-    <string name="process_text_replace">Ganti</string>
-    <string name="process_text_copy">Salin</string>
     <string name="process_text_back">Kembali</string>
-    <string name="process_text_copied">Disalin</string>
-    <string name="process_text_no_selection">Tiada teks dipilih</string>
-    <string name="process_text_no_commands">Tiada perintah tersedia. Tambah satu dalam Ophis.</string>
-    <string name="toast_nothing_to_undo">Tiada apa untuk dibuat asal</string>
-    <string name="toast_undo_failed">Tidak dapat membuat asal</string>
-    <string name="toast_nothing_to_copy">Tiada apa untuk disalin</string>
     <string name="toast_copied">Disalin ke papan keratan</string>
-    <string name="toast_nothing_to_cut">Tiada apa untuk dipotong</string>
-    <string name="toast_cut">Dipotong ke papan keratan</string>
-    <string name="toast_clipboard_empty">Papan keratan kosong</string>
     <string name="toast_clipboard_failed">Operasi papan keratan gagal</string>
 
     <!-- Update notifications -->

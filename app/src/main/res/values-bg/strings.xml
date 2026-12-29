@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Команди</string>
-    <string name="commands_add_custom_title">Добавяне на потребителска команда</string>
-    <string name="commands_trigger_label">Тригер (напр. %1$scode)</string>
-    <string name="commands_add_command">Добави команда</string>
-    <string name="commands_delete_command">Изтрий</string>
-    <string name="commands_edit_command">Редактирай</string>
-    <string name="commands_save_command">Запази команда</string>
     <string name="commands_cancel">Отказ</string>
-    <string name="commands_replacement_label">Текст за заместване (напр. myemail@example.com)</string>
-    <string name="commands_built_in">Вграден</string>
-    <string name="commands_error_prefix">Тригерът трябва да започва с \'%1$s\'</string>
-    <string name="commands_error_duplicate">Вече съществува команда с този тригер</string>
-    <string name="commands_error_conflict">Конфликт със съществуваща команда \'%1$s\' — единият тригер е префикс на другия</string>
-    <string name="commands_error_empty_trigger">Тригерът трябва да има име след префикса</string>
 
     <!-- Settings -->
     <string name="settings_title">Настройки</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Не може да бъде буква или цифра</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Експортирайте или импортирайте вашите команди като JSON файл.</string>
     <string name="backup_export">Експорт</string>
     <string name="backup_import">Импорт</string>
-    <string name="backup_export_success">Командите са експортирани успешно</string>
-    <string name="backup_export_error">Неуспешен експорт</string>
-    <string name="backup_import_success">Командите са импортирани успешно</string>
-    <string name="backup_import_error">Невалиден файл за възстановяване</string>
-    <string name="backup_import_confirm">Това ще замени всичките ви съществуващи потребителски команди. Продължавате ли?</string>
     <string name="backup_import_cancel">Отказ</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Свий</string>
-    <string name="commands_expand">Разгъни</string>
-    <string name="commands_search_hint">Търсене на команди…</string>
     <string name="commands_search_close">Затваряне на търсенето</string>
-    <string name="commands_search_empty">Няма намерени команди</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Да изтрия ли тази команда?</string>
     <string name="delete_confirm_message">Това действие не може да бъде отменено.</string>
     <string name="delete_confirm_button">Изтрий</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">Текстът не можа да бъде заменен</string>
-    <string name="process_text_title">Прилагане на команда</string>
-    <string name="process_text_replace">Замяна</string>
-    <string name="process_text_copy">Копиране</string>
     <string name="process_text_back">Назад</string>
-    <string name="process_text_copied">Копирано</string>
-    <string name="process_text_no_selection">Няма избран текст</string>
-    <string name="process_text_no_commands">Няма налични команди. Добавете команда в Ophis.</string>
-    <string name="toast_nothing_to_undo">Няма нищо за отмяна</string>
-    <string name="toast_undo_failed">Отмяната беше неуспешна</string>
-    <string name="toast_nothing_to_copy">Няма нищо за копиране</string>
     <string name="toast_copied">Копирано в клипборда</string>
-    <string name="toast_nothing_to_cut">Няма нищо за изрязване</string>
-    <string name="toast_cut">Изрязано в клипборда</string>
-    <string name="toast_clipboard_empty">Клипбордът е празен</string>
     <string name="toast_clipboard_failed">Операцията с клипборда беше неуспешна</string>
 
     <!-- Updates -->

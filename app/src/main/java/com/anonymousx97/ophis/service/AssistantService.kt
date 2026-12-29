@@ -23,7 +23,6 @@ import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.manager.RamPolicy
 import com.anonymousx97.ophis.manager.SecurityGuard
 import com.anonymousx97.ophis.manager.StatsManager
-import com.anonymousx97.ophis.model.CommandType
 import com.anonymousx97.ophis.module.ModuleOverridesStore
 import com.anonymousx97.ophis.module.ModuleRuntime
 import com.anonymousx97.ophis.service.assistant.GestureDispatcher
@@ -43,9 +42,6 @@ import com.anonymousx97.ophis.service.assistant.session.SessionSendOps
 import com.anonymousx97.ophis.session.AppAdapterHost
 import com.anonymousx97.ophis.session.SessionManager
 import com.anonymousx97.ophis.session.SessionNotificationHelper
-import com.anonymousx97.ophis.ui.processtext.ProcessTextEdit
-import com.anonymousx97.ophis.ui.processtext.ProcessTextReplacementBridge
-import com.anonymousx97.ophis.ui.processtext.resolveProcessTextEdit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -354,7 +350,7 @@ class AssistantService : AccessibilityService() {
                 pythonHost = app.pythonHost,
                 isHostBlocked = { isDestroyed || !::securityGuard.isInitialized || securityGuard.isPaused() }
             )
-            commandManager = CommandManager(applicationContext, securityGuard)
+            commandManager = CommandManager(applicationContext)
             statsManager = StatsManager(applicationContext)
 
             sessionCtx = SessionContextOps(
@@ -536,7 +532,6 @@ class AssistantService : AccessibilityService() {
             source.safeRecycle()
             return
         }
-        if (event != null && handlePendingProcessTextReplacement(event, source, text)) return
         if (isProcessing.get()) {
             source.safeRecycle()
             return
@@ -560,138 +555,35 @@ class AssistantService : AccessibilityService() {
         }
 
         val sourcePkg = source.packageName?.toString()
-        val command = commandManager.findCommand(text, sourcePkg, useCacheOnly = true)
-        if (command == null) {
-            val moduleMatch = if (::moduleRuntime.isInitialized) {
-                moduleRuntime.findCommand(text, sourcePkg, cachedPrefix)
-            } else null
-            if (moduleMatch == null || sourcePkg == null || !::commandRunner.isInitialized) {
-                source.safeRecycle()
-                return
-            }
-            val originSourceId = nodeHelper.sourceId(source)
-            val originWindowId = try { source.windowId } catch (_: Exception) { -1 }
-            val triggerKey = "$originSourceId:${moduleMatch.trigger}"
-            val nowElapsed = SystemClock.elapsedRealtime()
-            if (triggerKey == lastModuleTriggerKey && nowElapsed - lastModuleTriggerAt < MODULE_DEBOUNCE_MS) {
-                source.safeRecycle()
-                return
-            }
-            lastModuleTriggerKey = triggerKey
-            lastModuleTriggerAt = nowElapsed
-            if (moduleMatch.span != null) {
-                commandRunner.handleDynamicModuleCommand(text, moduleMatch, sourcePkg, originWindowId, originSourceId, source)
-            } else {
-                source.safeRecycle()
-                val precedingText = text.substring(0, text.length - moduleMatch.trigger.length)
-                commandRunner.handleModuleCommand(precedingText, moduleMatch, sourcePkg, originWindowId, originSourceId)
-            }
+        val moduleMatch = if (::moduleRuntime.isInitialized) {
+            moduleRuntime.findCommand(text, sourcePkg, cachedPrefix)
+        } else null
+        if (moduleMatch == null || sourcePkg == null || !::commandRunner.isInitialized) {
+            source.safeRecycle()
             return
         }
-
-        val builtInId = commandManager.builtInId(command)
-        val precedingText = text.substring(0, text.length - command.trigger.length)
-        when (command.type) {
-            CommandType.TEXT_REPLACER -> {
-                if (!isProcessing.compareAndSet(false, true)) {
-                    source.safeRecycle()
-                    return
-                }
-                startWatchdog()
-                cancelPendingProcessingReset()
-                currentJob?.cancel()
-                currentJob = serviceScope.launch {
-                    val thisJob = coroutineContext[Job]
-                    try {
-                        if (!isCommandAllowed(builtInId, sourcePkg)) return@launch
-                        withContext(Dispatchers.Main) {
-                            val ok = textEditor.replaceText(source, precedingText + command.prompt, builtInId = builtInId)
-                            if (!ok) {
-                                performHapticFeedback(HapticFeedbackConstants.REJECT)
-                                showToast(getString(R.string.toast_replace_failed))
-                            } else {
-                                textEditor.recordUndo(precedingText, nodeHelper.sourceId(source))
-                                performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                statsManager.recordUsage(command.trigger)
-                            }
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: LinkageError) {
-                        LogBuffer.logError("Service", "native Lua linkage failed", e)
-                        withContext(Dispatchers.Main) { showToast(getString(R.string.toast_replace_failed)) }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "command execution failed (${e.javaClass.simpleName})")
-                        withContext(Dispatchers.Main) { showToast(getString(R.string.toast_replace_failed)) }
-                    } finally {
-                        withContext(NonCancellable + Dispatchers.Main) {
-                            if (currentJob === thisJob) {
-                                cancelWatchdog()
-                                scheduleProcessingReset()
-                            }
-                            textEditor.recycleIfUnowned(source)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun handlePendingProcessTextReplacement(
-        event: AccessibilityEvent,
-        source: AccessibilityNodeInfo,
-        afterText: String
-    ): Boolean {
-        if (!securityGuard.isAllowed(event.packageName) || !securityGuard.isAllowed(source.packageName)) return false
-        val request = ProcessTextReplacementBridge.current(SystemClock.elapsedRealtime()) ?: return false
-        if (!request.matchesSourcePackage(event.packageName?.toString())) return false
-        val beforeText = event.beforeText?.toString() ?: return false
-        val edit = resolveProcessTextEdit(beforeText, afterText, event.fromIndex, event.removedCount, event.addedCount, request)
-        if (edit == ProcessTextEdit.Unrelated) return false
-        if (edit is ProcessTextEdit.Appended && isProcessing.get()) {
+        val originSourceId = nodeHelper.sourceId(source)
+        val originWindowId = try { source.windowId } catch (_: Exception) { -1 }
+        val triggerKey = "$originSourceId:${moduleMatch.trigger}"
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (triggerKey == lastModuleTriggerKey && nowElapsed - lastModuleTriggerAt < MODULE_DEBOUNCE_MS) {
             source.safeRecycle()
-            return false
+            return
         }
-        if (!ProcessTextReplacementBridge.consume(request)) return false
-        if (edit == ProcessTextEdit.Replaced) {
+        lastModuleTriggerKey = triggerKey
+        lastModuleTriggerAt = nowElapsed
+        if (moduleMatch.span != null) {
+            commandRunner.handleDynamicModuleCommand(text, moduleMatch, sourcePkg, originWindowId, originSourceId, source)
+        } else {
             source.safeRecycle()
-            return true
+            val precedingText = text.substring(0, text.length - moduleMatch.trigger.length)
+            commandRunner.handleModuleCommand(precedingText, moduleMatch, sourcePkg, originWindowId, originSourceId)
         }
-        edit as ProcessTextEdit.Appended
-        if (!isProcessing.compareAndSet(false, true)) {
-            source.safeRecycle()
-            return true
-        }
-        startWatchdog()
-        cancelPendingProcessingReset()
-        currentJob = serviceScope.launch {
-            val thisJob = coroutineContext[Job]
-            try {
-                if (textEditor.replaceText(source, edit.correctedText)) {
-                    textEditor.recordUndo(beforeText, nodeHelper.sourceId(source))
-                } else {
-                    withContext(Dispatchers.Main) { showToast(getString(R.string.toast_replace_failed)) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) { showToast(getString(R.string.toast_replace_failed)) }
-            } finally {
-                withContext(NonCancellable + Dispatchers.Main) {
-                    if (currentJob === thisJob) {
-                        cancelWatchdog()
-                        scheduleProcessingReset()
-                    }
-                    textEditor.recycleIfUnowned(source)
-                }
-            }
-        }
-        return true
     }
 
     private fun updateTriggers() {
         cachedPrefix = commandManager.peekTriggerPrefix()
-        val chars = commandManager.peekCommands().mapNotNull { it.trigger.lastOrNull() }.toMutableSet()
+        val chars = mutableSetOf<Char>()
         if (::moduleRuntime.isInitialized) chars.addAll(moduleRuntime.getActiveTriggerLastChars(cachedPrefix))
         triggerLastChars = chars
         lastTriggerRefresh = System.currentTimeMillis()

@@ -62,7 +62,7 @@ Built-ins always run before plugin triggers.
 - **Global App Allowlist** starts empty (explicit opt-in). Module `APPS` lists can only narrow it further.
 - **`isPassword` blocking & redaction** prunes password subtrees, strips password text (`"[REDACTED]"` with no `ref`), and blocks gestures/writes on password fields.
 - **No silent auto-send** — `ctx.send()` / `msg.reply()` prompts per action (`Reject` / `Insert only` / `Allow`) and re-verifies the chat fingerprint, pause state, allowlist, `!isPassword`, and unchanged input before clicking Send.
-- **RAM-only temporary state** — Screen dumps, logs, traces, temporary media, and pending payloads live in RAM only (never `cacheDir`). Local prefs (`dev_mode.xml`, `module_overrides.xml`, `module_runtime.xml`, `tasks.xml`) and `python/` are excluded from Android backups.
+- **RAM-only temporary state & encrypted backups** — Screen dumps, logs, traces, temporary media, and pending payloads live in RAM only (never `cacheDir`). Local prefs (`dev_mode.xml`, `module_overrides.xml`, `module_runtime.xml`, `module_env.xml`, `tasks.xml`), `noBackupFilesDir/backup_tmp/`, and `python/` are excluded from Android backups. Manual Settings exports use password-protected streaming `AES-256-GCM` `.json.aes` archives (with `module_env.xml` re-encrypted under the backup password, zero plaintext on disk, and Global Pause forced ON after restore).
 - **No sensitive logging** — `LogBuffer` records only metadata/lifecycle tags and explicit `print()` calls.
 
 ---

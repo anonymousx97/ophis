@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Naredbe</string>
-    <string name="commands_add_custom_title">Dodaj prilagođenu naredbu</string>
-    <string name="commands_trigger_label">Okidač (npr. %1$scode)</string>
-    <string name="commands_add_command">Dodaj naredbu</string>
-    <string name="commands_delete_command">Izbriši</string>
-    <string name="commands_edit_command">Uredi</string>
-    <string name="commands_save_command">Spremi naredbu</string>
     <string name="commands_cancel">Odustani</string>
-    <string name="commands_replacement_label">Tekst zamjene (npr. myemail@example.com)</string>
-    <string name="commands_built_in">Ugrađeno</string>
-    <string name="commands_error_prefix">Okidač mora započinati s \'%1$s\'</string>
-    <string name="commands_error_duplicate">Naredba s ovim okidačem već postoji</string>
-    <string name="commands_error_conflict">Sukob s postojećom naredbom \'%1$s\' — jedan okidač je prefiks drugog</string>
-    <string name="commands_error_empty_trigger">Okidač mora imati naziv nakon prefiksa</string>
 
     <!-- Settings -->
     <string name="settings_title">Postavke</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">Ne može biti slovo ili broj</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Izvezite ili uvezite svoje naredbe kao JSON datoteku.</string>
     <string name="backup_export">Izvezi</string>
     <string name="backup_import">Uvezi</string>
-    <string name="backup_export_success">Naredbe su uspješno izvezene</string>
-    <string name="backup_export_error">Izvoz nije uspio</string>
-    <string name="backup_import_success">Naredbe su uspješno uvezene</string>
-    <string name="backup_import_error">Neispravna sigurnosna kopija</string>
-    <string name="backup_import_confirm">Ovo će zamijeniti sve vaše postojeće prilagođene naredbe. Nastaviti?</string>
     <string name="backup_import_cancel">Odustani</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">Sažmi</string>
-    <string name="commands_expand">Proširi</string>
-    <string name="commands_search_hint">Pretraži naredbe…</string>
     <string name="commands_search_close">Zatvori pretragu</string>
-    <string name="commands_search_empty">Nema pronađenih naredbi</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Izbrisati ovu naredbu?</string>
     <string name="delete_confirm_message">Ova radnja se ne može poništiti.</string>
     <string name="delete_confirm_button">Izbriši</string>
 
     <!-- Toasts & errors -->
     <string name="toast_replace_failed">Nije moguće zamijeniti tekst</string>
-    <string name="process_text_title">Primijeni naredbu</string>
-    <string name="process_text_replace">Zamijeni</string>
-    <string name="process_text_copy">Kopiraj</string>
     <string name="process_text_back">Natrag</string>
-    <string name="process_text_copied">Kopirano</string>
-    <string name="process_text_no_selection">Nije odabran tekst</string>
-    <string name="process_text_no_commands">Nema dostupnih naredbi. Dodajte jednu u Ophis.</string>
-    <string name="toast_nothing_to_undo">Ništa za poništiti</string>
-    <string name="toast_undo_failed">Poništavanje nije uspjelo</string>
-    <string name="toast_nothing_to_copy">Ništa za kopirati</string>
     <string name="toast_copied">Kopirano u međuspremnik</string>
-    <string name="toast_nothing_to_cut">Ništa za izrezati</string>
-    <string name="toast_cut">Izrezano u međuspremnik</string>
-    <string name="toast_clipboard_empty">Međuspremnik je prazan</string>
     <string name="toast_clipboard_failed">Operacija međuspremnika nije uspjela</string>
 
     <!-- Updates -->

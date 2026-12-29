@@ -12,20 +12,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">Commandes</string>
-    <string name="commands_add_custom_title">Ajouter une commande personnalisée</string>
-    <string name="commands_trigger_label">Déclencheur (ex. : %1$scode)</string>
-    <string name="commands_add_command">Ajouter la commande</string>
-    <string name="commands_delete_command">Supprimer</string>
-    <string name="commands_edit_command">Modifier</string>
-    <string name="commands_save_command">Enregistrer la commande</string>
     <string name="commands_cancel">Annuler</string>
-    <string name="commands_replacement_label">Texte de remplacement (ex. : myemail@example.com)</string>
-    <string name="commands_built_in">Intégré</string>
-    <string name="commands_error_prefix">Le déclencheur doit commencer par \'%1$s\'</string>
-    <string name="commands_error_duplicate">Une commande avec ce déclencheur existe déjà</string>
-    <string name="commands_error_conflict">Conflit avec la commande existante \'%1$s\' — un déclencheur est un préfixe de l\'autre</string>
-    <string name="commands_error_empty_trigger">Le déclencheur doit avoir un nom après le préfixe</string>
 
     <!-- Settings -->
     <string name="settings_title">Paramètres</string>
@@ -35,25 +22,14 @@
     <string name="settings_prefix_error_alphanumeric">Ne peut pas être une lettre ou un chiffre</string>
 
     <!-- Backup -->
-    <string name="backup_desc">Exportez ou importez vos commandes personnalisées sous forme de fichier JSON.</string>
     <string name="backup_export">Exporter</string>
     <string name="backup_import">Importer</string>
-    <string name="backup_export_success">Commandes exportées avec succès</string>
-    <string name="backup_import_success">Commandes importées avec succès</string>
-    <string name="backup_import_error">Fichier de sauvegarde invalide</string>
-    <string name="backup_import_confirm">Cela remplacera toutes vos commandes personnalisées existantes. Continuer ?</string>
     <string name="backup_import_cancel">Annuler</string>
-    <string name="commands_collapse">Réduire</string>
-    <string name="commands_expand">Développer</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">Supprimer cette commande ?</string>
     <string name="delete_confirm_message">Cette action est irréversible.</string>
     <string name="delete_confirm_button">Supprimer</string>
-    <string name="backup_export_error">Échec de l\'exportation</string>
-    <string name="commands_search_hint">Rechercher des commandes…</string>
     <string name="commands_search_close">Fermer la recherche</string>
-    <string name="commands_search_empty">Aucune commande trouvée</string>
     <string name="dashboard_monthly_requests">Ce mois-ci</string>
     <string name="dashboard_favorite_command">Commande principale</string>
     <string name="dashboard_no_data">—</string>
@@ -62,20 +38,8 @@
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">Impossible de remplacer le texte</string>
-    <string name="process_text_title">Appliquer une commande</string>
-    <string name="process_text_replace">Remplacer</string>
-    <string name="process_text_copy">Copier</string>
     <string name="process_text_back">Retour</string>
-    <string name="process_text_copied">Copié</string>
-    <string name="process_text_no_selection">Aucun texte sélectionné</string>
-    <string name="process_text_no_commands">Aucune commande disponible. Ajoutez-en une dans Ophis.</string>
-    <string name="toast_nothing_to_undo">Rien à annuler</string>
-    <string name="toast_undo_failed">Impossible d\'annuler</string>
-    <string name="toast_nothing_to_copy">Rien à copier</string>
     <string name="toast_copied">Copié dans le presse-papiers</string>
-    <string name="toast_nothing_to_cut">Rien à couper</string>
-    <string name="toast_cut">Coupé dans le presse-papiers</string>
-    <string name="toast_clipboard_empty">Le presse-papiers est vide</string>
     <string name="toast_clipboard_failed">Échec de l\'opération du presse-papiers</string>
 
     <!-- Updates and command descriptions -->

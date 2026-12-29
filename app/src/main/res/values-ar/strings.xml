@@ -17,20 +17,7 @@
     <!-- Keys -->
 
     <!-- Commands -->
-    <string name="commands_title">الأوامر</string>
-    <string name="commands_add_custom_title">إضافة أمر مخصص</string>
-    <string name="commands_trigger_label">المشغل (مثل %1$scode)</string>
-    <string name="commands_add_command">إضافة أمر</string>
-    <string name="commands_delete_command">حذف</string>
-    <string name="commands_edit_command">تعديل</string>
-    <string name="commands_save_command">حفظ الأمر</string>
     <string name="commands_cancel">إلغاء</string>
-    <string name="commands_replacement_label">نص الاستبدال (مثل myemail@example.com)</string>
-    <string name="commands_built_in">مدمج</string>
-    <string name="commands_error_prefix">يجب أن يبدأ المشغل بـ \'%1$s\'</string>
-    <string name="commands_error_duplicate">يوجد بالفعل أمر بهذا المشغل</string>
-    <string name="commands_error_conflict">يتعارض مع الأمر الموجود \'%1$s\' — أحد المشغلات هو بادئة للآخر</string>
-    <string name="commands_error_empty_trigger">يجب أن يحتوي المشغل على اسم بعد البادئة</string>
 
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
@@ -40,43 +27,20 @@
     <string name="settings_prefix_error_alphanumeric">لا يمكن أن يكون حرفًا أو رقمًا</string>
 
     <!-- Backup -->
-    <string name="backup_desc">قم بتصدير أو استيراد أوامرك كملف JSON.</string>
     <string name="backup_export">تصدير</string>
     <string name="backup_import">استيراد</string>
-    <string name="backup_export_success">تم تصدير الأوامر بنجاح</string>
-    <string name="backup_export_error">فشل التصدير</string>
-    <string name="backup_import_success">تم استيراد الأوامر بنجاح</string>
-    <string name="backup_import_error">ملف النسخ الاحتياطي غير صالح</string>
-    <string name="backup_import_confirm">سيؤدي هذا إلى استبدال جميع أوامرك المخصصة الحالية. هل ترغب في المتابعة؟</string>
     <string name="backup_import_cancel">إلغاء</string>
     <string name="settings_made_by">Made by wasting metric tons of water — Ryuk.</string>
-    <string name="commands_collapse">طي</string>
-    <string name="commands_expand">توسيع</string>
-    <string name="commands_search_hint">البحث عن الأوامر…</string>
     <string name="commands_search_close">إغلاق البحث</string>
-    <string name="commands_search_empty">لم يتم العثور على أوامر</string>
 
     <!-- Delete confirmation -->
-    <string name="delete_confirm_command_title">هل تريد حذف هذا الأمر؟</string>
     <string name="delete_confirm_message">لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="delete_confirm_button">حذف</string>
 
     <!-- Toasts and errors -->
     <string name="toast_replace_failed">تعذّر استبدال النص</string>
-    <string name="process_text_title">تطبيق أمر</string>
-    <string name="process_text_replace">استبدال</string>
-    <string name="process_text_copy">نسخ</string>
     <string name="process_text_back">رجوع</string>
-    <string name="process_text_copied">تم النسخ</string>
-    <string name="process_text_no_selection">لم يتم تحديد نص</string>
-    <string name="process_text_no_commands">لا توجد أوامر متاحة. أضف أمرًا في Ophis.</string>
-    <string name="toast_nothing_to_undo">لا يوجد شيء للتراجع عنه</string>
-    <string name="toast_undo_failed">تعذّر التراجع</string>
-    <string name="toast_nothing_to_copy">لا يوجد شيء لنسخه</string>
     <string name="toast_copied">تم النسخ إلى الحافظة</string>
-    <string name="toast_nothing_to_cut">لا يوجد شيء لقصه</string>
-    <string name="toast_cut">تم القص إلى الحافظة</string>
-    <string name="toast_clipboard_empty">الحافظة فارغة</string>
     <string name="toast_clipboard_failed">فشلت عملية الحافظة</string>
 
     <!-- Updates -->
