@@ -46,7 +46,9 @@ class MediaImeService : InputMethodService() {
             val host = v as? FrameLayout ?: return@OnLayoutChangeListener
             v.post {
                 if (renderedPrompt === prompt && promptContainer === host && host.width != lastRenderedWidthPx) {
-                    renderPromptInto(host, prompt, forceRedraw = true, ignoreSpan = true)
+                    // Keep the resolved span on same-orientation width settles (e.g. taskbar/cutout);
+                    // only orientation changes in onConfigurationChanged() pass ignoreSpan = true.
+                    renderPromptInto(host, prompt, forceRedraw = true, ignoreSpan = false)
                 }
             }
         }
@@ -127,15 +129,12 @@ class MediaImeService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val sizeChanged = lastOrientation != Configuration.ORIENTATION_UNDEFINED && (
-            newConfig.orientation != lastOrientation ||
-                newConfig.screenWidthDp != lastWidthDp ||
-                newConfig.screenHeightDp != lastHeightDp
-            )
+        val orientationChanged = lastOrientation != Configuration.ORIENTATION_UNDEFINED &&
+            newConfig.orientation != lastOrientation
         lastOrientation = newConfig.orientation
         lastWidthDp = newConfig.screenWidthDp
         lastHeightDp = newConfig.screenHeightDp
-        if (sizeChanged) {
+        if (orientationChanged) {
             configureTransparentWindow()
             val prompt = Dialog.pendingPrompt ?: return
             val host = promptContainer ?: return
@@ -153,15 +152,10 @@ class MediaImeService : InputMethodService() {
             val hostW = host.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             val isFloating = renderedPrompt?.isFloating == true
             val isNarrowPane = !isFloating && card.width < (hostW * 0.90f)
-            if (isFloating) {
-                // Report full window height so the host floating app does not resize or pan.
+            if (isFloating || isNarrowPane) {
+                // Report full window height so neither floating apps nor two-pane Activities
+                // resize/blank the unused left chat-list pane behind the transparent IME window.
                 outInsets.contentTopInsets = totalH
-                outInsets.visibleTopInsets = totalH
-            } else if (isNarrowPane) {
-                // Keep contentTopInsets at the sheet so the right chat pane lifts, while
-                // visibleTopInsets = totalH prevents SystemUI from painting an opaque dark slab
-                // over the unused left chat-list pane.
-                outInsets.contentTopInsets = loc[1]
                 outInsets.visibleTopInsets = totalH
             } else {
                 outInsets.contentTopInsets = loc[1]

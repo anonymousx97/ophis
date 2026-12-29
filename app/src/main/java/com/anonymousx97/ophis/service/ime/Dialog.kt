@@ -10,9 +10,11 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.anonymousx97.ophis.manager.CommandManager
+import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.service.PromptCardBuilder
 import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenBridge
@@ -92,9 +94,16 @@ internal object Dialog {
         val minCardW = context.dp(PromptStyle.MIN_CARD_WIDTH_DP)
         val sideMargin = context.dp(PromptStyle.SIDE_MARGIN_DP)
 
-        val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, dm0.widthPixels)
-        val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, dm0.widthPixels)
+        val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, maxScreenWidthPx(context, hostW0))
+        val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, maxScreenWidthPx(context, hostW0))
         val targetBounds0 = validInput0 ?: validWin0
+
+        LogBuffer.log(
+            "IME",
+            "build floating=${prompt.isFloating} ignore=$ignoreSpan host=${hostW0}x${host.height} " +
+                "loc=${hostLoc0[0]},${hostLoc0[1]} scrW=${maxScreenWidthPx(context, hostW0)} " +
+                "in=${fmtBounds(validInput0)} win=${fmtBounds(validWin0)}"
+        )
 
         if (prompt.isFloating && !ignoreSpan) {
             return buildFloatingPanel(
@@ -162,9 +171,10 @@ internal object Dialog {
             val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
             val hostLoc = IntArray(2)
             host.getLocationOnScreen(hostLoc)
+            val maxScrW = maxScreenWidthPx(context, hostW)
             val bounds = if (ignoreSpan) null else {
-                validSpan(prompt.resolvedInputSpan, dm.widthPixels)
-                    ?: validSpan(prompt.resolvedWindowBounds, dm.widthPixels)
+                validSpan(prompt.resolvedInputSpan, maxScrW)
+                    ?: validSpan(prompt.resolvedWindowBounds, maxScrW)
             }
             val span = computeDockedSpan(bounds, hostLoc[0], hostW, minCardW)
             if (lp.width != span.width || lp.leftMargin != span.left) {
@@ -241,7 +251,9 @@ internal object Dialog {
             Gravity.TOP or Gravity.LEFT
         ).apply {
             leftMargin = span0.left
-            topMargin = context.dp(40)
+            val estY = inputSpan?.let { it.top - hostLoc0[1] - (chromePx + minBody) }
+                ?: (dm.heightPixels - maxOf(minNavBandPx, context.dp(36)) - (chromePx + minBody))
+            topMargin = estY.coerceAtLeast(context.dp(8))
         }
 
         var lastSafeTop = context.dp(32)
@@ -307,6 +319,16 @@ internal object Dialog {
         }
 
         host.addView(card, lp)
+        val floatHostListener = View.OnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if ((r - l) != (or - ol) || (b - t) != (ob - ot)) applyFloatingGeometry()
+        }
+        host.addOnLayoutChangeListener(floatHostListener)
+        card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                host.removeOnLayoutChangeListener(floatHostListener)
+            }
+        })
         card.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
             if ((b - t) != (ob - ot)) applyFloatingGeometry()
         }
@@ -401,6 +423,23 @@ internal object Dialog {
         )
         return PromptStyle.snapSpanIfNearFullWidth(span, hostWidthPx)
     }
+
+    private fun maxScreenWidthPx(context: Context, hostWidthPx: Int): Int {
+        val dmW = context.resources.displayMetrics.widthPixels
+        val wmW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds?.width() ?: 0
+            } catch (_: Exception) {
+                0
+            }
+        } else {
+            0
+        }
+        return maxOf(hostWidthPx, dmW, wmW)
+    }
+
+    private fun fmtBounds(b: SnapshotBounds?): String =
+        if (b == null) "null" else "[${b.left},${b.top},${b.right},${b.bottom}]"
 
     private fun validSpan(bounds: SnapshotBounds?, screenWidthPx: Int): SnapshotBounds? =
         bounds?.takeIf { it.right > it.left && it.left >= -8 && it.right <= screenWidthPx + 8 }
