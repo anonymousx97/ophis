@@ -33,7 +33,7 @@ class TaskScheduleTest {
         assertEquals(9, got.get(Calendar.HOUR_OF_DAY))
         assertEquals(0, got.get(Calendar.MINUTE))
         assertEquals(1, got.get(Calendar.DAY_OF_MONTH))
-        assertTrue(next > cal.timeInMillis)
+        assertTrue(next!! > cal.timeInMillis)
     }
 
     @Test

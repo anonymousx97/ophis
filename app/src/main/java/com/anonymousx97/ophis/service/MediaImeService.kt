@@ -53,7 +53,10 @@ class MediaImeService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    override fun onEvaluateInputViewShown(): Boolean = false
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        return false
+    }
 
     override fun onCreateInputView(): View = View(this).apply {
         layoutParams = android.view.ViewGroup.LayoutParams(0, 0)

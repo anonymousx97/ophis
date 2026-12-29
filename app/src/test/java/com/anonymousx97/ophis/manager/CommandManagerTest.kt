@@ -3,6 +3,7 @@ package com.anonymousx97.ophis.manager
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.anonymousx97.ophis.model.Command
+import com.anonymousx97.ophis.model.CommandType
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
