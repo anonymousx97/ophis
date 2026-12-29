@@ -159,8 +159,9 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             val card = built.root
 
             fun computeSpan(): PromptStyle.AnchorSpan {
-                val rLeft = appWindow?.left ?: 0
-                val rWidth = if (appWindow != null) appWindow.right - appWindow.left else initialScreenW
+                val win = appWindow
+                val rLeft = win?.left ?: 0
+                val rWidth = if (win != null) win.right - win.left else initialScreenW
                 val localSpan = PromptStyle.computeAnchorSpan(
                     anchor = anchor,
                     windowLeftPx = rLeft,
