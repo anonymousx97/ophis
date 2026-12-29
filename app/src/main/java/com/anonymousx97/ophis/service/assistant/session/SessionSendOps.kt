@@ -189,7 +189,26 @@ internal class SessionSendOps(
 
         // Prompt BEFORE acquiring uiWriteMutex so ignoring it never deadlocks other commands.
         val finalOutput = if (confirm) {
-            val (confirmChoice, edited) = ctx.appAdapterHost.confirmSend(preEffective, output)
+            val anchorBounds = withContext(Dispatchers.IO) {
+                val target = ctx.nodes.findInsertTarget(preSession, null) ?: return@withContext null
+                try {
+                    val rect = android.graphics.Rect()
+                    target.getBoundsInScreen(rect)
+                    if (rect.right > rect.left && rect.bottom > rect.top) {
+                        com.anonymousx97.ophis.service.SnapshotBounds(rect.left, rect.top, rect.right, rect.bottom)
+                    } else null
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    target.safeRecycle()
+                }
+            }
+            val (confirmChoice, edited) = try {
+                ctx.promptOverlay.setNextAnchor(anchorBounds)
+                ctx.appAdapterHost.confirmSend(preEffective, output)
+            } finally {
+                ctx.promptOverlay.setNextAnchor(null)
+            }
             // Allow window focus to return from the overlay/IME to the target app.
             if (confirmChoice == "allow" || confirmChoice == "insert") {
                 repeat(5) {

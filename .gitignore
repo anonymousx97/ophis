@@ -44,3 +44,7 @@ dumps/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Local installer
+install_apk.py
+ophis.apk

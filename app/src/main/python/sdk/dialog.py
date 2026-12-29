@@ -114,8 +114,8 @@ def default_confirm_send(
         except Exception:
             pass
     raw = show_dialog(
-        title=f"{trigger} wants to send",
-        subtitle=f"In: {chat_label}" if chat_label else None,
+        title=trigger,
+        subtitle=chat_label or None,
         body=text,
         details=details,
         editable=True,

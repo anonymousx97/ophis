@@ -540,8 +540,8 @@ class WhatsAppContext(sdk.Context):
                 details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
 
         raw = sdk.show_dialog(
-            title=f"{trigger} wants to send",
-            subtitle=f"Chat: {chat_label}" if chat_label else "WhatsApp",
+            title=trigger,
+            subtitle=chat_label or "WhatsApp",
             body=text,
             details=details,
             editable=True,
