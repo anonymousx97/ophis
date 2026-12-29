@@ -398,8 +398,7 @@ class ModulesDocumentsProvider : DocumentsProvider() {
         try {
             ctx.contentResolver.notifyChange(
                 DocumentsContract.buildChildDocumentsUri(authority(ctx), parentDocId),
-                null,
-                0
+                null
             )
         } catch (_: Exception) {
         }

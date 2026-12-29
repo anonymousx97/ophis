@@ -110,6 +110,9 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     sourceSets {
         getByName("main").resources.srcDir("src/main/python")
     }

@@ -48,11 +48,11 @@ class ModuleManagerTest {
         id: String,
         body: String,
         extraHeader: String = ""
-    ): String = """
-        ID = "$id"
-        $extraHeader
-        $body
-    """.trimIndent()
+    ): String = listOfNotNull(
+        "ID = \"$id\"",
+        extraHeader.takeIf { it.isNotBlank() },
+        body
+    ).joinToString("\n")
 
     @Test
     fun overrideMergeFollowsDefaultsThenGlobalsThenOverridesAndDefaultsSendOff() {

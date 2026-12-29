@@ -127,34 +127,38 @@ object ModuleHeaderParser {
             else -> return ModuleParseResult.Error("Invalid ENABLED boolean: $raw")
         }
 
-        val apps = parseListLiteral(fields["APPS"])
-            ?.filter { ModuleLimits.isValidPackageName(it) }
-            ?.toSet()
-            ?: if (fields.containsKey("APPS")) {
+        val apps = parseListLiteral(fields["APPS"])?.let { raw ->
+            if (raw.any { !ModuleLimits.isValidPackageName(it) }) {
                 return ModuleParseResult.Error("Invalid APPS list")
-            } else {
-                emptySet()
             }
+            raw.toSet()
+        } ?: if (fields.containsKey("APPS")) {
+            return ModuleParseResult.Error("Invalid APPS list")
+        } else {
+            emptySet()
+        }
 
-        val triggers = parseListLiteral(fields["TRIGGERS"])
-            ?.filter { ModuleLimits.isValidTriggerPrefix(it) }
-            ?.distinct()
-            ?.take(ModuleLimits.MAX_TRIGGERS)
-            ?: if (fields.containsKey("TRIGGERS")) {
+        val triggers = parseListLiteral(fields["TRIGGERS"])?.let { raw ->
+            if (raw.any { !ModuleLimits.isValidTriggerPrefix(it) }) {
                 return ModuleParseResult.Error("Invalid TRIGGERS list")
-            } else {
-                emptyList()
             }
+            raw.distinct().take(ModuleLimits.MAX_TRIGGERS)
+        } ?: if (fields.containsKey("TRIGGERS")) {
+            return ModuleParseResult.Error("Invalid TRIGGERS list")
+        } else {
+            emptyList()
+        }
 
-        val commands = parseListLiteral(fields["COMMANDS"])
-            ?.filter { ModuleLimits.isValidCommandName(it) }
-            ?.distinct()
-            ?.take(ModuleLimits.MAX_COMMANDS)
-            ?: if (fields.containsKey("COMMANDS")) {
+        val commands = parseListLiteral(fields["COMMANDS"])?.let { raw ->
+            if (raw.any { !ModuleLimits.isValidCommandName(it) }) {
                 return ModuleParseResult.Error("Invalid COMMANDS list")
-            } else {
-                emptyList()
             }
+            raw.distinct().take(ModuleLimits.MAX_COMMANDS)
+        } ?: if (fields.containsKey("COMMANDS")) {
+            return ModuleParseResult.Error("Invalid COMMANDS list")
+        } else {
+            emptyList()
+        }
 
         val reqs = parseListLiteral(fields["REQS"])
             ?.filter { it.isNotBlank() }
