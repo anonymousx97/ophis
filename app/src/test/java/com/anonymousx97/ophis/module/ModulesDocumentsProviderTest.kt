@@ -74,9 +74,14 @@ class ModulesDocumentsProviderTest {
         assertTrue(provider.isChildDocument(dirId, fileId))
 
         provider.queryChildDocuments(rootId, null, null as String?).use { cursor ->
-            assertEquals(1, cursor.count)
-            assertTrue(cursor.moveToFirst())
-            assertEquals("demo_dir", cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)))
+            val names = mutableListOf<String>()
+            val nameCol = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                names.add(cursor.getString(nameCol))
+            }
+            val expected = (PythonHost.STRUCTURAL_DIRS + "demo_dir").toSet()
+            assertEquals(expected, names.toSet())
+            assertEquals(expected.size, names.size)
         }
 
         val renamedId = provider.renameDocument(fileId, "entry.py")
