@@ -11,6 +11,7 @@ import traceback
 from contextlib import redirect_stderr, redirect_stdout
 
 import sdk
+from sdk.errors import SendRejected
 
 s = sdk.app.session("*")
 
@@ -52,18 +53,25 @@ def exec_py(ctx):
 
     buf = io.StringIO()
     ok = True
+    rejected = False
     result_text = ""
     with ctx.working("executing"), redirect_stdout(buf), redirect_stderr(buf):
         try:
             value = _run_localized(code, ctx)
             if value is not None:
                 result_text = repr(value)
+        except SendRejected:
+            rejected = True
         except Exception:
             ok = False
             result_text = traceback.format_exc().strip()
 
     stdout_text = buf.getvalue().strip()
     body = "\n\n".join(part for part in (stdout_text, result_text) if part).strip()
+
+    if rejected:
+        # Kotlin already saved the real draft text to the deferred notification.
+        return
 
     if ctx.acted:
         if not ok and body:

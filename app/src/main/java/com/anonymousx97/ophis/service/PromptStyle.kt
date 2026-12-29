@@ -16,24 +16,28 @@ import org.json.JSONObject
  */
 internal object PromptStyle {
 
-    const val CARD_RADIUS_DP = 16
+    const val CARD_RADIUS_DP = 22
     const val BOX_RADIUS_DP = 10
-    const val BTN_RADIUS_DP = 10
-    const val BORDER_WIDTH_DP = 1.5f
-    const val CARD_PAD_H_DP = 16
-    const val CARD_PAD_V_DP = 14
-    const val SECTION_GAP_DP = 12
+    const val BTN_RADIUS_DP = 999
+    const val BORDER_WIDTH_DP = 1.0f
+    const val CARD_PAD_H_DP = 14
+    const val CARD_PAD_V_DP = 12
+    const val SECTION_GAP_DP = 11
+    const val ICON_CIRCLE_DP = 28
+    const val ICON_GLYPH_DP = 15
     const val HEAD_PAD_H_DP = 13
     const val HEAD_PAD_V_DP = 8
-    const val QUOTE_PAD_H_DP = 13
-    const val QUOTE_PAD_V_DP = 8
+    const val QUOTE_PAD_H_DP = 8
+    const val QUOTE_PAD_V_DP = 5
+    const val QUOTE_RADIUS_DP = 8
     const val QUOTE_BAR_W_DP = 2
-    const val QUOTE_GAP_DP = 8
-    const val BODY_PAD_H_DP = 13
-    const val BODY_PAD_V_DP = 12
+    const val QUOTE_GAP_DP = 7
+    const val BODY_PAD_H_DP = 10
+    const val BODY_PAD_V_DP = 7
     const val MAX_BODY_HEIGHT_DP = 180
-    const val BTN_HEIGHT_DP = 48
+    const val BTN_HEIGHT_DP = 38
     const val BTN_GAP_DP = 8
+    const val MIN_CHIP_ROW_WIDTH_DP = 240
     const val NAV_CLEARANCE_DP = 5
     const val SIDE_MARGIN_DP = 6
     const val MIN_CARD_WIDTH_DP = 220
@@ -97,34 +101,34 @@ internal object PromptStyle {
 
     fun palette(dark: Boolean): Palette = if (dark) {
         Palette(
-            cardBg = 0xFF000000.toInt(),
-            overlayCardBg = 0xEE0A0A0C.toInt(),
-            headerBg = 0xFF161618.toInt(),
-            surface = 0xFF0D0D0D.toInt(),
-            surfaceVariant = 0xFF1F1F23.toInt(),
-            rejectBg = 0xFF101012.toInt(),
-            outline = 0xFF34343A.toInt(),
-            insertOutline = 0xFF3E3E46.toInt(),
-            onSurface = 0xFFE6E8EC.toInt(),
-            onSurfaceVariant = 0xFF94949C.toInt(),
-            secondary = 0xFFB8B9BE.toInt(),
+            cardBg = 0xFF1B1C20.toInt(),
+            overlayCardBg = 0xF01B1C20.toInt(),
+            headerBg = 0xFF24262C.toInt(),
+            surface = 0xFF121316.toInt(),
+            surfaceVariant = 0xFF24262C.toInt(),
+            rejectBg = 0xFF282A30.toInt(),
+            outline = 0xFF2E2F34.toInt(),
+            insertOutline = 0xFF3A3B41.toInt(),
+            onSurface = 0xFFE8EAED.toInt(),
+            onSurfaceVariant = 0xFF9A9CA2.toInt(),
+            secondary = 0xFFA8AAB0.toInt(),
             primary = 0xFFE6E8EC.toInt(),
             onPrimary = 0xFF000000.toInt(),
             ripple = 0x24FFFFFF
         )
     } else {
         Palette(
-            cardBg = 0xFFFFFFFF.toInt(),
-            overlayCardBg = 0xF5FFFFFF.toInt(),
-            headerBg = 0xFFE4E4E9.toInt(),
-            surface = 0xFFF3F3F6.toInt(),
-            surfaceVariant = 0xFFDCDCE2.toInt(),
-            rejectBg = 0xFFECECF0.toInt(),
-            outline = 0xFFC6C6CE.toInt(),
-            insertOutline = 0xFFBCBCC4.toInt(),
+            cardBg = 0xFFFCFCFD.toInt(),
+            overlayCardBg = 0xF5FCFCFD.toInt(),
+            headerBg = 0xFFECECF1.toInt(),
+            surface = 0xFFF2F2F6.toInt(),
+            surfaceVariant = 0xFFECECF1.toInt(),
+            rejectBg = 0xFFECECF1.toInt(),
+            outline = 0xFFD4D4DC.toInt(),
+            insertOutline = 0xFFD4D4DC.toInt(),
             onSurface = 0xFF141418.toInt(),
-            onSurfaceVariant = 0xFF5A5A60.toInt(),
-            secondary = 0xFF3A3A40.toInt(),
+            onSurfaceVariant = 0xFF5F6166.toInt(),
+            secondary = 0xFF4C4E53.toInt(),
             primary = 0xFF141418.toInt(),
             onPrimary = 0xFFFFFFFF.toInt(),
             ripple = 0x1A000000

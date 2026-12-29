@@ -489,6 +489,9 @@ class AssistantService : AccessibilityService() {
                 if (now - lastContentChangedAt < CONTENT_CHANGED_THROTTLE_MS) return
                 lastContentChangedAt = now
                 val evPkg = event.packageName?.toString() ?: return
+                if (promptOverlay.isActive() && evPkg == promptOverlay.activeTargetPackage()) {
+                    promptOverlay.requestReanchor()
+                }
                 if (::sessionCtx.isInitialized && sessionManager.liveStatesForPackage(evPkg).isNotEmpty()) {
                     sessionCtx.scheduleLiveContextRefresh(evPkg)
                 }

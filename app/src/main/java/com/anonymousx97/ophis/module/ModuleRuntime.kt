@@ -4,6 +4,7 @@ import android.content.Context
 import com.anonymousx97.ophis.manager.CommandManager
 import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.manager.SecurityGuard
+import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.py.PythonHost
 import com.anonymousx97.ophis.session.TriggerMatchMode
 import com.anonymousx97.ophis.session.TriggerSpan
@@ -568,6 +569,10 @@ internal class ModuleRuntime(
                 )
             } else {
                 val code = obj.optString("code", REASON_RUNTIME_ERROR)
+                if (code == HostBridge.CODE_SEND_REJECTED) {
+                    // User-initiated send rejection is not a script crash; never auto-pause the plugin.
+                    return ModuleCommandResult.Output(text = null, acted = true)
+                }
                 val errType = obj.optNonNullString("err_type")
                 val trace = obj.optNonNullString("trace") ?: obj.optNonNullString("error")
                 recordRuntimeError(moduleId, code, trace, errType)

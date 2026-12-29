@@ -4,27 +4,80 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.InputType
 import android.text.TextUtils
-import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.anonymousx97.ophis.R
 
 /**
- * Builds the approved monochrome SwiftSlate **Unified Box** prompt card with ergonomic
- * top-down `Reject -> Insert -> Send` stacked 48dp buttons. Reused identically by both
- * [com.anonymousx97.ophis.service.ime.Dialog] and [PromptOverlay].
+ * `ScrollView` that clamps its height synchronously during `onMeasure()` so prompt cards
+ * never overflow `anchor.top - safeTop` on the first layout pass and always allow smooth
+ * vertical scrolling of long message bodies in both IME and overlay hosts.
+ */
+internal class MaxHeightScrollView(
+    context: Context,
+    maxHeightPx: Int
+) : ScrollView(context) {
+    var maxHeightPx: Int = maxHeightPx.coerceAtLeast(1)
+        set(value) {
+            val next = value.coerceAtLeast(1)
+            if (field != next) {
+                field = next
+                requestLayout()
+            }
+        }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val mode = MeasureSpec.getMode(heightMeasureSpec)
+        val size = MeasureSpec.getSize(heightMeasureSpec)
+        val clamped = if (mode == MeasureSpec.UNSPECIFIED) {
+            MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+        } else {
+            MeasureSpec.makeMeasureSpec(minOf(size, maxHeightPx), MeasureSpec.AT_MOST)
+        }
+        super.onMeasure(widthMeasureSpec, clamped)
+    }
+}
+
+/**
+ * Builds the monochrome SwiftSlate **Notification-Style Hybrid** prompt card:
+ * `22dp` rounded card, monochrome app-icon circle, `trigger · chat` meta row, optional inline
+ * quote strip, synchronously capped scrollable body, and a horizontal pill row
+ * (`Reject` | `Insert` | solid monochrome `Send`) that wraps text and grows height cleanly.
+ * Reused identically by both [com.anonymousx97.ophis.service.ime.Dialog] and [PromptOverlay].
  */
 internal object PromptCardBuilder {
 
-    data class BuiltCard(val root: LinearLayout, val editText: EditText?)
+    data class BuiltCard(
+        val root: LinearLayout,
+        val editText: EditText?,
+        val bodyScroll: MaxHeightScrollView?
+    )
+
+    fun defaultBodyCapPx(context: Context): Int {
+        val screenCap = (context.resources.displayMetrics.heightPixels * 0.35f).toInt()
+        return minOf(context.dp(PromptStyle.MAX_BODY_HEIGHT_DP), screenCap.coerceAtLeast(context.dp(72)))
+    }
+
+    /** Estimates non-body chrome height (padding + meta + optional quote + pill row). */
+    fun estimateChromeHeightPx(context: Context, spec: PromptStyle.PromptSpec, stackedButtons: Boolean = false): Int {
+        val baseDp = PromptStyle.CARD_PAD_V_DP * 2 + 24 + PromptStyle.SECTION_GAP_DP + PromptStyle.BTN_HEIGHT_DP
+        val quoteDp = if (spec.details != null) 42 else 0
+        val extraBtnDp = if (stackedButtons) {
+            (spec.buttons.size - 1).coerceAtLeast(0) * (PromptStyle.BTN_HEIGHT_DP + PromptStyle.BTN_GAP_DP)
+        } else 0
+        return context.dp(baseDp + quoteDp + extraBtnDp)
+    }
 
     fun build(
         context: Context,
@@ -32,6 +85,7 @@ internal object PromptCardBuilder {
         overlayMode: Boolean,
         allowInlineEdit: Boolean,
         maxBodyHeightCapPx: Int? = null,
+        stackButtonsVertically: Boolean = false,
         onChoice: (String) -> Unit
     ): BuiltCard {
         val pal = PromptStyle.palette(context)
@@ -53,9 +107,9 @@ internal object PromptCardBuilder {
                 strokePx = strokePx,
                 strokeColor = pal.outline
             )
-            elevation = dp(if (overlayMode) 6 else 3).toFloat()
+            elevation = dp(if (overlayMode) 6 else 4).toFloat()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val shadowColor = if (dark) 0xAA000000.toInt() else 0x26000000
+                val shadowColor = if (dark) 0xAA000000.toInt() else 0x22000000
                 outlineAmbientShadowColor = shadowColor
                 outlineSpotShadowColor = shadowColor
             }
@@ -67,57 +121,85 @@ internal object PromptCardBuilder {
         val showEdit = allowInlineEdit && spec.editable
         val hasBody = showEdit || spec.body.isNotEmpty()
         var editView: EditText? = null
+        var bodyScroll: MaxHeightScrollView? = null
 
         if (hasHeader || hasQuote || hasBody) {
-            val boxRadius = dp(PromptStyle.BOX_RADIUS_DP).toFloat()
-            val unified = LinearLayout(context).apply {
+            val topRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+            }
+            val iconCircle = FrameLayout(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(pal.primary)
+                }
+                addView(
+                    ImageView(context).apply {
+                        setImageResource(R.drawable.ic_tile_active)
+                        setColorFilter(pal.onPrimary)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    FrameLayout.LayoutParams(dp(PromptStyle.ICON_GLYPH_DP), dp(PromptStyle.ICON_GLYPH_DP), Gravity.CENTER)
+                )
+            }
+            val iconSize = dp(PromptStyle.ICON_CIRCLE_DP)
+            topRow.addView(
+                iconCircle,
+                LinearLayout.LayoutParams(iconSize, iconSize).apply { topMargin = dp(2) }
+            )
+
+            val contentCol = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = PromptStyle.roundedRect(
-                    fill = pal.surface,
-                    radiusPx = boxRadius,
-                    strokePx = 0,
-                    strokeColor = Color.TRANSPARENT
-                )
-                // Draw border on foreground so inner header/quote strips & dividers never paint over it.
-                foreground = PromptStyle.roundedRect(
-                    fill = Color.TRANSPARENT,
-                    radiusPx = boxRadius,
-                    strokePx = strokePx,
-                    strokeColor = pal.outline
-                )
-                outlineProvider = ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
-                PromptStyle.disableForceDarkIfSupported(this)
             }
 
             if (hasHeader) {
-                unified.addView(buildHeaderRow(context, spec.title, spec.subtitle, pal))
-                if (hasQuote || hasBody) unified.addView(divider(context, pal))
+                val metaText = if (spec.subtitle != null) "${spec.title} · ${spec.subtitle}" else spec.title
+                val metaView = TextView(context).apply {
+                    text = metaText
+                    textSize = 11.5f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(pal.onSurfaceVariant)
+                    includeFontPadding = false
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                contentCol.addView(metaView, matchWrap())
             }
 
             if (hasQuote) {
-                unified.addView(buildQuoteStrip(context, spec.details.orEmpty(), pal))
-                if (hasBody) unified.addView(divider(context, pal))
+                contentCol.addView(
+                    buildQuoteStrip(context, spec.details.orEmpty(), pal),
+                    matchWrap().apply { if (hasHeader) topMargin = dp(5) }
+                )
             }
 
             if (hasBody) {
+                val defaultCap = defaultBodyCapPx(context)
+                val effCap = maxBodyHeightCapPx?.coerceIn(dp(48), defaultCap) ?: defaultCap
+                val scroll = MaxHeightScrollView(context, effCap).apply {
+                    isVerticalScrollBarEnabled = true
+                    isNestedScrollingEnabled = true
+                    overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                }
                 if (showEdit) {
                     val et = EditText(context).apply {
                         setText(spec.body)
                         setSelection(text?.length ?: 0)
                         setTextColor(pal.onSurface)
                         setHintTextColor(pal.onSurfaceVariant)
-                        textSize = 15f
-                        setLineSpacing(0f, 1.18f)
+                        textSize = 14f
+                        setLineSpacing(0f, 1.2f)
                         inputType = InputType.TYPE_CLASS_TEXT or
                             InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                         gravity = Gravity.TOP or Gravity.START
                         minLines = 1
-                        maxLines = 5
-                        isVerticalScrollBarEnabled = true
-                        movementMethod = ScrollingMovementMethod.getInstance()
-                        background = null
+                        background = PromptStyle.roundedRect(
+                            fill = pal.surface,
+                            radiusPx = dp(PromptStyle.BOX_RADIUS_DP).toFloat(),
+                            strokePx = strokePx,
+                            strokeColor = pal.outline
+                        )
                         setPadding(
                             dp(PromptStyle.BODY_PAD_H_DP),
                             dp(PromptStyle.BODY_PAD_V_DP),
@@ -129,54 +211,63 @@ internal object PromptCardBuilder {
                         }
                     }
                     editView = et
-                    unified.addView(et, matchWrap())
+                    scroll.addView(
+                        et,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT
+                        )
+                    )
                 } else {
                     val tv = TextView(context).apply {
                         text = spec.body
-                        textSize = 15f
+                        textSize = 14f
                         setTextColor(pal.onSurface)
-                        setLineSpacing(0f, 1.18f)
+                        setLineSpacing(0f, 1.2f)
                         gravity = Gravity.START
-                        setPadding(
-                            dp(PromptStyle.BODY_PAD_H_DP),
-                            dp(PromptStyle.BODY_PAD_V_DP),
-                            dp(PromptStyle.BODY_PAD_H_DP),
-                            dp(PromptStyle.BODY_PAD_V_DP)
+                        setPadding(0, dp(2), 0, dp(2))
+                    }
+                    scroll.addView(
+                        tv,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT
                         )
-                    }
-                    val scroll = ScrollView(context).apply {
-                        isVerticalScrollBarEnabled = true
-                        addView(tv)
-                        post {
-                            val screenCap = (context.resources.displayMetrics.heightPixels * 0.35f).toInt()
-                            val defaultCap = minOf(dp(PromptStyle.MAX_BODY_HEIGHT_DP), screenCap.coerceAtLeast(dp(72)))
-                            val maxH = maxBodyHeightCapPx?.coerceIn(dp(48), defaultCap) ?: defaultCap
-                            if (height > maxH) {
-                                layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
-                            }
-                        }
-                    }
-                    unified.addView(scroll, matchWrap())
+                    )
                 }
+                bodyScroll = scroll
+                contentCol.addView(
+                    scroll,
+                    matchWrap().apply { if (hasHeader || hasQuote) topMargin = dp(5) }
+                )
             }
 
-            // Leave 1dp inset so inner dividers never paint over the outer stroke.
-            card.addView(unified, matchWrap())
+            topRow.addView(
+                contentCol,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(11)
+                }
+            )
+            card.addView(topRow, matchWrap())
         }
 
         val orderedButtons = PromptStyle.orderButtonsTopDown(spec.buttons)
-        val actions = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        val btnH = dp(PromptStyle.BTN_HEIGHT_DP)
         val btnGap = dp(PromptStyle.BTN_GAP_DP)
+        val actions = LinearLayout(context).apply {
+            orientation = if (stackButtonsVertically) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         for ((idx, btn) in orderedButtons.withIndex()) {
-            actions.addView(
-                buildButton(context, btn, pal) { onChoice(btn.id) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, btnH).apply {
+            val lp = if (stackButtonsVertically) {
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     if (idx > 0) topMargin = btnGap
                 }
-            )
+            } else {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) marginStart = btnGap
+                }
+            }
+            actions.addView(buildChipButton(context, btn, pal) { onChoice(btn.id) }, lp)
         }
         card.addView(
             actions,
@@ -185,58 +276,7 @@ internal object PromptCardBuilder {
             }
         )
 
-        return BuiltCard(root = card, editText = editView)
-    }
-
-    private fun buildHeaderRow(
-        context: Context,
-        title: String,
-        subtitle: String?,
-        pal: PromptStyle.Palette
-    ): View {
-        fun dp(v: Int): Int = context.dp(v)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(pal.headerBg)
-            setPadding(
-                dp(PromptStyle.HEAD_PAD_H_DP),
-                dp(PromptStyle.HEAD_PAD_V_DP),
-                dp(PromptStyle.HEAD_PAD_H_DP),
-                dp(PromptStyle.HEAD_PAD_V_DP)
-            )
-            addView(
-                TextView(context).apply {
-                    text = title
-                    textSize = 11.5f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                    setTextColor(pal.onSurface)
-                    includeFontPadding = false
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-            )
-            if (subtitle != null) {
-                addView(
-                    TextView(context).apply {
-                        text = subtitle
-                        textSize = 11.5f
-                        setTextColor(pal.onSurfaceVariant)
-                        includeFontPadding = false
-                        gravity = Gravity.END
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    },
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginStart = dp(8)
-                    }
-                )
-            }
-        }
+        return BuiltCard(root = card, editText = editView, bodyScroll = bodyScroll)
     }
 
     private fun buildQuoteStrip(
@@ -248,7 +288,12 @@ internal object PromptCardBuilder {
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(pal.surfaceVariant)
+            background = PromptStyle.roundedRect(
+                fill = pal.surfaceVariant,
+                radiusPx = dp(PromptStyle.QUOTE_RADIUS_DP).toFloat(),
+                strokePx = 0,
+                strokeColor = Color.TRANSPARENT
+            )
             setPadding(
                 dp(PromptStyle.QUOTE_PAD_H_DP),
                 dp(PromptStyle.QUOTE_PAD_V_DP),
@@ -278,7 +323,7 @@ internal object PromptCardBuilder {
         }
     }
 
-    private fun buildButton(
+    private fun buildChipButton(
         context: Context,
         btn: PromptStyle.BtnSpec,
         pal: PromptStyle.Palette,
@@ -297,25 +342,21 @@ internal object PromptCardBuilder {
         val mask = PromptStyle.roundedRect(Color.WHITE, radius, 0, Color.TRANSPARENT)
         return TextView(context).apply {
             text = btn.label
-            textSize = 14f
+            textSize = 13f
             typeface = Typeface.create("sans-serif-medium", if (bold) Typeface.BOLD else Typeface.NORMAL)
             setTextColor(fg)
             includeFontPadding = false
             gravity = Gravity.CENTER
+            minHeight = dp(PromptStyle.BTN_HEIGHT_DP)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
             background = RippleDrawable(ColorStateList.valueOf(pal.ripple), base, mask)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
         }
     }
-
-    private fun divider(context: Context, pal: PromptStyle.Palette): View =
-        View(context).apply { setBackgroundColor(pal.outline) }.also {
-            it.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                PromptStyle.dpPx(context, PromptStyle.BORDER_WIDTH_DP)
-            )
-        }
 
     private fun matchWrap(): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(

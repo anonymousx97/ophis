@@ -6,10 +6,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.manager.LogBuffer
+import com.anonymousx97.ophis.service.PromptStyle
 import org.json.JSONObject
 
 /**
@@ -104,8 +108,11 @@ internal object SessionNotificationHelper {
                 appContext, session.notificationId, ACTION_DISCARD, session.id, REQUEST_CODE_DISCARD
             )
 
+            val pal = PromptStyle.palette(appContext)
+            val accentColor = pal.primary
             val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_tile_active)
+                .setColor(accentColor)
                 .setContentTitle(appContext.getString(R.string.session_notif_title, session.trigger))
                 .setContentText(bodyText ?: appContext.getString(bodyRes))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -120,11 +127,23 @@ internal object SessionNotificationHelper {
                 val sendIntent = actionPendingIntent(
                     appContext, session.notificationId, ACTION_SEND, session.id, REQUEST_CODE_SEND
                 )
-                builder.addAction(0, appContext.getString(R.string.session_action_send), sendIntent)
+                builder.addAction(
+                    0,
+                    styledActionLabel(appContext.getString(R.string.session_action_send), pal.onSurface),
+                    sendIntent
+                )
             }
             val notification = builder
-                .addAction(0, appContext.getString(R.string.session_action_insert), insertIntent)
-                .addAction(0, appContext.getString(R.string.session_action_copy), copyIntent)
+                .addAction(
+                    0,
+                    styledActionLabel(appContext.getString(R.string.session_action_insert), pal.onSurface),
+                    insertIntent
+                )
+                .addAction(
+                    0,
+                    styledActionLabel(appContext.getString(R.string.session_action_copy), pal.secondary),
+                    copyIntent
+                )
                 .build()
 
             nmCompat.notify(session.notificationId, notification)
@@ -149,8 +168,10 @@ internal object SessionNotificationHelper {
             val nmCompat = NotificationManagerCompat.from(appContext)
             if (!nmCompat.areNotificationsEnabled()) return false
 
+            val pal = PromptStyle.palette(appContext)
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_tile_active)
+                .setColor(pal.primary)
                 .setContentTitle(appContext.getString(R.string.session_notif_title_discarded, session.trigger))
                 .setContentText(reason)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -187,8 +208,10 @@ internal object SessionNotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val pal = PromptStyle.palette(appContext)
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_tile_active)
+                .setColor(pal.primary)
                 .setContentTitle(appContext.getString(R.string.dump_notif_title))
                 .setContentText(appContext.getString(R.string.dump_notif_body))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -198,7 +221,11 @@ internal object SessionNotificationHelper {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)
                 .setSound(null)
-                .addAction(0, appContext.getString(R.string.dump_notif_action), dumpIntent)
+                .addAction(
+                    0,
+                    styledActionLabel(appContext.getString(R.string.dump_notif_action), pal.onSurface),
+                    dumpIntent
+                )
                 .build()
 
             nmCompat.notify(DUMP_HELPER_NOTIFICATION_ID, notification)
@@ -239,8 +266,10 @@ internal object SessionNotificationHelper {
 
             val channelId = if (silent) CHANNEL_ID else CHANNEL_CUSTOM_ALERT_ID
             val priority = if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
+            val pal = PromptStyle.palette(appContext)
             val builder = NotificationCompat.Builder(appContext, channelId)
                 .setSmallIcon(R.drawable.ic_tile_active)
+                .setColor(pal.primary)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setPriority(priority)
@@ -283,7 +312,7 @@ internal object SessionNotificationHelper {
                     if (label.isBlank()) continue
                     builder.addAction(
                         0,
-                        label,
+                        styledActionLabel(label, pal.onSurface),
                         customPendingIntent(appContext, notifId, ACTION_CUSTOM_BTN, actionId, 3 + i)
                     )
                 }
@@ -304,6 +333,11 @@ internal object SessionNotificationHelper {
         } catch (_: Exception) {
         }
     }
+
+    private fun styledActionLabel(label: String, color: Int): CharSequence =
+        SpannableString(label).apply {
+            setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
 
     private fun customPendingIntent(
         context: Context,

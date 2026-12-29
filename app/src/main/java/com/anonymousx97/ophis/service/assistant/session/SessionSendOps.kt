@@ -217,7 +217,9 @@ internal class SessionSendOps(
                 "allow" -> edited
                 else -> {
                     LogBuffer.log("Session", "send_fail id=${preSession.id.take(8)} reason=send_rejected")
-                    ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "send_rejected"))
+                    ctx.deferSendNotification(preEffective, edited, "send_rejected")
+                    ctx.showToast(ctx.service.getString(R.string.toast_send_rejected_saved))
+                    if (markDone) ctx.markLiveSessionDone(sessionId, preLive)
                     return false to "send_rejected"
                 }
             }

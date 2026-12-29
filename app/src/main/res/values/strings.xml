@@ -285,9 +285,11 @@
     <string name="settings_deferred_notif_title" translatable="false">Deferred result notifications</string>
     <string name="settings_deferred_notif_desc" translatable="false">Show a silent notification alongside the floating Insert button.</string>
     <string name="session_action_send" translatable="false">Send</string>
+    <string name="session_notif_body_send_rejected" translatable="false">Send cancelled — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_context" translatable="false">Chat changed — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_draft" translatable="false">Input isn\'t empty — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_failed" translatable="false">Could not auto-send (%1$s) — tap Send, Insert, or Copy</string>
+    <string name="toast_send_rejected_saved" translatable="false">Send cancelled — result saved</string>
     <string name="toast_send_failed_reason" translatable="false">Could not send (%1$s) — result saved</string>
     <string name="python_deps_title" translatable="false">Python Dependencies</string>
     <string name="python_deps_summary_empty" translatable="false">Python 3.13 · No extra packages installed</string>

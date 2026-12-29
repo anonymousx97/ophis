@@ -151,24 +151,35 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             val initialScreenW = dm.widthPixels
             val initialScreenH = dm.heightPixels
             val gap = dp(ANCHOR_GAP_DP)
-            val initialAnchor = anchor
-            val bodyCapPx = if (appWindow != null && initialAnchor != null && initialAnchor.top > 0) {
-                // Keep body compact enough that the card stays glued right above the input bar.
-                val roomAbove = (initialAnchor.top - dp(SAFE_TOP_FALLBACK_DP)).coerceAtLeast(dp(220))
-                (roomAbove - dp(220)).coerceAtLeast(dp(56))
-            } else {
-                appWindow?.let { win -> ((win.bottom - win.top) - dp(250)).coerceAtLeast(dp(56)) }
+            var lastSafeTop = dp(SAFE_TOP_FALLBACK_DP)
+            var lastBottomInset = 0
+            val stackButtons = spec.buttons.size >= 3 && span.width < dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP)
+            val nonBodyChromePx = PromptCardBuilder.estimateChromeHeightPx(context, spec, stackButtons)
+            val defaultBodyCap = PromptCardBuilder.defaultBodyCapPx(context)
+
+            fun computeBodyCapPx(curAnchor: SnapshotBounds?, safeTopPx: Int, win: SnapshotBounds?): Int {
+                if (curAnchor != null && curAnchor.top > 0) {
+                    val roomAbove = (curAnchor.top - gap - safeTopPx).coerceAtLeast(nonBodyChromePx + dp(48))
+                    return (roomAbove - nonBodyChromePx).coerceIn(dp(48), defaultBodyCap)
+                }
+                return win?.let { w ->
+                    ((w.bottom - w.top) - nonBodyChromePx - dp(16)).coerceIn(dp(48), defaultBodyCap)
+                } ?: defaultBodyCap
             }
+
+            val initialBodyCapPx = computeBodyCapPx(anchor, lastSafeTop + dp(8), appWindow)
 
             val built = PromptCardBuilder.build(
                 context = context,
                 spec = spec,
                 overlayMode = true,
                 allowInlineEdit = spec.editable,
-                maxBodyHeightCapPx = bodyCapPx,
+                maxBodyHeightCapPx = initialBodyCapPx,
+                stackButtonsVertically = stackButtons,
                 onChoice = { id -> finish(id) }
             )
             editView = built.editText
+            val bodyScroll = built.bodyScroll
             val card = built.root
 
             fun computeSpan(): PromptStyle.AnchorSpan {
@@ -226,8 +237,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 }
             }
 
-            var lastSafeTop = dp(SAFE_TOP_FALLBACK_DP)
-            var lastBottomInset = 0
+            var settleRunnable: Runnable? = null
 
             fun reposition() {
                 if (activeView !== container) return
@@ -255,6 +265,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 } else {
                     screenSafeBottom
                 }
+                bodyScroll?.maxHeightPx = computeBodyCapPx(curAnchor, safeTop, win)
                 val clampedY = PromptStyle.computeFloatingCardY(
                     anchor = curAnchor,
                     cardHeightPx = cardH,
@@ -274,25 +285,41 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 }
             }
 
-            fun scheduleReanchor() {
-                if (appWindow == null || token != dialogToken) return
+            fun runReanchorOnce(followUpDelayMs: Long? = null) {
+                if (token != dialogToken || activeView !== container) return
                 val cb = reanchorCallback ?: return
-                reanchorRunnable?.let { handler.removeCallbacks(it) }
-                val r = Runnable {
-                    if (token != dialogToken || activeView !== container) return@Runnable
-                    cb(targetPkg) { fresh ->
-                        handler.post {
-                            if (token != dialogToken || activeView !== container || fresh == null) return@post
-                            if (fresh.input != null) anchor = fresh.input
-                            fresh.window?.takeIf { fresh.isFloating && it.right > it.left && it.bottom > it.top }?.let {
-                                appWindow = it
-                                activeWindowBounds = it
-                            }
-                            span = computeSpan()
-                            reposition()
+                val prevAnchorTop = anchor?.top
+                cb(targetPkg) { fresh ->
+                    handler.post {
+                        if (token != dialogToken || activeView !== container || fresh == null) return@post
+                        var moved = false
+                        if (fresh.input != null && fresh.input != anchor) {
+                            moved = fresh.input.top != prevAnchorTop
+                            anchor = fresh.input
+                        }
+                        fresh.window?.takeIf { fresh.isFloating && it.right > it.left && it.bottom > it.top }?.let {
+                            appWindow = it
+                            activeWindowBounds = it
+                        }
+                        span = computeSpan()
+                        reposition()
+                        // Second settle pass catches closing-keyboard animations still mid-flight at 220ms.
+                        if (followUpDelayMs != null && (moved || prevAnchorTop == null)) {
+                            settleRunnable?.let { handler.removeCallbacks(it) }
+                            val follow = Runnable { runReanchorOnce(followUpDelayMs = null) }
+                            settleRunnable = follow
+                            handler.postDelayed(follow, followUpDelayMs)
                         }
                     }
                 }
+            }
+
+            fun scheduleReanchor() {
+                if (token != dialogToken || activeView !== container) return
+                if (reanchorCallback == null) return
+                reanchorRunnable?.let { handler.removeCallbacks(it) }
+                settleRunnable?.let { handler.removeCallbacks(it) }
+                val r = Runnable { runReanchorOnce(followUpDelayMs = REANCHOR_SETTLE_DELAY_MS) }
                 reanchorRunnable = r
                 handler.postDelayed(r, REANCHOR_DELAY_MS)
             }
@@ -408,6 +435,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         private const val BLUR_RADIUS_DP = 20
         private const val HIDE_GRACE_MS = 450L
         private const val REANCHOR_DELAY_MS = 220L
+        private const val REANCHOR_SETTLE_DELAY_MS = 260L
         private const val DEFAULT_TIMEOUT_MS = 60_000L
         private const val MIN_TIMEOUT_MS = 1_000L
         private const val MAX_TIMEOUT_MS = 120_000L

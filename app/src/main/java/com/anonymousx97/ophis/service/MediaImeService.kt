@@ -186,17 +186,20 @@ class MediaImeService : InputMethodService() {
                 w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 w.setDimAmount(0f)
+                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 @Suppress("DEPRECATION")
                 w.statusBarColor = Color.TRANSPARENT
                 @Suppress("DEPRECATION")
                 w.navigationBarColor = Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    w.navigationBarDividerColor = Color.TRANSPARENT
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     w.isNavigationBarContrastEnforced = false
                     @Suppress("DEPRECATION")
                     w.isStatusBarContrastEnforced = false
                 }
-                w.decorView.setBackgroundColor(Color.TRANSPARENT)
-                PromptStyle.disableForceDarkIfSupported(w.decorView)
+                clearSystemBackgrounds(w.decorView, promptContainer)
             }
             // Clear OEM Material You backgrounds on inputArea / SoftInputWindow ancestor chain.
             var cur: View? = promptContainer
@@ -207,6 +210,19 @@ class MediaImeService : InputMethodService() {
                 cur = v.parent as? View
             }
         } catch (_: Exception) {
+        }
+    }
+
+    /** Recursively clears opaque system/OEM IME chrome backgrounds while keeping the prompt card intact. */
+    private fun clearSystemBackgrounds(view: View, stopAt: View?) {
+        if (view === stopAt) return
+        view.background = null
+        view.setBackgroundColor(Color.TRANSPARENT)
+        PromptStyle.disableForceDarkIfSupported(view)
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                clearSystemBackgrounds(view.getChildAt(i), stopAt)
+            }
         }
     }
 

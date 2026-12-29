@@ -78,11 +78,19 @@ internal object Dialog {
             maxTimeoutMs = MAX_TIMEOUT_MS
         ) ?: return null
 
+        val dm0 = context.resources.displayMetrics
+        val hostW0 = host.width.takeIf { it > 0 } ?: dm0.widthPixels
+        val sideMargin0 = context.dp(PromptStyle.SIDE_MARGIN_DP)
+        val estSpan = if (ignoreSpan) null else prompt.resolvedInputSpan?.takeIf {
+            it.right > it.left && it.left >= -8 && it.right <= dm0.widthPixels + 8
+        }
+        val cardW = estSpan?.let { it.right - it.left } ?: (hostW0 - sideMargin0 * 2)
         val built = PromptCardBuilder.build(
             context = context,
             spec = spec,
             overlayMode = false,
             allowInlineEdit = false,
+            stackButtonsVertically = spec.buttons.size >= 3 && cardW < context.dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP),
             onChoice = { id -> onChoice(id) }
         )
         val card = built.root

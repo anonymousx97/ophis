@@ -248,6 +248,7 @@ internal class SessionContextOps(
 
     fun deferSendNotification(session: BotSession, output: String, reason: String) {
         val (bodyRes, bodyText) = when (reason) {
+            "send_rejected" -> R.string.session_notif_body_send_rejected to null
             "context_mismatch" -> R.string.session_notif_body_send_context to null
             "draft_remaining", "input_changed" -> R.string.session_notif_body_send_draft to null
             else -> R.string.session_notif_body_send_failed to
