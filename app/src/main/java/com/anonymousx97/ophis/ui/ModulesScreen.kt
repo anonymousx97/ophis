@@ -42,6 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.anonymousx97.ophis.R
+import com.anonymousx97.ophis.OphisApp
 import com.anonymousx97.ophis.manager.CommandManager
 import com.anonymousx97.ophis.manager.SecurityGuard
 import com.anonymousx97.ophis.module.ConflictSource
@@ -68,6 +69,7 @@ import com.anonymousx97.ophis.ui.components.SlateTextField
 import com.anonymousx97.ophis.ui.components.StatusPillChip
 import com.anonymousx97.ophis.ui.components.loadAppEntries
 import com.anonymousx97.ophis.ui.modules.LuaScriptEditorDialog
+import com.anonymousx97.ophis.ui.modules.ModuleEnvDialog
 import com.anonymousx97.ophis.ui.modules.ModuleOverrideDialog
 import com.anonymousx97.ophis.ui.modules.ScriptEditorState
 import com.anonymousx97.ophis.ui.modules.queryDisplayName
@@ -114,6 +116,7 @@ internal fun ModulesScreen(
     }
 
     var editingModule by remember { mutableStateOf<InstalledModule?>(null) }
+    var envModule by remember { mutableStateOf<InstalledModule?>(null) }
     var scriptEditorState by remember { mutableStateOf<ScriptEditorState?>(null) }
     var traceModule by remember { mutableStateOf<InstalledModule?>(null) }
     var deleteModule by remember { mutableStateOf<InstalledModule?>(null) }
@@ -859,6 +862,21 @@ internal fun ModulesScreen(
                                             }
                                         }
                                     )
+                                    if (!mod.isBuiltin) {
+                                        Text(
+                                            text = if (eff.env.isNotEmpty()) "Env (${eff.env.size})" else "Env",
+                                            fontSize = rhythm.bodySize,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable(
+                                                interactionSource = null,
+                                                indication = null
+                                            ) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                envModule = mod
+                                            }
+                                        )
+                                    }
                                     Text(
                                         text = stringResource(R.string.modules_action_reload),
                                         fontSize = rhythm.bodySize,
@@ -1173,6 +1191,17 @@ internal fun ModulesScreen(
                     Text(stringResource(R.string.modules_close))
                 }
             }
+        )
+    }
+
+    envModule?.let { mod ->
+        val app = context.applicationContext as OphisApp
+        ModuleEnvDialog(
+            title = mod.effective.name,
+            moduleId = mod.effective.id,
+            declaredKeys = mod.effective.env,
+            envStore = app.moduleEnvStore,
+            onDismiss = { envModule = null }
         )
     }
 

@@ -28,6 +28,7 @@ internal object TaskReconciler {
             val events = obj.optJSONArray("events").toStringList()
             val onLaunch = obj.optJSONArray("on_launch").toStringList()
             val onLeave = obj.optJSONArray("on_leave").toStringList()
+            val envKeys = obj.optJSONArray("env").toStringList()
             val rawSched = obj.opt("schedule").takeUnless { it == null || it === JSONObject.NULL }
 
             metas.add(
@@ -42,6 +43,7 @@ internal object TaskReconciler {
                     events = events,
                     onLaunch = onLaunch,
                     onLeave = onLeave,
+                    env = envKeys,
                     fileName = obj.optString("file", "$taskId.py"),
                     path = obj.optString("path", "")
                 )

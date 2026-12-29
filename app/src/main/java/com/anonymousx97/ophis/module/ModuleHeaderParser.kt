@@ -44,6 +44,10 @@ object ModuleHeaderParser {
         val reqs = readStringList(obj.optJSONArray("reqs"))
             .distinct()
             .take(ModuleLimits.MAX_COMMANDS)
+        val env = readStringList(obj.optJSONArray("env"))
+            .filter { ModuleLimits.isValidEnvKey(it) }
+            .distinct()
+            .take(ModuleLimits.MAX_ENV_KEYS)
 
         return ModuleParseResult.Success(
             ModuleConfig(
@@ -56,7 +60,8 @@ object ModuleHeaderParser {
                 apps = apps,
                 triggers = triggers,
                 commands = commands,
-                reqs = reqs
+                reqs = reqs,
+                env = env
             )
         )
     }
@@ -166,6 +171,12 @@ object ModuleHeaderParser {
             ?.take(ModuleLimits.MAX_COMMANDS)
             ?: emptyList()
 
+        val env = parseListLiteral(fields["ENV"])
+            ?.filter { ModuleLimits.isValidEnvKey(it) }
+            ?.distinct()
+            ?.take(ModuleLimits.MAX_ENV_KEYS)
+            ?: emptyList()
+
         return ModuleParseResult.Success(
             ModuleConfig(
                 id = id,
@@ -177,7 +188,8 @@ object ModuleHeaderParser {
                 apps = apps,
                 triggers = triggers,
                 commands = commands,
-                reqs = reqs
+                reqs = reqs,
+                env = env
             )
         )
     }

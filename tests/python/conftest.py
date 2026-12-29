@@ -223,6 +223,14 @@ class FakeHostBridge:
         self.calls.append(("deviceControl", (module_id, action, arg_json)))
         return self._pop_or("deviceControl", self._ok(True))
 
+    def envGet(self, module_id: Any, key: str) -> str:
+        self.calls.append(("envGet", (module_id, key)))
+        return self._pop_or("envGet", self._ok(None))
+
+    def envKeys(self, module_id: Any) -> str:
+        self.calls.append(("envKeys", (module_id,)))
+        return self._pop_or("envKeys", self._ok([]))
+
 
 @pytest.fixture()
 def fake_bridge(tmp_path: Path) -> FakeHostBridge:

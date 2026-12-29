@@ -6,6 +6,7 @@
         <exclude domain="sharedpref" path="stats.xml" />
         <exclude domain="sharedpref" path="module_overrides.xml" />
         <exclude domain="sharedpref" path="module_runtime.xml" />
+        <exclude domain="sharedpref" path="module_env.xml" />
         <exclude domain="sharedpref" path="dev_mode.xml" />
         <exclude domain="sharedpref" path="tasks.xml" />
         <exclude domain="file" path="python/" />
@@ -16,6 +17,7 @@
         <exclude domain="sharedpref" path="stats.xml" />
         <exclude domain="sharedpref" path="module_overrides.xml" />
         <exclude domain="sharedpref" path="module_runtime.xml" />
+        <exclude domain="sharedpref" path="module_env.xml" />
         <exclude domain="sharedpref" path="dev_mode.xml" />
         <exclude domain="sharedpref" path="tasks.xml" />
         <exclude domain="file" path="python/" />

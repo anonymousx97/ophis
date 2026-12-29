@@ -25,6 +25,7 @@ CONFIG_KEYS = (
     "TRIGGERS",
     "COMMANDS",
     "REQS",
+    "ENV",
     "SCHEDULE",
     "EVENTS",
     "ON_LAUNCH",
@@ -45,6 +46,7 @@ ALLOWED_ADAPTER_HOOKS = frozenset(
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _PKG_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$")
 _CMD_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
+_ENV_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
 _MAX_FILE_BYTES = 2 * 1024 * 1024
 _MAX_TRACE_CHARS = 2000
 
@@ -126,6 +128,7 @@ def read_meta(file_path: str | Path) -> dict[str, Any]:
         "triggers": _clean_str_list(raw.get("TRIGGERS"), _is_valid_prefix, limit=8),
         "commands": _clean_str_list(raw.get("COMMANDS"), lambda c: bool(_CMD_RE.match(c)), limit=50),
         "reqs": _clean_str_list(raw.get("REQS"), limit=50),
+        "env": _clean_str_list(raw.get("ENV"), lambda k: bool(_ENV_RE.match(k)), limit=64),
         "schedule": raw.get("SCHEDULE") if isinstance(raw.get("SCHEDULE"), (str, dict)) else None,
         "events": _clean_str_list(raw.get("EVENTS"), limit=32),
         "on_launch": _clean_str_list(

@@ -6,6 +6,8 @@ import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.manager.SecurityGuard
 import com.anonymousx97.ophis.mem.MemEntryMeta
 import com.anonymousx97.ophis.mem.MemStore
+import com.anonymousx97.ophis.module.ModuleEnvStore
+import com.anonymousx97.ophis.module.ModuleLimits
 import com.anonymousx97.ophis.service.ScreenBridge
 import com.anonymousx97.ophis.service.ScreenSnapshot
 import com.anonymousx97.ophis.service.ScreenshotCaptureResult
@@ -173,6 +175,7 @@ class HostBridge internal constructor(
     private val modulePackageAllowed: (moduleId: String, packageName: String?) -> Boolean = { _, pkg ->
         securityGuard.isAllowed(pkg)
     },
+    private val envStore: ModuleEnvStore? = null,
     private val sessionActionsProvider: () -> SessionBridgeActions = { DefaultSessionActions }
 ) {
     companion object {
@@ -597,6 +600,28 @@ class HostBridge internal constructor(
         guardRuntime(moduleId = moduleId)?.let { return it }
         if (action.isBlank()) return errJson(CODE_INVALID_ARGS, "invalid action")
         return sessionActionsProvider().deviceControl(moduleId, action, argJson)
+    }
+
+    // ---- Read-only per-module / per-task env ----
+
+    fun envGet(moduleId: String?, key: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        val modId = moduleId?.trim().orEmpty()
+        if (!ModuleLimits.isValidModuleId(modId) || !ModuleLimits.isValidEnvKey(key)) {
+            return errJson(CODE_INVALID_ARGS, "invalid_env_key")
+        }
+        return okJson(envStore?.get(modId, key))
+    }
+
+    fun envKeys(moduleId: String?): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        val modId = moduleId?.trim().orEmpty()
+        if (!ModuleLimits.isValidModuleId(modId)) {
+            return errJson(CODE_INVALID_ARGS, "invalid_module_id")
+        }
+        val arr = JSONArray()
+        envStore?.listKeys(modId)?.forEach { arr.put(it) }
+        return okJson(arr)
     }
 
     fun showNotification(moduleId: String?, specJson: String): String {

@@ -67,6 +67,7 @@ internal fun TasksScreen(
     var jobs by remember { mutableStateOf<List<ScheduledJob>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var addTriggerForTask by remember { mutableStateOf<String?>(null) }
+    var envTask by remember { mutableStateOf<Pair<String, TaskFileMeta?>?>(null) }
     var showNewTaskEditor by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskFileMeta?>(null) }
     var deletingTask by remember { mutableStateOf<TaskFileMeta?>(null) }
@@ -245,6 +246,7 @@ internal fun TasksScreen(
                                 statusIsError = false
                             },
                             onAddTrigger = { addTriggerForTask = taskId },
+                            onEnv = { envTask = taskId to meta },
                             onEdit = meta?.let { m -> { editingTask = m } },
                             onDelete = meta?.let { m -> { deletingTask = m } },
                             onToggleJob = { job, active ->
@@ -276,6 +278,16 @@ internal fun TasksScreen(
         ) {
             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.tasks_new_script))
         }
+    }
+
+    envTask?.let { (taskId, meta) ->
+        com.anonymousx97.ophis.ui.modules.ModuleEnvDialog(
+            title = meta?.name ?: taskId,
+            moduleId = taskId,
+            declaredKeys = meta?.env.orEmpty(),
+            envStore = app.moduleEnvStore,
+            onDismiss = { envTask = null }
+        )
     }
 
     addTriggerForTask?.let { taskId ->

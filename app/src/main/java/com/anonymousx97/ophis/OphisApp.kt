@@ -24,6 +24,7 @@ import com.anonymousx97.ophis.manager.SecurityGuard
 import com.anonymousx97.ophis.mem.BotEventBus
 import com.anonymousx97.ophis.mem.MemStore
 import com.anonymousx97.ophis.module.ModuleInstallResult
+import com.anonymousx97.ophis.module.ModuleEnvStore
 import com.anonymousx97.ophis.module.ModuleRuntime
 import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.py.PythonHost
@@ -81,6 +82,8 @@ class OphisApp : Application() {
     internal lateinit var hostBridge: HostBridge
         private set
     internal lateinit var moduleRuntime: ModuleRuntime
+        private set
+    internal lateinit var moduleEnvStore: ModuleEnvStore
         private set
     internal lateinit var sessionManager: SessionManager
         private set
@@ -461,6 +464,7 @@ class OphisApp : Application() {
         getSharedPreferences("stats", Context.MODE_PRIVATE)
         getSharedPreferences("module_overrides", Context.MODE_PRIVATE)
         getSharedPreferences("module_runtime", Context.MODE_PRIVATE)
+        getSharedPreferences(ModuleEnvStore.PREFS_NAME, Context.MODE_PRIVATE)
         getSharedPreferences(DevModeConfig.PREFS_NAME, Context.MODE_PRIVATE)
 
         securityGuard = SecurityGuard(this)
@@ -469,6 +473,7 @@ class OphisApp : Application() {
         confinedStorage = ConfinedStorage.forAndroid(this)
         pythonHost = PythonHost(this)
         moduleRuntime = ModuleRuntime(this, securityGuard, pythonHost)
+        moduleEnvStore = ModuleEnvStore(this)
         sessionManager = SessionManager()
         serviceBridge = ServiceBridgeHolder(securityGuard)
         devModeConfig = DevModeConfig(this)
@@ -508,6 +513,7 @@ class OphisApp : Application() {
             memStore = memStore,
             confinedStorage = confinedStorage,
             modulePackageAllowed = { modId, pkg -> moduleRuntime.isModulePackageAllowed(modId, pkg) },
+            envStore = moduleEnvStore,
             sessionActionsProvider = { activeSessionActions ?: appFallbackActions }
         )
 

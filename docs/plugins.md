@@ -83,6 +83,7 @@ The loader inspects top-level uppercase variables using `ast.literal_eval` **wit
 | `TRIGGERS` | `list[str]` | `[]` | Non-alphanumeric prefix strings (1–32 chars, no spaces), max 8 |
 | `COMMANDS` | `list[str]` | `[]` | Command names matching `^[A-Za-z0-9_-]{1,48}$`, max 50 |
 | `REQS` | `list[str]` | `[]` | Pure-Python PyPI requirements (`pkg`, `pkg==ver`, `pkg>=ver`), max 50 |
+| `ENV` | `list[str]` | `[]` | Optional expected env key names (`^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`, max 64). Shown in the **Env** dialog for both plugins and tasks. |
 | `SCHEDULE` | `str \| dict` | `None` | Optional task schedule in `tasks/`: 5-field cron string (e.g. `"0 9 * * *"`) or `{"every": 3600}` / `{"after": 60}` / `{"at": <epoch_s>}` / `{"cron": "..."}` |
 | `EVENTS` | `list[str]` | `[]` | Optional task event triggers (`boot`, `app_updated`, `screen_on`, `screen_off`, `screen_unlock`, `charging_connected`, `charging_disconnected`, `battery_low`, `network_available`, `network_lost`, `share_received`, `global_resume`) |
 | `ON_LAUNCH` | `list[str]` | `[]` | Job-level package names triggering `main(event="on_launch", package=...)` (independent of Global Chat Allowlist) |
@@ -496,6 +497,18 @@ Built-in Android device controls (always blocked when Global Pause is ON). Missi
 | `sdk.device.get_battery()` | None |
 | `sdk.device.get_network()` | None (`ACCESS_NETWORK_STATE`) |
 
+### `sdk.env` (Read-Only Encrypted Env)
+
+Per-plugin and per-task encrypted environment variables stored in backup-excluded `module_env.xml` (AES-256-GCM via Android Keystore). Edit values in the **Modules → Env** or **Tasks → Env** dialog; Python access is strictly **read-only** and scoped to the calling module/task ID (blocked when Global Pause is ON).
+
+```python
+ENV = ["API_KEY", "BASE_URL"]  # optional header hint for the Env dialog
+
+api_key = sdk.env.get("API_KEY")
+base_url = sdk.env.get("BASE_URL", "https://example.com")
+all_keys = sdk.env.keys()
+```
+
 ### `sdk.clipboard`, `sdk.toast` & `sdk.jobs_summary`
 
 | Call | Returns | Description |
@@ -723,6 +736,7 @@ All `HostBridge` methods returning `String` emit JSON:
 | Bound Context | `ctxIsSameChat`, `ctxInsert`, `ctxSend`, `ctxCommitSend`, `ctxNotify`, `ctxClearInput`, `ctxSetText`, `ctxPaste`, `ctxUndo`, `ctxFg`, `ctxWorking`, `ctxStopWorking`, `showNotification`, `cancelNotification`, `showDialog` |
 | Jobs / Tasks | `jobSchedule`, `jobRunNow`, `jobList`, `jobCancel`, `jobSetPaused` |
 | Device Controls | `deviceControl` |
+| Env (read-only) | `envGet(moduleId?, key)`, `envKeys(moduleId?)` |
 
 **`PythonHost` entry points:** `bootstrapSdk`, `reloadAll`, `readMeta`, `dispatchCommand`, `dispatchEvent`, `callAdapter`, `previewReqs`, `installReqs`.
 

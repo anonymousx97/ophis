@@ -15,6 +15,7 @@ internal data class TaskFileMeta(
     val events: List<String>,
     val onLaunch: List<String>,
     val onLeave: List<String>,
+    val env: List<String> = emptyList(),
     val fileName: String,
     val path: String
 )

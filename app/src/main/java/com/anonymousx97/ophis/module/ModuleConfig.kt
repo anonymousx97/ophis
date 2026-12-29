@@ -17,6 +17,7 @@ object ModuleLimits {
     const val MAX_TRIGGER_PREFIX_LENGTH = 32
     const val MAX_COMMANDS = 50
     const val MAX_COMMAND_NAME_LENGTH = 48
+    const val MAX_ENV_KEYS = 64
 
     const val DEFAULT_VERSION = "1.0.0"
     const val DEFAULT_ENABLED = true
@@ -25,11 +26,14 @@ object ModuleLimits {
     private val ID_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,${MAX_ID_LENGTH - 1}}$")
     private val COMMAND_REGEX = Regex("^[A-Za-z0-9_-]{1,$MAX_COMMAND_NAME_LENGTH}$")
     private val PACKAGE_REGEX = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
+    private val ENV_KEY_REGEX = Regex("^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
 
     fun isValidModuleId(id: String): Boolean =
         id.length in 1..MAX_ID_LENGTH &&
             !id.contains("..") &&
             ID_REGEX.matches(id)
+
+    fun isValidEnvKey(key: String): Boolean = ENV_KEY_REGEX.matches(key)
 
     fun isValidCommandName(name: String): Boolean =
         COMMAND_REGEX.matches(name)
@@ -64,7 +68,8 @@ data class ModuleConfig(
     val apps: Set<String> = emptySet(),
     val triggers: List<String> = emptyList(),
     val commands: List<String> = emptyList(),
-    val reqs: List<String> = emptyList()
+    val reqs: List<String> = emptyList(),
+    val env: List<String> = emptyList()
 )
 
 /**
@@ -95,7 +100,8 @@ data class EffectiveModuleConfig(
     val apps: Set<String>,
     val triggers: List<String>,
     val commands: List<String>,
-    val reqs: List<String>
+    val reqs: List<String>,
+    val env: List<String> = emptyList()
 ) {
     fun fullTriggers(globalPrefix: String): List<String> {
         val prefixes = if (triggers.isNotEmpty()) triggers else listOf(globalPrefix)
@@ -130,7 +136,8 @@ fun mergeModuleConfig(header: ModuleConfig, override: ModuleOverride?): Effectiv
             .filter { ModuleLimits.isValidCommandName(it) }
             .distinct()
             .take(ModuleLimits.MAX_COMMANDS),
-        reqs = header.reqs.filter { it.isNotBlank() }.distinct().take(ModuleLimits.MAX_COMMANDS)
+        reqs = header.reqs.filter { it.isNotBlank() }.distinct().take(ModuleLimits.MAX_COMMANDS),
+        env = header.env.filter { ModuleLimits.isValidEnvKey(it) }.distinct().take(ModuleLimits.MAX_ENV_KEYS)
     )
 
 data class ModuleErrorState(

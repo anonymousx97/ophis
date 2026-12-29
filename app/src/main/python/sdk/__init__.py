@@ -7,6 +7,7 @@ from .app import App, Session, app
 from .context import Context, NotifyHandle
 from .device import device
 from .dialog import DialogButton, show_dialog
+from .env import env
 from .jobs import JobInfo, jobs
 from .media import clipboard, commit_media, jobs_summary, mem, now_playing, toast
 from .notifications import NotificationButton, NotificationHandle, show_notification
@@ -66,6 +67,7 @@ __all__ = [
     "dialog",
     "dispatcher",
     "dump",
+    "env",
     "errors",
     "find",
     "gesture",

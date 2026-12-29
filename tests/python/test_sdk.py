@@ -231,3 +231,20 @@ def test_show_dialog_returns_selected_button_or_none(fake_bridge):
 
     fake_bridge.next_responses["showDialog"] = fake_bridge._ok(None)
     assert sdk.show_dialog("Cancelled") is None
+
+
+def test_sdk_env_is_read_only_and_scoped_to_module(fake_bridge):
+    from sdk import _state
+
+    scope = _state.CallScope(owner_id="p1", module_id="my-plugin")
+    with _state.use_scope(scope):
+        fake_bridge.next_responses["envGet"] = fake_bridge._ok("secret-val")
+        fake_bridge.next_responses["envKeys"] = fake_bridge._ok(["API_KEY", "BASE_URL"])
+        assert sdk.env.get("API_KEY") == "secret-val"
+        assert sdk.env.keys() == ["API_KEY", "BASE_URL"]
+        fake_bridge.next_responses["envGet"] = fake_bridge._ok(None)
+        assert sdk.env.get("MISSING", "fallback") == "fallback"
+    assert ("envGet", ("my-plugin", "API_KEY")) in fake_bridge.calls
+    assert ("envKeys", ("my-plugin",)) in fake_bridge.calls
+    assert not hasattr(sdk.env, "set")
+    assert not hasattr(sdk.env, "delete")

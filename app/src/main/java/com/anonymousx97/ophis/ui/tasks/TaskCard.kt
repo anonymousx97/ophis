@@ -51,6 +51,7 @@ internal fun TaskCard(
     jobs: List<ScheduledJob>,
     onRunNow: () -> Unit,
     onAddTrigger: () -> Unit,
+    onEnv: () -> Unit,
     onEdit: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onToggleJob: (ScheduledJob, Boolean) -> Unit,
@@ -116,6 +117,16 @@ internal fun TaskCard(
                     onClick = onAddTrigger,
                     leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text(stringResource(R.string.tasks_add_trigger), fontSize = rhythm.captionSize, maxLines = 1) }
+                )
+                AssistChip(
+                    onClick = onEnv,
+                    label = {
+                        Text(
+                            if (meta != null && meta.env.isNotEmpty()) "Env (${meta.env.size})" else "Env",
+                            fontSize = rhythm.captionSize,
+                            maxLines = 1
+                        )
+                    }
                 )
             }
             if (onEdit != null || onDelete != null) {
