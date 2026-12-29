@@ -94,14 +94,15 @@ internal object Dialog {
         val minCardW = context.dp(PromptStyle.MIN_CARD_WIDTH_DP)
         val sideMargin = context.dp(PromptStyle.SIDE_MARGIN_DP)
 
-        val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, maxScreenWidthPx(context, hostW0))
-        val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, maxScreenWidthPx(context, hostW0))
+        val maxScrW0 = maxScreenWidthPx(context, hostW0)
+        val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, maxScrW0)
+        val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, maxScrW0)
         val targetBounds0 = validInput0 ?: validWin0
 
         LogBuffer.log(
             "IME",
             "build floating=${prompt.isFloating} ignore=$ignoreSpan host=${hostW0}x${host.height} " +
-                "loc=${hostLoc0[0]},${hostLoc0[1]} scrW=${maxScreenWidthPx(context, hostW0)} " +
+                "loc=${hostLoc0[0]},${hostLoc0[1]} scrW=$maxScrW0 " +
                 "in=${fmtBounds(validInput0)} win=${fmtBounds(validWin0)}"
         )
 
@@ -218,10 +219,11 @@ internal object Dialog {
     ): View {
         val dm = context.resources.displayMetrics
         val anchorSpan = inputSpan ?: windowBounds
+        val maxScrW0 = maxScreenWidthPx(context, hostW0)
         val span0 = PromptStyle.computeAnchorSpan(
             anchor = anchorSpan,
             windowLeftPx = hostLoc0[0],
-            windowWidthPx = hostW0,
+            windowWidthPx = maxOf(hostW0, maxScrW0),
             sideMarginPx = sideMargin,
             minWidthPx = minCardW,
             fallbackMaxWidthPx = context.dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
@@ -260,8 +262,8 @@ internal object Dialog {
         var lastNavBottom = 0
 
         fun applyFloatingGeometry() {
-            val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
-            val hostH = host.height.takeIf { it > 0 } ?: dm.heightPixels
+            val hostW = host.width.takeIf { it > 0 } ?: maxScreenWidthPx(context, dm.widthPixels)
+            val hostH = host.height.takeIf { it > 0 } ?: maxScreenHeightPx(context, dm.heightPixels)
             val hostLoc = IntArray(2)
             host.getLocationOnScreen(hostLoc)
             val span = PromptStyle.computeAnchorSpan(
@@ -315,6 +317,11 @@ internal object Dialog {
                 lp.leftMargin = span.left
                 lp.topMargin = topY
                 card.layoutParams = lp
+                LogBuffer.log(
+                    "IME",
+                    "float host=${hostW}x$hostH loc=${hostLoc[0]},${hostLoc[1]} " +
+                        "span=${span.left}+${span.width} topY=$topY cardH=$cardH safe=$safeTop..$safeBottom"
+                )
             }
         }
 
@@ -353,6 +360,7 @@ internal object Dialog {
         swapLock: Any,
         onActiveImeChanged: (String?) -> Unit,
         specJson: String,
+        preResolvedAnchor: PromptStyle.PromptAnchor? = null,
         isPaused: () -> Boolean
     ): Pair<Boolean, String?> {
         if (isPaused()) return true to null
@@ -368,17 +376,21 @@ internal object Dialog {
             triggerPrefixes = CommandManager.peekCachedPrefixes()
         ) ?: return false to null
 
-        val resolvedAnchor = if (screenBridge != null) {
-            PromptAnchorResolver.resolveForIme(service, screenBridge, specJson)
-        } else {
-            val entries = PromptStyle.parseRawDumpEntries(specJson)
-            val input = PromptStyle.findInputAnchorInSnapshot(
-                entries = entries,
-                windowBounds = null,
-                maxRowHeightPx = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP),
-                maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
-            )
-            PromptStyle.PromptAnchor(input = input, window = null, isFloating = false)
+        val resolvedAnchor = when {
+            preResolvedAnchor != null && (preResolvedAnchor.input != null || preResolvedAnchor.window != null) ->
+                preResolvedAnchor
+            screenBridge != null ->
+                PromptAnchorResolver.resolveForIme(service, screenBridge, specJson)
+            else -> {
+                val entries = PromptStyle.parseRawDumpEntries(specJson)
+                val input = PromptStyle.findInputAnchorInSnapshot(
+                    entries = entries,
+                    windowBounds = null,
+                    maxRowHeightPx = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP),
+                    maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
+                )
+                PromptStyle.PromptAnchor(input = input, window = null, isFloating = false)
+            }
         }
 
         val resultRef = AtomicReference<String?>(null)
@@ -436,6 +448,19 @@ internal object Dialog {
             0
         }
         return maxOf(hostWidthPx, dmW, wmW)
+    }
+
+    private fun maxScreenHeightPx(context: Context, fallbackHeightPx: Int): Int {
+        val wmH = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds?.height() ?: 0
+            } catch (_: Exception) {
+                0
+            }
+        } else {
+            0
+        }
+        return maxOf(fallbackHeightPx, wmH)
     }
 
     private fun fmtBounds(b: SnapshotBounds?): String =

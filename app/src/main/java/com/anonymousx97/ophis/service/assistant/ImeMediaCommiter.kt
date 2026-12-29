@@ -6,6 +6,7 @@ import com.anonymousx97.ophis.OphisApp
 import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.service.MediaImeService
+import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
 import com.anonymousx97.ophis.service.ime.Sticker
@@ -84,8 +85,12 @@ internal class ImeMediaCommiter(
         )
     }
 
-    /** Shows the IME confirmation panel with form data (+ optional raw dump) only — never bounds. */
-    fun showPrompt(specJson: String, isPaused: () -> Boolean): Pair<Boolean, String?> {
+    /** Shows the IME confirmation panel with Kotlin-resolved anchor bounds — never bounds from Python. */
+    fun showPrompt(
+        specJson: String,
+        preResolvedAnchor: PromptStyle.PromptAnchor? = null,
+        isPaused: () -> Boolean
+    ): Pair<Boolean, String?> {
         if (isDestroyed() || isPaused()) return true to null
         val screenBridge = appProvider()?.serviceBridge?.screenBridge
         return Dialog.showPrompt(
@@ -95,6 +100,7 @@ internal class ImeMediaCommiter(
             swapLock = swapLock,
             onActiveImeChanged = { activePreviousIme = it },
             specJson = specJson,
+            preResolvedAnchor = preResolvedAnchor,
             isPaused = isPaused
         )
     }

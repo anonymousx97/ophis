@@ -199,7 +199,11 @@ internal fun buildPythonSessionActions(
         promptAnchor: PromptStyle.PromptAnchor,
         pausedCheck: () -> Boolean
     ): String? {
-        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck)
+        val (handledByIme, imeChoice) = imeCommiter.showPrompt(
+            specJson = specJson,
+            preResolvedAnchor = promptAnchor,
+            isPaused = pausedCheck
+        )
         return if (handledByIme) imeChoice else showViaOverlay(specJson, promptAnchor, pausedCheck)
     }
 

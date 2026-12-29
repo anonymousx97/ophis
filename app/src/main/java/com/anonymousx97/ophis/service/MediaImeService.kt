@@ -16,6 +16,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import androidx.core.view.WindowCompat
 import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
@@ -219,6 +220,7 @@ class MediaImeService : InputMethodService() {
                 @Suppress("DEPRECATION")
                 w.navigationBarColor = Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    @Suppress("DEPRECATION")
                     w.navigationBarDividerColor = Color.TRANSPARENT
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -226,9 +228,7 @@ class MediaImeService : InputMethodService() {
                     @Suppress("DEPRECATION")
                     w.isStatusBarContrastEnforced = false
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    w.setDecorFitsSystemWindows(false)
-                }
+                WindowCompat.setDecorFitsSystemWindows(w, false)
                 if (Dialog.pendingPrompt?.isFloating == true) {
                     // Expand SoftInputWindow to full screen (Gboard floating style) so the card
                     // can render directly above the floating app's composer instead of bottom-docked.
