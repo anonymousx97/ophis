@@ -261,9 +261,12 @@ internal object Dialog {
             Gravity.TOP or Gravity.LEFT
         ).apply {
             leftMargin = span0.left
-            val estY = inputSpan?.let { it.top - hostLoc0[1] - (chromePx + minBody) }
-                ?: (dm.heightPixels - maxOf(minNavBandPx, context.dp(36)) - (chromePx + minBody))
-            topMargin = estY.coerceAtLeast(context.dp(8))
+            val estBottom = windowBounds?.let {
+                val composerH = inputSpan?.let { s -> (s.bottom - s.top).coerceIn(context.dp(40), context.dp(96)) } ?: context.dp(56)
+                it.bottom - hostLoc0[1] - composerH
+            } ?: inputSpan?.let { it.top - hostLoc0[1] }
+                ?: (dm.heightPixels - maxOf(minNavBandPx, context.dp(36)))
+            topMargin = (estBottom - (chromePx + minBody)).coerceAtLeast(context.dp(8))
         }
 
         var lastSafeTop = context.dp(32)
@@ -308,8 +311,19 @@ internal object Dialog {
             } else {
                 screenSafeBottom
             }
-            val nextCap = if (localAnchor != null && localAnchor.top > 0) {
-                val roomAbove = (localAnchor.top - safeTop).coerceAtLeast(chromePx + minBody)
+            // When Gboard closes, our floating IME reports contentTopInsets = totalH so the
+            // floating app slides back down to its un-keyboarded bounds. Anchor to the lowered
+            // bottom of the floating window (minus composer height) instead of the stale pre-swap
+            // input.top so the card doesn't hover in the middle of the chat.
+            val effectiveAnchor = if (localWin != null && localAnchor != null) {
+                val composerH = (localAnchor.bottom - localAnchor.top).coerceIn(context.dp(40), context.dp(96))
+                val loweredTop = (safeBottom - composerH).coerceAtLeast(safeTop)
+                SnapshotBounds(localAnchor.left, loweredTop, localAnchor.right, safeBottom)
+            } else {
+                localAnchor
+            }
+            val nextCap = if (effectiveAnchor != null && effectiveAnchor.top > 0) {
+                val roomAbove = (effectiveAnchor.top - safeTop).coerceAtLeast(chromePx + minBody)
                 (roomAbove - chromePx).coerceIn(minBody, defaultCap)
             } else {
                 (safeBottom - safeTop - chromePx).coerceIn(minBody, defaultCap)
@@ -317,7 +331,7 @@ internal object Dialog {
             bodyScroll?.maxHeightPx = nextCap
             val cardH = card.height.takeIf { it > 0 } ?: (chromePx + minBody)
             val topY = PromptStyle.computeFloatingCardY(
-                anchor = localAnchor,
+                anchor = effectiveAnchor,
                 cardHeightPx = cardH,
                 safeTopPx = safeTop,
                 safeBottomPx = safeBottom,
