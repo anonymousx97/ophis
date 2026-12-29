@@ -15,7 +15,7 @@ import org.json.JSONObject
  * - Strictly scoped by `moduleId` (plugin ID or task ID) — Python gets read-only access
  *   (`envGet` / `envKeys`) while writes/deletes happen only from the app UI.
  */
-class ModuleEnvStore(
+class ModuleEnvStore internal constructor(
     private val prefs: SharedPreferences,
     private val cipher: KeyCipher
 ) {

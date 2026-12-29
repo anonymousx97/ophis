@@ -2,10 +2,20 @@ name: Build & Release
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: true
+        type: choice
+        default: preview
+        options:
+          - preview
+          - release
   push:
     branches: [main]
     paths:
       - 'version.txt'
+      - 'preview.txt'
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -30,9 +40,66 @@ env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8 -XX:+UseG1GC"
 
 jobs:
+  target:
+    name: Resolve Build Target
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_release: ${{ steps.resolve.outputs.run_release }}
+      run_preview: ${{ steps.resolve.outputs.run_preview }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Determine release vs preview
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TYPE: ${{ github.event.inputs.build_type }}
+          GIT_REF: ${{ github.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CUR_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          RUN_RELEASE=false
+          RUN_PREVIEW=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$DISPATCH_TYPE" == "release" ]]; then
+              RUN_RELEASE=true
+            else
+              RUN_PREVIEW=true
+            fi
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            RUN_PREVIEW=true
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$GIT_REF" == refs/tags/v* ]]; then
+              RUN_RELEASE=true
+            else
+              CHANGED=""
+              if [[ -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "$BEFORE_SHA" 2>/dev/null; then
+                CHANGED=$(git diff --name-only "$BEFORE_SHA" "$CUR_SHA")
+              elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+                CHANGED=$(git diff --name-only HEAD~1 HEAD)
+              fi
+              echo "Changed files:"
+              echo "$CHANGED"
+              echo "$CHANGED" | grep -qx 'version.txt' && RUN_RELEASE=true
+              echo "$CHANGED" | grep -qx 'preview.txt' && RUN_PREVIEW=true
+            fi
+          fi
+          {
+            echo "run_release=$RUN_RELEASE"
+            echo "run_preview=$RUN_PREVIEW"
+          } >> "$GITHUB_OUTPUT"
+
   version:
     name: Determine Version
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [target]
+    if: needs.target.outputs.run_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -158,8 +225,8 @@ jobs:
 
   build:
     name: Build Signed APK
-    needs: [version, lint, test, python-test]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [target, version, lint, test, python-test]
+    if: needs.target.outputs.run_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -260,8 +327,8 @@ jobs:
 
   release:
     name: Release
-    needs: [version, build]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [target, version, build]
+    if: needs.target.outputs.run_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -290,10 +357,11 @@ jobs:
               --generate-notes
           fi
 
-  # Side-by-side PR preview APK (com.anonymousx97.ophis.preview), always debug-signed (never uses release keys).
+  # Side-by-side preview APK (com.anonymousx97.ophis.preview), always debug-signed (never uses release keys).
   preview-apk:
     name: Preview APK
-    if: github.event_name == 'pull_request'
+    needs: [target]
+    if: needs.target.outputs.run_preview == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -311,9 +379,10 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
           gradle-home-cache-cleanup: true
-          cache-read-only: true
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Build preview APK (debug-signed)
+        id: build_preview
         shell: bash
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -321,17 +390,24 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA:0:7}"
-          VERSION_NAME="pr${PR_NUMBER}-${SHORT_SHA}"
+          if [[ -n "$PR_NUMBER" ]]; then
+            VERSION_NAME="pr${PR_NUMBER}-${SHORT_SHA}"
+            ARTIFACT_NAME="Ophis-preview-pr${PR_NUMBER}"
+          else
+            VERSION_NAME="preview-${SHORT_SHA}"
+            ARTIFACT_NAME="Ophis-preview-${SHORT_SHA}"
+          fi
           ./gradlew assemblePreview --no-daemon \
             -PversionCode="$VERSION_CODE" \
             -PversionName="$VERSION_NAME"
           mv app/build/outputs/apk/preview/app-preview.apk \
              "app/build/outputs/apk/preview/Ophis-preview-${VERSION_NAME}.apk"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
           echo "### Preview APK ready — \`${VERSION_NAME}\` (debug-signed, installs separately as \`com.anonymousx97.ophis.preview\`)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload preview APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Ophis-preview-pr${{ github.event.pull_request.number }}
+          name: ${{ steps.build_preview.outputs.artifact_name }}
           path: app/build/outputs/apk/preview/Ophis-preview-*.apk
           retention-days: 14
