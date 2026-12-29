@@ -167,7 +167,13 @@ internal fun buildPythonSessionActions(
         if (ctx.isDestroyed() || ctx.securityGuard.isPaused()) {
             return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
         }
-        val choice = ctx.promptOverlay.showDialog(specJson) { ctx.isDestroyed() || ctx.securityGuard.isPaused() }
+        val pausedCheck = { ctx.isDestroyed() || ctx.securityGuard.isPaused() }
+        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck)
+        val choice = if (handledByIme) {
+            imeChoice
+        } else {
+            ctx.promptOverlay.showDialog(specJson, pausedCheck)
+        }
         return HostBridge.okJson(choice)
     }
 
