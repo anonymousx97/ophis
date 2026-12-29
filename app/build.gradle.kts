@@ -92,7 +92,16 @@ android {
         // the launcher and in Settings > Accessibility.
         create("preview") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".preview"
+            val prSuffix = (project.findProperty("previewAppIdSuffix") as String?)?.trim().orEmpty()
+            if (prSuffix.isNotEmpty()) {
+                applicationIdSuffix = prSuffix
+            }
+            val previewLabel = (project.findProperty("previewAppName") as String?)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: "Ophis Preview"
+            resValue("string", "app_name", previewLabel)
+            resValue("string", "accessibility_service_label", previewLabel)
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")

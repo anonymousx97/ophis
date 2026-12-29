@@ -381,29 +381,64 @@ jobs:
           gradle-home-cache-cleanup: true
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      - name: Build preview APK (debug-signed)
+      - name: Decode signing keystore (main only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required repository secret: $var"
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          chmod 600 "$RUNNER_TEMP/release.keystore"
+
+      - name: Build preview APK
         id: build_preview
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && format('{0}/release.keystore', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && secrets.KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && secrets.KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && secrets.KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA:0:7}"
-          if [[ -n "$PR_NUMBER" ]]; then
+          GRADLE_ARGS=(-PversionCode="$VERSION_CODE")
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_NUMBER" ]]; then
             VERSION_NAME="pr${PR_NUMBER}-${SHORT_SHA}"
             ARTIFACT_NAME="Ophis-preview-pr${PR_NUMBER}"
+            APP_LABEL="Ophis PR #${PR_NUMBER}"
+            PKG_NOTE="com.anonymousx97.ophis.pr${PR_NUMBER} (debug-signed, side-by-side)"
+            GRADLE_ARGS+=(-PpreviewAppIdSuffix=".pr${PR_NUMBER}" -PpreviewAppName="$APP_LABEL")
           else
             VERSION_NAME="preview-${SHORT_SHA}"
             ARTIFACT_NAME="Ophis-preview-${SHORT_SHA}"
+            APP_LABEL="Ophis Preview"
+            PKG_NOTE="com.anonymousx97.ophis (release-signed, updates in-place)"
+            GRADLE_ARGS+=(-PpreviewAppName="$APP_LABEL")
           fi
           ./gradlew assemblePreview --no-daemon \
-            -PversionCode="$VERSION_CODE" \
-            -PversionName="$VERSION_NAME"
+            -PversionName="$VERSION_NAME" \
+            "${GRADLE_ARGS[@]}"
           mv app/build/outputs/apk/preview/app-preview.apk \
              "app/build/outputs/apk/preview/Ophis-preview-${VERSION_NAME}.apk"
           echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
-          echo "### Preview APK ready — \`${VERSION_NAME}\` (debug-signed, installs separately as \`com.anonymousx97.ophis.preview\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Preview APK ready — \`${APP_LABEL}\` (\`${VERSION_NAME}\`, \`${PKG_NOTE}\`)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
 
       - name: Upload preview APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
