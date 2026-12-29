@@ -153,6 +153,23 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             val gap = dp(ANCHOR_GAP_DP)
             var lastSafeTop = dp(SAFE_TOP_FALLBACK_DP)
             var lastBottomInset = 0
+
+            fun computeSpan(): PromptStyle.AnchorSpan {
+                val win = appWindow
+                val rLeft = win?.left ?: 0
+                val rWidth = if (win != null) win.right - win.left else initialScreenW
+                val localSpan = PromptStyle.computeAnchorSpan(
+                    anchor = anchor,
+                    windowLeftPx = rLeft,
+                    windowWidthPx = rWidth,
+                    sideMarginPx = dp(PromptStyle.SIDE_MARGIN_DP),
+                    minWidthPx = dp(PromptStyle.MIN_CARD_WIDTH_DP),
+                    fallbackMaxWidthPx = dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
+                )
+                return PromptStyle.AnchorSpan(left = rLeft + localSpan.left, width = localSpan.width)
+            }
+            var span = computeSpan()
+
             val stackButtons = spec.buttons.size >= 3 && span.width < dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP)
             val nonBodyChromePx = PromptCardBuilder.estimateChromeHeightPx(context, spec, stackButtons)
             val defaultBodyCap = PromptCardBuilder.defaultBodyCapPx(context)
@@ -181,22 +198,6 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             editView = built.editText
             val bodyScroll = built.bodyScroll
             val card = built.root
-
-            fun computeSpan(): PromptStyle.AnchorSpan {
-                val win = appWindow
-                val rLeft = win?.left ?: 0
-                val rWidth = if (win != null) win.right - win.left else initialScreenW
-                val localSpan = PromptStyle.computeAnchorSpan(
-                    anchor = anchor,
-                    windowLeftPx = rLeft,
-                    windowWidthPx = rWidth,
-                    sideMarginPx = dp(PromptStyle.SIDE_MARGIN_DP),
-                    minWidthPx = dp(PromptStyle.MIN_CARD_WIDTH_DP),
-                    fallbackMaxWidthPx = dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
-                )
-                return PromptStyle.AnchorSpan(left = rLeft + localSpan.left, width = localSpan.width)
-            }
-            var span = computeSpan()
 
             val container = object : FrameLayout(context) {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
