@@ -157,6 +157,7 @@ internal fun ModulesScreen(
     val importPausedHint = stringResource(R.string.modules_import_paused_hint)
     val importErrTemplate = stringResource(R.string.modules_import_error)
     val readScriptErrMsg = stringResource(R.string.modules_editor_read_error)
+    val sdkResetDoneMsg = stringResource(R.string.modules_sdk_reset_done)
     val reloadedMsg = stringResource(R.string.modules_reloaded)
     val deletedMsg = stringResource(R.string.modules_deleted)
     val resetMsg = stringResource(R.string.modules_builtin_reset_done)
@@ -351,7 +352,7 @@ internal fun ModulesScreen(
                                     moduleRuntime.resetSdk(prefix)
                                 }
                                 refreshList()
-                                statusMessage = if (ok) context.getString(R.string.modules_sdk_reset_done) else null
+                                statusMessage = if (ok) sdkResetDoneMsg else null
                                 statusIsError = !ok
                                 busy = false
                             }
