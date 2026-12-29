@@ -56,6 +56,8 @@ internal class TaskEventBridge(
     @Volatile
     private var lastStablePkg: String? = null
 
+    fun peekCachedImePackage(): String? = cachedImePkg?.takeIf { it.isNotBlank() }
+
     @Volatile
     private var receiverMode = RX_NONE
 

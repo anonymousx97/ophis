@@ -1,6 +1,7 @@
 package com.anonymousx97.ophis.service
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
@@ -29,6 +30,9 @@ class MediaImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
     private var promptContainer: FrameLayout? = null
     private var activeCard: View? = null
+    private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var lastWidthDp: Int = 0
+    private var lastHeightDp: Int = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -69,6 +73,25 @@ class MediaImeService : InputMethodService() {
     override fun onWindowShown() {
         super.onWindowShown()
         configureTransparentWindow()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val sizeChanged = lastOrientation != Configuration.ORIENTATION_UNDEFINED && (
+            newConfig.orientation != lastOrientation ||
+                newConfig.screenWidthDp != lastWidthDp ||
+                newConfig.screenHeightDp != lastHeightDp
+            )
+        lastOrientation = newConfig.orientation
+        lastWidthDp = newConfig.screenWidthDp
+        lastHeightDp = newConfig.screenHeightDp
+        if (sizeChanged) {
+            configureTransparentWindow()
+            val prompt = Dialog.pendingPrompt ?: return
+            val host = promptContainer ?: return
+            // Drop stale pre-rotation anchor while keeping the exact PendingPrompt instance.
+            renderPromptInto(host, prompt, ignoreAnchor = true)
+        }
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -149,7 +172,15 @@ class MediaImeService : InputMethodService() {
         }
     }
 
-    private fun renderPromptInto(host: FrameLayout, prompt: Dialog.PendingPrompt?) {
+    private fun renderPromptInto(
+        host: FrameLayout,
+        prompt: Dialog.PendingPrompt?,
+        ignoreAnchor: Boolean = false
+    ) {
+        val cfg = resources.configuration
+        lastOrientation = cfg.orientation
+        lastWidthDp = cfg.screenWidthDp
+        lastHeightDp = cfg.screenHeightDp
         activeCard = null
         host.removeAllViews()
         host.setOnApplyWindowInsetsListener(null)
@@ -158,7 +189,7 @@ class MediaImeService : InputMethodService() {
             return
         }
         host.visibility = View.VISIBLE
-        val card = Dialog.buildPanel(this, host, prompt) { choice ->
+        val card = Dialog.buildPanel(this, host, prompt, ignoreAnchor = ignoreAnchor) { choice ->
             activeCard = null
             host.removeAllViews()
             host.visibility = View.GONE

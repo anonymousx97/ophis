@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -37,6 +38,11 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     @Volatile private var watchdogRunnable: Runnable? = null
     @Volatile private var dialogToken: Long = 0L
     @Volatile private var nextAnchor: PromptStyle.PromptAnchor? = null
+    @Volatile private var activePackage: String? = null
+    @Volatile private var activeWindowBounds: SnapshotBounds? = null
+    @Volatile private var shownAtMs: Long = 0L
+    @Volatile private var reanchorRunnable: Runnable? = null
+    @Volatile private var reanchorCallback: ((String?, (PromptStyle.PromptAnchor?) -> Unit) -> Unit)? = null
 
     /** Supplies the screen-space input and host window bounds for the next [showDialog] call. */
     internal fun setNextAnchor(bounds: SnapshotBounds?) {
@@ -45,6 +51,32 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
     internal fun setNextPromptAnchor(anchor: PromptStyle.PromptAnchor?) {
         nextAnchor = anchor
+    }
+
+    /** Optional off-thread re-anchor hook called when the keyboard closes inside a floating window. */
+    internal fun setReanchorCallback(cb: ((String?, (PromptStyle.PromptAnchor?) -> Unit) -> Unit)?) {
+        reanchorCallback = cb
+    }
+
+    fun isActive(): Boolean = activeView != null
+    fun activeTargetPackage(): String? = activePackage
+    internal fun activeWindow(): SnapshotBounds? = activeWindowBounds
+
+    /** Lock-free check called from `TYPE_WINDOW_STATE_CHANGED` to dismiss on shade/app switches. */
+    fun handleWindowPackageChange(eventPkg: String?, ownPkg: String, cachedImePkg: String?) {
+        if (activeView == null) return
+        val elapsed = SystemClock.elapsedRealtime() - shownAtMs
+        if (PromptStyle.shouldDismissOverlayOnWindowChange(
+                activePackage = activePackage,
+                eventPackage = eventPkg,
+                ownPackage = ownPkg,
+                cachedImePackage = cachedImePkg,
+                elapsedSinceShownMs = elapsed,
+                graceMs = HIDE_GRACE_MS
+            )
+        ) {
+            dismiss()
+        }
     }
 
     private fun dp(value: Int): Int = context.dp(value)
@@ -67,8 +99,9 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
         val promptAnchor = nextAnchor
         nextAnchor = null
-        val anchor = promptAnchor?.input
-        val appWindow = promptAnchor?.window?.takeIf { promptAnchor.isFloating && it.right > it.left && it.bottom > it.top }
+        var anchor = promptAnchor?.input
+        var appWindow = promptAnchor?.window?.takeIf { promptAnchor.isFloating && it.right > it.left && it.bottom > it.top }
+        val targetPkg = promptAnchor?.targetPackage
         val latch = CountDownLatch(1)
         val result = AtomicReference<String?>(null)
         val token = synchronized(this) { ++dialogToken }
@@ -106,11 +139,9 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             }
 
             val dm = context.resources.displayMetrics
-            val screenW = dm.widthPixels
-            val screenH = dm.heightPixels
+            val initialScreenW = dm.widthPixels
+            val initialScreenH = dm.heightPixels
             val gap = dp(ANCHOR_GAP_DP)
-            val regionLeft = appWindow?.left ?: 0
-            val regionWidth = if (appWindow != null) appWindow.right - appWindow.left else screenW
             val bodyCapPx = appWindow?.let { win ->
                 val winH = win.bottom - win.top
                 (winH - dp(250)).coerceAtLeast(dp(56))
@@ -127,15 +158,20 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             editView = built.editText
             val card = built.root
 
-            val localSpan = PromptStyle.computeAnchorSpan(
-                anchor = anchor,
-                windowLeftPx = regionLeft,
-                windowWidthPx = regionWidth,
-                sideMarginPx = dp(PromptStyle.SIDE_MARGIN_DP),
-                minWidthPx = dp(PromptStyle.MIN_CARD_WIDTH_DP),
-                fallbackMaxWidthPx = dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
-            )
-            val span = PromptStyle.AnchorSpan(left = regionLeft + localSpan.left, width = localSpan.width)
+            fun computeSpan(): PromptStyle.AnchorSpan {
+                val rLeft = appWindow?.left ?: 0
+                val rWidth = if (appWindow != null) appWindow.right - appWindow.left else initialScreenW
+                val localSpan = PromptStyle.computeAnchorSpan(
+                    anchor = anchor,
+                    windowLeftPx = rLeft,
+                    windowWidthPx = rWidth,
+                    sideMarginPx = dp(PromptStyle.SIDE_MARGIN_DP),
+                    minWidthPx = dp(PromptStyle.MIN_CARD_WIDTH_DP),
+                    fallbackMaxWidthPx = dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
+                )
+                return PromptStyle.AnchorSpan(left = rLeft + localSpan.left, width = localSpan.width)
+            }
+            var span = computeSpan()
 
             val container = object : FrameLayout(context) {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -165,7 +201,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             ).apply {
                 gravity = Gravity.TOP or Gravity.LEFT
                 x = span.left
-                y = (screenH - dp(BOTTOM_OFFSET_DP) - dp(220)).coerceAtLeast(dp(SAFE_TOP_FALLBACK_DP))
+                y = (initialScreenH - dp(BOTTOM_OFFSET_DP) - dp(220)).coerceAtLeast(dp(SAFE_TOP_FALLBACK_DP))
                 windowAnimations = 0
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     blurBehindRadius = dp(BLUR_RADIUS_DP)
@@ -181,13 +217,19 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
             fun reposition() {
                 if (activeView !== container) return
+                val curDm = context.resources.displayMetrics
+                if (curDm.widthPixels != initialScreenW || curDm.heightPixels != initialScreenH) {
+                    finish(null)
+                    return
+                }
                 val cardH = card.height.takeIf { it > 0 } ?: return
                 val screenSafeTop = lastSafeTop + dp(8)
-                val screenSafeBottom = (screenH - lastBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
+                val screenSafeBottom = (initialScreenH - lastBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
                     .coerceAtLeast(screenSafeTop + 1)
-                val safeTop = if (appWindow != null) maxOf(screenSafeTop, appWindow.top + dp(8)) else screenSafeTop
-                val safeBottom = if (appWindow != null) {
-                    minOf(screenSafeBottom, appWindow.bottom - dp(8)).coerceAtLeast(safeTop + 1)
+                val win = appWindow
+                val safeTop = if (win != null) maxOf(screenSafeTop, win.top + dp(8)) else screenSafeTop
+                val safeBottom = if (win != null) {
+                    minOf(screenSafeBottom, win.bottom - dp(8)).coerceAtLeast(safeTop + 1)
                 } else {
                     screenSafeBottom
                 }
@@ -198,9 +240,11 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                     safeBottomPx = safeBottom,
                     gapPx = gap
                 )
-                if (params.x != span.left || params.y != clampedY) {
+                if (params.x != span.left || params.width != span.width || params.y != clampedY) {
                     params.x = span.left
+                    params.width = span.width
                     params.y = clampedY
+                    card.layoutParams = (card.layoutParams as FrameLayout.LayoutParams).apply { width = span.width }
                     try {
                         wm.updateViewLayout(container, params)
                     } catch (_: Exception) {
@@ -208,7 +252,31 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 }
             }
 
+            fun scheduleReanchor() {
+                if (appWindow == null || token != dialogToken) return
+                val cb = reanchorCallback ?: return
+                reanchorRunnable?.let { handler.removeCallbacks(it) }
+                val r = Runnable {
+                    if (token != dialogToken || activeView !== container) return@Runnable
+                    cb(targetPkg) { fresh ->
+                        handler.post {
+                            if (token != dialogToken || activeView !== container || fresh == null) return@post
+                            if (fresh.input != null) anchor = fresh.input
+                            fresh.window?.takeIf { fresh.isFloating && it.right > it.left && it.bottom > it.top }?.let {
+                                appWindow = it
+                                activeWindowBounds = it
+                            }
+                            span = computeSpan()
+                            reposition()
+                        }
+                    }
+                }
+                reanchorRunnable = r
+                handler.postDelayed(r, REANCHOR_DELAY_MS)
+            }
+
             container.setOnApplyWindowInsetsListener { _, insets ->
+                val prevBottom = lastBottomInset
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val sys = insets.getInsets(
                         WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
@@ -223,6 +291,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                     lastBottomInset = insets.systemWindowInsetBottom
                 }
                 reposition()
+                if (prevBottom - lastBottomInset > dp(100)) scheduleReanchor()
                 insets
             }
 
@@ -236,9 +305,13 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 wm.addView(container, params)
                 activeView = container
                 activeLatch = latch
+                activePackage = targetPkg
+                activeWindowBounds = appWindow
+                shownAtMs = SystemClock.elapsedRealtime()
                 container.post {
                     container.requestApplyInsets()
                     reposition()
+                    scheduleReanchor()
                 }
                 val watchdog = Runnable { finish(null) }
                 watchdogRunnable = watchdog
@@ -246,6 +319,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             } catch (_: Exception) {
                 activeView = null
                 activeLatch = null
+                activePackage = null
+                activeWindowBounds = null
                 latch.countDown()
             }
         }
@@ -280,6 +355,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     private fun dismissInternal() {
         watchdogRunnable?.let { handler.removeCallbacks(it) }
         watchdogRunnable = null
+        reanchorRunnable?.let { handler.removeCallbacks(it) }
+        reanchorRunnable = null
         activeView?.let { view ->
             try {
                 val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -295,6 +372,9 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         }
         activeView = null
         activeLatch = null
+        activePackage = null
+        activeWindowBounds = null
+        shownAtMs = 0L
     }
 
     companion object {
@@ -302,6 +382,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         private const val ANCHOR_GAP_DP = 8
         private const val SAFE_TOP_FALLBACK_DP = 32
         private const val BLUR_RADIUS_DP = 20
+        private const val HIDE_GRACE_MS = 450L
+        private const val REANCHOR_DELAY_MS = 220L
         private const val DEFAULT_TIMEOUT_MS = 60_000L
         private const val MIN_TIMEOUT_MS = 1_000L
         private const val MAX_TIMEOUT_MS = 120_000L

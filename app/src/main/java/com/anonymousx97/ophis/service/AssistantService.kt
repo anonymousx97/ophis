@@ -3,6 +3,7 @@ package com.anonymousx97.ophis.service
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,7 @@ import com.anonymousx97.ophis.module.ModuleRuntime
 import com.anonymousx97.ophis.service.assistant.GestureDispatcher
 import com.anonymousx97.ophis.service.assistant.ImeMediaCommiter
 import com.anonymousx97.ophis.service.assistant.NodeInputHelper
+import com.anonymousx97.ophis.service.assistant.PromptAnchorResolver
 import com.anonymousx97.ophis.service.assistant.ScreenshotCapture
 import com.anonymousx97.ophis.service.assistant.TaskEventBridge
 import com.anonymousx97.ophis.service.assistant.TextEditor
@@ -121,6 +123,10 @@ class AssistantService : AccessibilityService() {
     private var lastTriggerRefresh = 0L
     private var watchdogRunnable: Runnable? = null
     private var processingResetRunnable: Runnable? = null
+    private var overlayBoundsCheckRunnable: Runnable? = null
+    private var lastConfigOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var lastConfigWidthDp: Int = 0
+    private var lastConfigHeightDp: Int = 0
 
     private val overlayToast by lazy { OverlayToast(this@AssistantService, handler) }
     private val contextOverlay by lazy { ContextOverlay(this@AssistantService, handler) }
@@ -387,6 +393,17 @@ class AssistantService : AccessibilityService() {
             )
             imeCommiter.attachRecoveryHook()
             imeCommiter.recoverPendingImeIfAny()
+            promptOverlay.setReanchorCallback { pkg, deliver ->
+                if (isDestroyed || !::appRef.isInitialized) return@setReanchorCallback
+                try {
+                    appRef.backendExecutor.execute {
+                        if (isDestroyed) return@execute
+                        val fresh = PromptAnchorResolver.resolve(this, screenBridge, null, pkg)
+                        deliver(fresh)
+                    }
+                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                }
+            }
             sessionManager.attachInsertHandler(sessionInsertHandler)
             sessionManager.attachSendHandler(sessionSendHandler)
             app.serviceBridge.attach(serviceBridgeBackend)
@@ -443,11 +460,21 @@ class AssistantService : AccessibilityService() {
         if (isDestroyed || !serviceEventsReady || event == null) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val evPkg = event.packageName?.toString()
+                if (promptOverlay.isActive()) {
+                    promptOverlay.handleWindowPackageChange(
+                        eventPkg = evPkg,
+                        ownPkg = packageName,
+                        cachedImePkg = taskEventBridge.peekCachedImePackage()
+                    )
+                    if (promptOverlay.isActive() && evPkg != null && evPkg == promptOverlay.activeTargetPackage()) {
+                        scheduleOverlayBoundsCheck(evPkg)
+                    }
+                }
                 val hasTrans = ::appRef.isInitialized && appRef.taskScheduler.hasAppTransitionJobs()
                 val hasLive = ::sessionManager.isInitialized && sessionManager.hasAnyLiveState()
                 val hasWin = ::moduleRuntime.isInitialized && moduleRuntime.hasAnyWindowChangedListeners()
                 if (!hasTrans && !hasLive && !hasWin) return
-                val evPkg = event.packageName?.toString()
                 if (hasTrans) taskEventBridge.handleForegroundTransition(evPkg)
                 if (hasLive) sessionManager.onActivePackageChanged(evPkg)
                 if (evPkg != null && hasWin && ::securityGuard.isInitialized &&
@@ -823,6 +850,43 @@ class AssistantService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val sizeChanged = lastConfigOrientation != Configuration.ORIENTATION_UNDEFINED && (
+            newConfig.orientation != lastConfigOrientation ||
+                newConfig.screenWidthDp != lastConfigWidthDp ||
+                newConfig.screenHeightDp != lastConfigHeightDp
+            )
+        lastConfigOrientation = newConfig.orientation
+        lastConfigWidthDp = newConfig.screenWidthDp
+        lastConfigHeightDp = newConfig.screenHeightDp
+        if (sizeChanged && promptOverlay.isActive()) {
+            promptOverlay.dismiss()
+        }
+    }
+
+    private fun scheduleOverlayBoundsCheck(pkg: String) {
+        val oldWin = promptOverlay.activeWindow() ?: return
+        if (!::appRef.isInitialized) return
+        overlayBoundsCheckRunnable?.let { handler.removeCallbacks(it) }
+        val thresholdPx = dp(PromptStyle.WINDOW_CHANGE_THRESHOLD_DP)
+        val r = Runnable {
+            if (isDestroyed || !promptOverlay.isActive()) return@Runnable
+            try {
+                appRef.backendExecutor.execute {
+                    if (isDestroyed || !promptOverlay.isActive()) return@execute
+                    val curWin = PromptAnchorResolver.readWindowBoundsForPackage(this, pkg)
+                    if (PromptStyle.didWindowBoundsChangeSignificantly(oldWin, curWin, thresholdPx)) {
+                        promptOverlay.dismiss()
+                    }
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+            }
+        }
+        overlayBoundsCheckRunnable = r
+        handler.postDelayed(r, 200L)
+    }
+
     override fun onDestroy() {
         isDestroyed = true
         serviceEventsReady = false
@@ -842,6 +906,9 @@ class AssistantService : AccessibilityService() {
         if (::sessionCtx.isInitialized) sessionCtx.cancelTimers()
         imeCommiter.forceRevertIfActive()
         imeCommiter.detachRecoveryHook()
+        promptOverlay.setReanchorCallback(null)
+        overlayBoundsCheckRunnable?.let { handler.removeCallbacks(it) }
+        overlayBoundsCheckRunnable = null
         taskEventBridge.unregister()
         textEditor.flushPendingClipRestore(bg)
         isProcessing.set(false)

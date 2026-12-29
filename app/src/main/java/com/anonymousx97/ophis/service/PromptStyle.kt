@@ -37,10 +37,10 @@ internal object PromptStyle {
     const val SIDE_MARGIN_DP = 6
     const val MIN_CARD_WIDTH_DP = 220
     const val FALLBACK_MAX_WIDTH_DP = 420
-    const val MAX_COMPOSER_ROW_HEIGHT_DP = 96
+    const val MAX_COMPOSER_ROW_HEIGHT_DP = 100
     const val MAX_COMPOSER_PARENT_HOPS = 4
+    const val WINDOW_CHANGE_THRESHOLD_DP = 20
     private const val FULLSCREEN_WIDTH_RATIO = 0.90f
-    private const val FULLSCREEN_HEIGHT_RATIO = 0.88f
     const val MAX_BUTTONS = 3
     const val MAX_TITLE_CHARS = 100
     const val MAX_SUBTITLE_CHARS = 80
@@ -81,7 +81,8 @@ internal object PromptStyle {
     data class PromptAnchor(
         val input: SnapshotBounds?,
         val window: SnapshotBounds?,
-        val isFloating: Boolean
+        val isFloating: Boolean,
+        val targetPackage: String? = null
     )
 
     fun isDarkMode(context: Context): Boolean =
@@ -196,12 +197,51 @@ internal object PromptStyle {
         return AnchorSpan(left = left, width = width)
     }
 
+    /**
+     * Returns `true` strictly for detached floating/freeform windows. Fullscreen apps (even when
+     * the soft keyboard shrinks their height) and edge-docked split-screen panes return `false`
+     * so they keep using the docked `MediaImeService`.
+     */
     fun isFloatingWindow(windowBounds: SnapshotBounds?, screenW: Int, screenH: Int): Boolean {
         if (windowBounds == null || screenW <= 0 || screenH <= 0) return false
         val w = windowBounds.right - windowBounds.left
         val h = windowBounds.bottom - windowBounds.top
         if (w <= 0 || h <= 0) return false
-        return w < screenW * FULLSCREEN_WIDTH_RATIO || h < screenH * FULLSCREEN_HEIGHT_RATIO
+        val edgePx = (screenW * 0.03f).toInt().coerceAtLeast(12)
+        val topPx = (screenH * 0.06f).toInt().coerceAtLeast(24)
+        val bottomPx = (screenH * 0.08f).toInt().coerceAtLeast(32)
+        val horizFloating = windowBounds.left > edgePx && windowBounds.right < screenW - edgePx
+        val vertFloating = w < screenW * FULLSCREEN_WIDTH_RATIO &&
+            windowBounds.top > topPx && windowBounds.bottom < screenH - bottomPx
+        return horizFloating || vertFloating
+    }
+
+    fun shouldDismissOverlayOnWindowChange(
+        activePackage: String?,
+        eventPackage: String?,
+        ownPackage: String,
+        cachedImePackage: String?,
+        elapsedSinceShownMs: Long,
+        graceMs: Long
+    ): Boolean {
+        if (elapsedSinceShownMs < graceMs) return false
+        if (eventPackage.isNullOrBlank()) return false
+        if (eventPackage == ownPackage) return false
+        if (!cachedImePackage.isNullOrBlank() && eventPackage == cachedImePackage) return false
+        if (eventPackage == "com.android.systemui") return true
+        return !activePackage.isNullOrBlank() && eventPackage != activePackage
+    }
+
+    fun didWindowBoundsChangeSignificantly(
+        oldBounds: SnapshotBounds?,
+        newBounds: SnapshotBounds?,
+        thresholdPx: Int
+    ): Boolean {
+        if (oldBounds == null || newBounds == null) return false
+        return kotlin.math.abs(oldBounds.left - newBounds.left) > thresholdPx ||
+            kotlin.math.abs(oldBounds.top - newBounds.top) > thresholdPx ||
+            kotlin.math.abs(oldBounds.right - newBounds.right) > thresholdPx ||
+            kotlin.math.abs(oldBounds.bottom - newBounds.bottom) > thresholdPx
     }
 
     /**
@@ -218,14 +258,14 @@ internal object PromptStyle {
         val parentH = parentBounds.bottom - parentBounds.top
         val entryH = (entryBounds.bottom - entryBounds.top).coerceAtLeast(1)
         if (parentW <= 0 || parentH <= 0) return false
-        if (parentBounds.left > entryBounds.left + 2 || parentBounds.right < entryBounds.right - 2) return false
-        if (parentBounds.top > entryBounds.top + 2 || parentBounds.bottom < entryBounds.bottom - 2) return false
+        if (parentBounds.left > entryBounds.left + 8 || parentBounds.right < entryBounds.right - 8) return false
+        if (parentBounds.top > entryBounds.top + 8 || parentBounds.bottom < entryBounds.bottom - 8) return false
         val maxAllowedH = maxOf((entryH * 2.2f).toInt(), maxRowHeightPx)
         if (parentH > maxAllowedH) return false
         if (windowBounds != null && windowBounds.right > windowBounds.left && windowBounds.bottom > windowBounds.top) {
             val winH = windowBounds.bottom - windowBounds.top
-            if (parentH >= winH * 0.25f) return false
-            if (parentBounds.left < windowBounds.left - 4 || parentBounds.right > windowBounds.right + 4) return false
+            if (parentH >= winH * 0.55f) return false
+            if (parentBounds.left < windowBounds.left - 8 || parentBounds.right > windowBounds.right + 8) return false
         }
         return true
     }

@@ -66,6 +66,7 @@ internal object Dialog {
         context: Context,
         host: FrameLayout,
         prompt: PendingPrompt,
+        ignoreAnchor: Boolean = false,
         onChoice: (String?) -> Unit
     ): View? {
         val spec = PromptStyle.parseSpec(
@@ -96,8 +97,11 @@ internal object Dialog {
             val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
             val hostLoc = IntArray(2)
             host.getLocationOnScreen(hostLoc)
+            val validAnchor = if (ignoreAnchor) null else prompt.anchor?.takeIf {
+                it.left >= -8 && it.right <= dm.widthPixels + 8 && it.bottom <= dm.heightPixels + 8
+            }
             val span = PromptStyle.computeAnchorSpan(
-                anchor = prompt.anchor,
+                anchor = validAnchor,
                 windowLeftPx = hostLoc[0],
                 windowWidthPx = hostW,
                 sideMarginPx = context.dp(PromptStyle.SIDE_MARGIN_DP),

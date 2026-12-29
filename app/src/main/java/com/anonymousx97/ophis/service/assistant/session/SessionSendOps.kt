@@ -193,7 +193,7 @@ internal class SessionSendOps(
             val promptAnchor = withContext(Dispatchers.IO) {
                 val target = ctx.nodes.findInsertTarget(preSession, null)
                 try {
-                    PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, target)
+                    PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, target, preSession.originPackage)
                 } finally {
                     target?.safeRecycle()
                 }

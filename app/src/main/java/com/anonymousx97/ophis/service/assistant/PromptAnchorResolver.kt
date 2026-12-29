@@ -6,6 +6,8 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenBridge
 import com.anonymousx97.ophis.service.SnapshotBounds
@@ -13,8 +15,11 @@ import com.anonymousx97.ophis.service.SnapshotOptions
 import com.anonymousx97.ophis.service.dp
 
 /**
- * Resolves the host app window bounds, floating/multi-window state, and expanded single-row
+ * Resolves the host app window bounds, floating/freeform state, and expanded single-row
  * composer bar bounds off the main thread. Reused by `SessionSendOps` and `PythonSessionBridge`.
+ *
+ * Prefers `AccessibilityWindowInfo` (`TYPE_APPLICATION`) bounds so an open soft keyboard never
+ * shrinks the detected app window rectangle. Logs geometry only (never user text).
  */
 internal object PromptAnchorResolver {
 
@@ -22,9 +27,17 @@ internal object PromptAnchorResolver {
     fun resolve(
         service: AccessibilityService,
         screenBridge: ScreenBridge,
-        directTarget: AccessibilityNodeInfo?
+        directTarget: AccessibilityNodeInfo?,
+        expectedPackage: String? = null
     ): PromptStyle.PromptAnchor {
-        val windowBounds = readActiveWindowBounds(service)
+        val (targetPkg, rootWindowBounds) = readActiveRootInfo(service)
+        val pkg = expectedPackage ?: try {
+            directTarget?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        } ?: targetPkg
+        val winInfoBounds = readApplicationWindowBounds(service, pkg)
+        val windowBounds = winInfoBounds ?: rootWindowBounds
         val (screenW, screenH) = readDisplaySize(service)
         val isFloating = PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
         val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
@@ -35,27 +48,79 @@ internal object PromptAnchorResolver {
             windowBounds = windowBounds,
             maxRowHeightPx = maxRowH
         )
+        LogBuffer.log(
+            "Prompt",
+            "pkg=${pkg.orEmpty()} win=${fmt(windowBounds)} src=${if (winInfoBounds != null) "winfo" else "root"} " +
+                "scr=${screenW}x$screenH in=${fmt(inputBounds)} floating=$isFloating"
+        )
         return PromptStyle.PromptAnchor(
             input = inputBounds,
             window = windowBounds,
-            isFloating = isFloating
+            isFloating = isFloating,
+            targetPackage = pkg
         )
     }
 
-    private fun readActiveWindowBounds(service: AccessibilityService): SnapshotBounds? {
-        val root = try {
-            service.rootInActiveWindow
+    fun readWindowBoundsForPackage(service: AccessibilityService, pkg: String?): SnapshotBounds? =
+        readApplicationWindowBounds(service, pkg) ?: readActiveRootInfo(service).second
+
+    private fun readApplicationWindowBounds(service: AccessibilityService, pkg: String?): SnapshotBounds? {
+        val wins = try {
+            service.windows
         } catch (_: Exception) {
             return null
         } ?: return null
+        var best: SnapshotBounds? = null
+        var bestActive = false
+        for (w in wins) {
+            try {
+                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val wRoot = w.root
+                val wPkg = try {
+                    wRoot?.packageName?.toString()
+                } finally {
+                    wRoot?.safeRecycle()
+                }
+                if (!pkg.isNullOrBlank() && wPkg != null && wPkg != pkg) continue
+                val rect = Rect()
+                w.getBoundsInScreen(rect)
+                if (rect.right <= rect.left || rect.bottom <= rect.top) continue
+                val bounds = SnapshotBounds(rect.left, rect.top, rect.right, rect.bottom)
+                val active = w.isActive || w.isFocused
+                if (best == null || (active && !bestActive)) {
+                    best = bounds
+                    bestActive = active
+                }
+            } catch (_: Exception) {
+            } finally {
+                try {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        @Suppress("DEPRECATION")
+                        w.recycle()
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return best
+    }
+
+    private fun readActiveRootInfo(service: AccessibilityService): Pair<String?, SnapshotBounds?> {
+        val root = try {
+            service.rootInActiveWindow
+        } catch (_: Exception) {
+            return null to null
+        } ?: return null to null
         return try {
+            val pkg = root.packageName?.toString()
             val rect = Rect()
             root.getBoundsInScreen(rect)
-            if (rect.right > rect.left && rect.bottom > rect.top) {
+            val bounds = if (rect.right > rect.left && rect.bottom > rect.top) {
                 SnapshotBounds(rect.left, rect.top, rect.right, rect.bottom)
             } else null
+            pkg to bounds
         } catch (_: Exception) {
-            null
+            null to null
         } finally {
             root.safeRecycle()
         }
@@ -80,11 +145,6 @@ internal object PromptAnchorResolver {
         dm.widthPixels to dm.heightPixels
     }
 
-    /**
-     * Widens an inner editable node (e.g. `entry`) upward across up to [PromptStyle.MAX_COMPOSER_PARENT_HOPS]
-     * compact single-row parent containers so the prompt matches the full composer bar width.
-     * Caller retains ownership of [target].
-     */
     private fun expandNodeToComposer(
         target: AccessibilityNodeInfo,
         windowBounds: SnapshotBounds?,
@@ -137,4 +197,7 @@ internal object PromptAnchorResolver {
         }
         return best
     }
+
+    private fun fmt(b: SnapshotBounds?): String =
+        if (b == null) "null" else "[${b.left},${b.top},${b.right},${b.bottom}]"
 }

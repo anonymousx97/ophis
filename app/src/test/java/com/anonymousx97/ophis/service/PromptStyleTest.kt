@@ -99,12 +99,47 @@ class PromptStyleTest {
     }
 
     @Test
-    fun isFloatingWindow_distinguishesFullscreenFromFloatingOrSplit() {
+    fun isFloatingWindow_distinguishesFullscreenSplitAndTrueFloating() {
+        // Fullscreen normal and fullscreen with soft keyboard open -> NOT floating (use IME).
         assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 0, 1200, 2000), 1200, 2000))
-        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 48, 1200, 1950), 1200, 2000))
+        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 48, 1200, 1050), 1200, 2000))
+        // Side-by-side split-screen panes docked to left or right edge -> NOT floating (use IME).
+        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 0, 600, 2000), 1200, 2000))
+        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(600, 0, 1200, 2000), 1200, 2000))
+        // True detached freeform/floating windows -> floating (use PromptOverlay).
         assertEquals(true, PromptStyle.isFloatingWindow(SnapshotBounds(180, 100, 1020, 1450), 1200, 2000))
-        assertEquals(true, PromptStyle.isFloatingWindow(SnapshotBounds(0, 0, 600, 2000), 1200, 2000))
+        assertEquals(true, PromptStyle.isFloatingWindow(SnapshotBounds(400, 180, 1200, 1500), 1200, 2000))
         assertEquals(false, PromptStyle.isFloatingWindow(null, 1200, 2000))
+    }
+
+    @Test
+    fun shouldDismissOverlayOnWindowChange_handlesShadeAppsGraceAndIme() {
+        // Within grace period -> hold.
+        assertEquals(false, PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.android.systemui", "com.ophis", "com.gboard", 200, 450))
+        // Notification shade / recents -> dismiss.
+        assertTrue(PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.android.systemui", "com.ophis", "com.gboard", 600, 450))
+        // Different app / launcher -> dismiss.
+        assertTrue(PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.google.android.apps.nexuslauncher", "com.ophis", "com.gboard", 600, 450))
+        // Same app, own package, or cached IME -> hold.
+        assertEquals(false, PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.whatsapp", "com.ophis", "com.gboard", 600, 450))
+        assertEquals(false, PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.ophis", "com.ophis", "com.gboard", 600, 450))
+        assertEquals(false, PromptStyle.shouldDismissOverlayOnWindowChange("com.whatsapp", "com.gboard", "com.ophis", "com.gboard", 600, 450))
+    }
+
+    @Test
+    fun didWindowBoundsChangeSignificantly_ignoresJitterDetectsResizeOrMove() {
+        val base = SnapshotBounds(100, 150, 900, 1400)
+        assertEquals(false, PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(108, 155, 905, 1404), thresholdPx = 40))
+        assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(160, 150, 960, 1400), thresholdPx = 40))
+        assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(100, 150, 900, 1000), thresholdPx = 40))
+    }
+
+    @Test
+    fun shouldExpandComposerParent_widensInsideShortFloatingWindow() {
+        val shortWin = SnapshotBounds(180, 100, 1020, 700) // 600px tall during open keyboard
+        val entry = SnapshotBounds(320, 560, 720, 640)
+        val composerRow = SnapshotBounds(190, 510, 1010, 690) // 180px = 30% of shortWin
+        assertTrue(PromptStyle.shouldExpandComposerParent(entry, composerRow, shortWin, maxRowHeightPx = 200))
     }
 
     @Test
