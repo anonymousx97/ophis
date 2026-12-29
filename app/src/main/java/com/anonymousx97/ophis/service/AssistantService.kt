@@ -375,7 +375,6 @@ class AssistantService : AccessibilityService() {
                 contextOverlay = contextOverlay,
                 promptOverlay = promptOverlay,
                 floatingPillOverlay = floatingPillOverlay,
-                setNextImeAnchor = { imeCommiter.setNextPromptAnchor(it) },
                 isDestroyed = { isDestroyed },
                 showToast = ::showToast,
                 performHapticFeedback = ::performHapticFeedback,
@@ -878,6 +877,9 @@ class AssistantService : AccessibilityService() {
                     val curWin = PromptAnchorResolver.readWindowBoundsForPackage(this, pkg)
                     if (PromptStyle.didWindowBoundsChangeSignificantly(oldWin, curWin, thresholdPx)) {
                         promptOverlay.dismiss()
+                    } else if (curWin != null && curWin.bottom != oldWin.bottom) {
+                        // Keyboard opened or closed: re-anchor cleanly above the composer instead of closing.
+                        promptOverlay.requestReanchor()
                     }
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {

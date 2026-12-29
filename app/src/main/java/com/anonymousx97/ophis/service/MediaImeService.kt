@@ -10,10 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import com.anonymousx97.ophis.service.PromptStyle
+import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
 import com.anonymousx97.ophis.service.ime.Sticker
@@ -21,7 +22,8 @@ import com.anonymousx97.ophis.service.ime.Sticker
 /**
  * Thin `InputMethodService` host delegating to `service/ime/`:
  * - [Sticker]: headless `InputConnectionCompat.commitContent()` (0-height view).
- * - [Dialog]: Ophis-themed confirmation panel instead of a QWERTY keyboard.
+ * - [Dialog]: monochrome SwiftSlate confirmation panel owned completely by the IME host
+ *   (form data only — zero external anchor bounds).
  *
  * Always reverts strictly back to the user's previously active IME.
  */
@@ -30,15 +32,43 @@ class MediaImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
     private var promptContainer: FrameLayout? = null
     private var activeCard: View? = null
+    private var renderedPrompt: Dialog.PendingPrompt? = null
     private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
     private var lastWidthDp: Int = 0
     private var lastHeightDp: Int = 0
+    private val hostLayoutListener = View.OnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
+        val card = activeCard ?: return@OnLayoutChangeListener
+        if ((r - l) != (or - ol) && r > l) {
+            val prompt = renderedPrompt ?: return@OnLayoutChangeListener
+            if (prompt.resolvedInputSpan == null) {
+                val sideMargin = dp(PromptStyle.SIDE_MARGIN_DP)
+                val targetW = (v.width - sideMargin * 2).coerceAtLeast(1)
+                val lp = card.layoutParams as? FrameLayout.LayoutParams ?: return@OnLayoutChangeListener
+                if (lp.width != targetW || lp.leftMargin != sideMargin) {
+                    lp.width = targetW
+                    lp.leftMargin = sideMargin
+                    card.layoutParams = lp
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
+        // Must run before super.onCreate() so InputMethodService builds SoftInputWindow with our
+        // transparent theme instead of overwriting mTheme with Theme_DeviceDefault_InputMethod.
+        setTheme(R.style.Theme_Ophis_Ime)
         super.onCreate()
         if (Sticker.pendingCommit == null && Dialog.pendingPrompt == null) {
             ImeCommon.readPendingImeRestore(this)?.let { prev -> onRevertFallback?.invoke(prev) }
         }
+    }
+
+    override fun onDestroy() {
+        promptContainer?.removeOnLayoutChangeListener(hostLayoutListener)
+        activeCard = null
+        renderedPrompt = null
+        promptContainer = null
+        super.onDestroy()
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -50,6 +80,7 @@ class MediaImeService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         configureTransparentWindow()
+        promptContainer?.removeOnLayoutChangeListener(hostLayoutListener)
         val host = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -57,10 +88,11 @@ class MediaImeService : InputMethodService() {
             )
             setBackgroundColor(Color.TRANSPARENT)
             PromptStyle.disableForceDarkIfSupported(this)
+            addOnLayoutChangeListener(hostLayoutListener)
             visibility = if (Dialog.pendingPrompt != null) View.VISIBLE else View.GONE
         }
         promptContainer = host
-        renderPromptInto(host, Dialog.pendingPrompt)
+        renderPromptInto(host, Dialog.pendingPrompt, forceRedraw = true)
         return host
     }
 
@@ -73,6 +105,7 @@ class MediaImeService : InputMethodService() {
     override fun onWindowShown() {
         super.onWindowShown()
         configureTransparentWindow()
+        promptContainer?.post { configureTransparentWindow() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -89,8 +122,7 @@ class MediaImeService : InputMethodService() {
             configureTransparentWindow()
             val prompt = Dialog.pendingPrompt ?: return
             val host = promptContainer ?: return
-            // Drop stale pre-rotation anchor while keeping the exact PendingPrompt instance.
-            renderPromptInto(host, prompt, ignoreAnchor = true)
+            renderPromptInto(host, prompt, forceRedraw = true, ignoreSpan = true)
         }
     }
 
@@ -138,6 +170,7 @@ class MediaImeService : InputMethodService() {
         val prompt = Dialog.pendingPrompt ?: return
         if (Dialog.canCancelOnHide(prompt)) {
             activeCard = null
+            renderedPrompt = null
             promptContainer?.let {
                 it.removeAllViews()
                 it.visibility = View.GONE
@@ -150,6 +183,8 @@ class MediaImeService : InputMethodService() {
         try {
             window?.window?.let { w ->
                 w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                w.setDimAmount(0f)
                 @Suppress("DEPRECATION")
                 w.statusBarColor = Color.TRANSPARENT
                 @Suppress("DEPRECATION")
@@ -158,6 +193,7 @@ class MediaImeService : InputMethodService() {
                     w.isNavigationBarContrastEnforced = false
                     w.isStatusBarContrastEnforced = false
                 }
+                w.decorView.setBackgroundColor(Color.TRANSPARENT)
                 PromptStyle.disableForceDarkIfSupported(w.decorView)
             }
             // Clear OEM Material You backgrounds on inputArea / SoftInputWindow ancestor chain.
@@ -175,22 +211,32 @@ class MediaImeService : InputMethodService() {
     private fun renderPromptInto(
         host: FrameLayout,
         prompt: Dialog.PendingPrompt?,
-        ignoreAnchor: Boolean = false
+        forceRedraw: Boolean = false,
+        ignoreSpan: Boolean = false
     ) {
         val cfg = resources.configuration
         lastOrientation = cfg.orientation
         lastWidthDp = cfg.screenWidthDp
         lastHeightDp = cfg.screenHeightDp
-        activeCard = null
-        host.removeAllViews()
-        host.setOnApplyWindowInsetsListener(null)
         if (prompt == null) {
+            activeCard = null
+            renderedPrompt = null
+            host.removeAllViews()
+            host.setOnApplyWindowInsetsListener(null)
             host.visibility = View.GONE
             return
         }
+        if (!forceRedraw && renderedPrompt === prompt && activeCard != null) {
+            return
+        }
+        activeCard = null
+        renderedPrompt = null
+        host.removeAllViews()
+        host.setOnApplyWindowInsetsListener(null)
         host.visibility = View.VISIBLE
-        val card = Dialog.buildPanel(this, host, prompt, ignoreAnchor = ignoreAnchor) { choice ->
+        val card = Dialog.buildPanel(this, host, prompt, ignoreSpan = ignoreSpan) { choice ->
             activeCard = null
+            renderedPrompt = null
             host.removeAllViews()
             host.visibility = View.GONE
             Dialog.complete(prompt, choice)
@@ -201,6 +247,8 @@ class MediaImeService : InputMethodService() {
             return
         }
         activeCard = card
+        renderedPrompt = prompt
+        host.post { configureTransparentWindow() }
     }
 
     companion object {

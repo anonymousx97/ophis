@@ -170,18 +170,18 @@ internal fun buildPythonSessionActions(
             return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
         }
         val pausedCheck = { ctx.isDestroyed() || ctx.securityGuard.isPaused() }
-        val promptAnchor = imeCommiter.peekNextPromptAnchor()
+        val promptAnchor = ctx.promptOverlay.peekNextPromptAnchor()
             ?: if (Looper.myLooper() != Looper.getMainLooper()) {
                 PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null)
             } else {
                 PromptStyle.PromptAnchor(input = null, window = null, isFloating = false)
             }
         // In floating/freeform windows, skip the screen-bottom IME and use the app-bounded overlay.
+        // Fullscreen/split IME receives strictly form data (specJson) — never external bounds.
         val (handledByIme, imeChoice) = if (promptAnchor.isFloating) {
-            imeCommiter.setNextPromptAnchor(null)
             false to null
         } else {
-            imeCommiter.showPrompt(specJson, pausedCheck, promptAnchor.input)
+            imeCommiter.showPrompt(specJson, pausedCheck)
         }
         val choice = if (handledByIme) {
             imeChoice

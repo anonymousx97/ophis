@@ -198,6 +198,91 @@ internal object PromptStyle {
     }
 
     /**
+     * Parses an optional raw screen dump embedded in `specJson` under `"dump"` (either a JSON
+     * array of nodes, a `{"nodes":[...]}` object, or a JSON string of either). Reads strictly
+     * geometry and visibility/focus flags — never reads or logs node `text`.
+     */
+    fun parseRawDumpEntries(specJson: String): List<SnapshotEntry>? {
+        val root = try { JSONObject(specJson) } catch (_: Exception) { return null }
+        if (!root.has("dump") || root.isNull("dump")) return null
+        val nodesArr = when (val raw = root.opt("dump")) {
+            is org.json.JSONArray -> raw
+            is JSONObject -> raw.optJSONArray("nodes")
+            is String -> {
+                val trimmed = raw.trim()
+                try {
+                    when {
+                        trimmed.startsWith("[") -> org.json.JSONArray(trimmed)
+                        trimmed.startsWith("{") -> JSONObject(trimmed).optJSONArray("nodes")
+                        else -> null
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            else -> null
+        } ?: return null
+
+        val out = ArrayList<SnapshotEntry>(nodesArr.length().coerceAtMost(500))
+        for (i in 0 until nodesArr.length().coerceAtMost(500)) {
+            val n = nodesArr.optJSONObject(i) ?: continue
+            val bArr = n.optJSONArray("b")
+            val bObj = n.optJSONObject("bounds")
+            val bounds = when {
+                bArr != null && bArr.length() == 4 ->
+                    SnapshotBounds(bArr.optInt(0), bArr.optInt(1), bArr.optInt(2), bArr.optInt(3))
+                bObj != null ->
+                    SnapshotBounds(bObj.optInt("left"), bObj.optInt("top"), bObj.optInt("right"), bObj.optInt("bottom"))
+                else -> continue
+            }
+            if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) continue
+            val flags = HashSet<String>()
+            n.optJSONArray("f")?.let { fa ->
+                for (j in 0 until fa.length()) flags.add(fa.optString(j))
+            }
+            val isPassword = n.optBoolean("is_password", n.optBoolean("password", "password" in flags))
+            val isVisible = n.optBoolean("is_visible", n.optBoolean("visible", "hidden" !in flags))
+            val isEditable = n.optBoolean("is_editable", n.optBoolean("editable", "edit" in flags))
+            val isFocused = n.optBoolean("is_focused", n.optBoolean("focused", "focused" in flags))
+            val isEnabled = n.optBoolean("is_enabled", n.optBoolean("enabled", "disabled" !in flags))
+            val ref = if (n.has("ref") && !n.isNull("ref")) n.optInt("ref") else null
+            val parentRef = when {
+                n.has("p") && !n.isNull("p") -> n.optInt("p")
+                n.has("parent_ref") && !n.isNull("parent_ref") -> n.optInt("parent_ref")
+                else -> null
+            }
+            out.add(
+                SnapshotEntry(
+                    ref = ref,
+                    parentRef = parentRef,
+                    depth = n.optInt("d", n.optInt("depth", 0)),
+                    viewId = null,
+                    className = null,
+                    packageName = null,
+                    text = null,
+                    contentDesc = null,
+                    hintText = null,
+                    bounds = bounds,
+                    actions = emptyList(),
+                    isClickable = false,
+                    isLongClickable = false,
+                    isEditable = isEditable,
+                    isScrollable = false,
+                    isFocusable = false,
+                    isFocused = isFocused,
+                    isCheckable = false,
+                    isChecked = false,
+                    isSelected = false,
+                    isEnabled = isEnabled,
+                    isVisible = isVisible,
+                    isPassword = isPassword
+                )
+            )
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * Returns `true` strictly for detached floating/freeform windows. Fullscreen apps (even when
      * the soft keyboard shrinks their height) and edge-docked split-screen panes return `false`
      * so they keep using the docked `MediaImeService`.
@@ -232,16 +317,22 @@ internal object PromptStyle {
         return !activePackage.isNullOrBlank() && eventPackage != activePackage
     }
 
+    /**
+     * Returns `true` only when a floating window actually moves horizontally/vertically at its top
+     * edge or changes width. Ignores `bottom`-only changes caused by the soft keyboard opening or
+     * closing so the floating prompt re-anchors instead of auto-closing.
+     */
     fun didWindowBoundsChangeSignificantly(
         oldBounds: SnapshotBounds?,
         newBounds: SnapshotBounds?,
         thresholdPx: Int
     ): Boolean {
         if (oldBounds == null || newBounds == null) return false
+        val oldW = oldBounds.right - oldBounds.left
+        val newW = newBounds.right - newBounds.left
         return kotlin.math.abs(oldBounds.left - newBounds.left) > thresholdPx ||
             kotlin.math.abs(oldBounds.top - newBounds.top) > thresholdPx ||
-            kotlin.math.abs(oldBounds.right - newBounds.right) > thresholdPx ||
-            kotlin.math.abs(oldBounds.bottom - newBounds.bottom) > thresholdPx
+            kotlin.math.abs(oldW - newW) > thresholdPx
     }
 
     /**
@@ -271,9 +362,47 @@ internal object PromptStyle {
     }
 
     /**
+     * Unions all visible horizontal composer-row siblings overlapping [entryBounds]' vertical
+     * midpoint (e.g. emoji button + `entry` + attach button + mic/send button when flattened
+     * directly under a full-height `coordinator` container). App-agnostic (no view IDs).
+     */
+    fun expandComposerRowWithSiblings(
+        entryBounds: SnapshotBounds,
+        entries: List<SnapshotEntry>?,
+        windowBounds: SnapshotBounds?,
+        maxRowHeightPx: Int
+    ): SnapshotBounds {
+        if (entries.isNullOrEmpty() || maxRowHeightPx <= 0) return entryBounds
+        val entryH = (entryBounds.bottom - entryBounds.top).coerceAtLeast(1)
+        val maxAllowedH = maxOf((entryH * 2.2f).toInt(), maxRowHeightPx)
+        val midY = (entryBounds.top + entryBounds.bottom) * 0.5f
+        var left = entryBounds.left
+        var top = entryBounds.top
+        var right = entryBounds.right
+        var bottom = entryBounds.bottom
+        for (n in entries) {
+            if (!n.isVisible || n.isPassword) continue
+            val nb = n.bounds
+            val nw = nb.right - nb.left
+            val nh = nb.bottom - nb.top
+            if (nw <= 0 || nh <= 0 || nh > maxAllowedH) continue
+            if (windowBounds != null && windowBounds.right > windowBounds.left) {
+                if (nb.left < windowBounds.left - 8 || nb.right > windowBounds.right + 8) continue
+            }
+            if (nb.top <= midY && nb.bottom >= midY) {
+                left = minOf(left, nb.left)
+                top = minOf(top, nb.top)
+                right = maxOf(right, nb.right)
+                bottom = maxOf(bottom, nb.bottom)
+            }
+        }
+        return SnapshotBounds(left, top, right, bottom)
+    }
+
+    /**
      * Finds the best visible non-password input box bounds from a RAM screen snapshot when direct
-     * focus IPC returns nothing, then widens it to its enclosing single-row composer bar.
-     * Never reads or logs node text.
+     * focus IPC returns nothing, then widens it across both compact parent rows and flattened
+     * horizontal row siblings. Never reads or logs node text.
      */
     fun findInputAnchorInSnapshot(
         entries: List<SnapshotEntry>?,
@@ -311,7 +440,7 @@ internal object PromptStyle {
                 break
             }
         }
-        return best
+        return expandComposerRowWithSiblings(best, entries, windowBounds, maxRowHeightPx)
     }
 
     fun computeFloatingCardY(

@@ -4,7 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class PromptStyleTest {
 
     @Test
@@ -127,11 +130,47 @@ class PromptStyleTest {
     }
 
     @Test
-    fun didWindowBoundsChangeSignificantly_ignoresJitterDetectsResizeOrMove() {
+    fun didWindowBoundsChangeSignificantly_ignoresBottomKeyboardChangeDetectsMoveOrWidthResize() {
         val base = SnapshotBounds(100, 150, 900, 1400)
+        // Small jitter -> ignored.
         assertEquals(false, PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(108, 155, 905, 1404), thresholdPx = 40))
+        // Keyboard open/close shrinking only bottom -> ignored (re-anchor instead of auto-closing!).
+        assertEquals(false, PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(100, 150, 900, 900), thresholdPx = 40))
+        // Horizontal drag / top move / width resize -> dismiss.
         assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(160, 150, 960, 1400), thresholdPx = 40))
-        assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(100, 150, 900, 1000), thresholdPx = 40))
+        assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(100, 260, 900, 1400), thresholdPx = 40))
+        assertTrue(PromptStyle.didWindowBoundsChangeSignificantly(base, SnapshotBounds(100, 150, 760, 1400), thresholdPx = 40))
+    }
+
+    @Test
+    fun expandComposerRowWithSiblings_matchesRealWhatsAppFullscreenAndFloatingDumps() {
+        // Mirrors dumps/whatsapp-dm-with-reply.jsonl (flattened siblings under coordinator [0,190,1600,1707]).
+        val fullWin = SnapshotBounds(0, 190, 1600, 1707)
+        val fullNodes = listOf(
+            entry(ref = 10, parentRef = null, bounds = fullWin, editable = false, focused = false),
+            entry(ref = 63, parentRef = 10, bounds = SnapshotBounds(16, 1602, 112, 1698), editable = false, focused = false),
+            entry(ref = 64, parentRef = 10, bounds = SnapshotBounds(112, 1621, 1373, 1679), editable = true, focused = true),
+            entry(ref = 65, parentRef = 10, bounds = SnapshotBounds(1373, 1602, 1469, 1698), editable = false, focused = false),
+            entry(ref = 66, parentRef = 10, bounds = SnapshotBounds(1485, 1600, 1581, 1696), editable = false, focused = false)
+        )
+        assertEquals(
+            SnapshotBounds(16, 1600, 1581, 1698),
+            PromptStyle.findInputAnchorInSnapshot(fullNodes, windowBounds = fullWin, maxRowHeightPx = 180)
+        )
+
+        // Mirrors dumps/whatsapp-dm-floating-with-reply.jsonl (floating window [1643,350,2434,908]).
+        val floatWin = SnapshotBounds(1643, 350, 2434, 908)
+        val floatNodes = listOf(
+            entry(ref = 10, parentRef = null, bounds = floatWin, editable = false, focused = false),
+            entry(ref = 31, parentRef = 10, bounds = SnapshotBounds(1659, 803, 1755, 899), editable = false, focused = false),
+            entry(ref = 32, parentRef = 10, bounds = SnapshotBounds(1755, 822, 2207, 880), editable = true, focused = true),
+            entry(ref = 33, parentRef = 10, bounds = SnapshotBounds(2207, 803, 2303, 899), editable = false, focused = false),
+            entry(ref = 34, parentRef = 10, bounds = SnapshotBounds(2319, 801, 2415, 897), editable = false, focused = false)
+        )
+        assertEquals(
+            SnapshotBounds(1659, 801, 2415, 899),
+            PromptStyle.findInputAnchorInSnapshot(floatNodes, windowBounds = floatWin, maxRowHeightPx = 180)
+        )
     }
 
     @Test
@@ -171,17 +210,40 @@ class PromptStyleTest {
     }
 
     @Test
-    fun computeFloatingCardY_clampsStrictlyInsideFloatingAppWindow() {
+    fun computeFloatingCardY_snapsFlushAboveInputBar() {
         val anchor = SnapshotBounds(200, 1180, 900, 1250)
-        // Normal floating window: sits 16px above the composer bar.
+        // Snaps flush onto anchor.top with 0px gap.
         assertEquals(
-            664,
-            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 500, safeTopPx = 120, safeBottomPx = 1280, gapPx = 16)
+            680,
+            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 500, safeTopPx = 120, safeBottomPx = 1280, gapPx = 0)
         )
-        // Short floating window: clamps to safeTop instead of overflowing outside window.
+        // Uses screen safeTop rather than clipping below input bar when space above is tight.
         assertEquals(
-            400,
-            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 700, safeTopPx = 400, safeBottomPx = 1000, gapPx = 16)
+            120,
+            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 1100, safeTopPx = 120, safeBottomPx = 1250, gapPx = 0)
+        )
+    }
+
+    @Test
+    fun parseRawDumpEntries_parsesCompactDumpAndResolvesComposerBar() {
+        val specJson = """
+            {
+              "title": ".py",
+              "body": "1",
+              "dump": [
+                {"ref":10,"d":1,"p":null,"b":[0,190,1600,1707],"f":[]},
+                {"ref":63,"d":2,"p":10,"b":[16,1602,112,1698],"f":["click"]},
+                {"ref":64,"d":2,"p":10,"b":[112,1621,1373,1679],"f":["edit","focused"]},
+                {"ref":65,"d":2,"p":10,"b":[1373,1602,1469,1698],"f":["click"]},
+                {"ref":66,"d":2,"p":10,"b":[1485,1600,1581,1696],"f":["click"]}
+              ]
+            }
+        """.trimIndent()
+        val entries = PromptStyle.parseRawDumpEntries(specJson)
+        assertEquals(5, entries?.size)
+        assertEquals(
+            SnapshotBounds(16, 1600, 1581, 1698),
+            PromptStyle.findInputAnchorInSnapshot(entries, windowBounds = SnapshotBounds(0, 190, 1600, 1707), maxRowHeightPx = 180)
         )
     }
 

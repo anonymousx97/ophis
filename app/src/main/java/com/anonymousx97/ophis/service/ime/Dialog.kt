@@ -13,18 +13,21 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import com.anonymousx97.ophis.service.PromptCardBuilder
 import com.anonymousx97.ophis.service.PromptStyle
+import com.anonymousx97.ophis.service.ScreenBridge
 import com.anonymousx97.ophis.service.SnapshotBounds
+import com.anonymousx97.ophis.service.assistant.PromptAnchorResolver
 import com.anonymousx97.ophis.service.dp
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Monochrome SwiftSlate **Unified Box** confirmation panel shown inside
- * [com.anonymousx97.ophis.service.MediaImeService], fitted directly to the target input box
- * and sitting `5dp` above the nav / IME-chevron bar.
+ * Monochrome SwiftSlate **Unified Box** confirmation panel rendered inside
+ * [com.anonymousx97.ophis.service.MediaImeService].
  *
- * All colors, button ordering (`Reject -> Insert -> Send`), and anchor math come from
- * [PromptStyle] and [PromptCardBuilder] so IME and fallback overlay match exactly.
+ * Accepts strictly form data (`specJson`, plus optional raw `"dump"` entries) — never external
+ * bounds. Before showing, Kotlin parses the raw dump (or captures a live RAM snapshot via
+ * [ScreenBridge] if missing) and snaps the card directly to the app's composer-bar span, `5dp`
+ * above the nav / IME-chevron bar.
  */
 internal object Dialog {
 
@@ -36,7 +39,7 @@ internal object Dialog {
     data class PendingPrompt(
         val specJson: String,
         val previousImeId: String,
-        val anchor: SnapshotBounds? = null,
+        val resolvedInputSpan: SnapshotBounds? = null,
         val createdAtMs: Long = SystemClock.elapsedRealtime(),
         val onChoice: (choice: String?) -> Unit
     ) {
@@ -56,17 +59,16 @@ internal object Dialog {
     }
 
     /**
-     * Attaches the unified-box card directly into [host], sized and left-aligned to
-     * [prompt.anchor] (or centered bounded width when unanchored), `5dp` above the nav bar.
-     * Returns the card [View] so [com.anonymousx97.ophis.service.MediaImeService.onComputeInsets]
-     * can expose exact touch pass-through around the card on tablets.
+     * Attaches the unified-box card into [host], snapped to the Kotlin-resolved composer-bar
+     * span (or centered `host.width - 2 * SIDE_MARGIN_DP` when unanchored or after rotation),
+     * sitting `5dp` above the navigation / IME-chevron bar.
      */
     @SuppressLint("RtlHardcoded")
     fun buildPanel(
         context: Context,
         host: FrameLayout,
         prompt: PendingPrompt,
-        ignoreAnchor: Boolean = false,
+        ignoreSpan: Boolean = false,
         onChoice: (String?) -> Unit
     ): View? {
         val spec = PromptStyle.parseSpec(
@@ -97,27 +99,37 @@ internal object Dialog {
             val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
             val hostLoc = IntArray(2)
             host.getLocationOnScreen(hostLoc)
-            val validAnchor = if (ignoreAnchor) null else prompt.anchor?.takeIf {
-                it.left >= -8 && it.right <= dm.widthPixels + 8 && it.bottom <= dm.heightPixels + 8
+            val sideMargin = context.dp(PromptStyle.SIDE_MARGIN_DP)
+            val maxW = (hostW - sideMargin * 2).coerceAtLeast(1)
+            val validSpan = if (ignoreSpan) null else prompt.resolvedInputSpan?.takeIf {
+                it.right > it.left && it.left >= -8 && it.right <= dm.widthPixels + 8
             }
-            val span = PromptStyle.computeAnchorSpan(
-                anchor = validAnchor,
-                windowLeftPx = hostLoc[0],
-                windowWidthPx = hostW,
-                sideMarginPx = context.dp(PromptStyle.SIDE_MARGIN_DP),
-                minWidthPx = context.dp(PromptStyle.MIN_CARD_WIDTH_DP),
-                fallbackMaxWidthPx = context.dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
-            )
+            val cardLeft: Int
+            val cardWidth: Int
+            if (validSpan != null) {
+                val span = PromptStyle.computeAnchorSpan(
+                    anchor = validSpan,
+                    windowLeftPx = hostLoc[0],
+                    windowWidthPx = hostW,
+                    sideMarginPx = sideMargin,
+                    minWidthPx = context.dp(PromptStyle.MIN_CARD_WIDTH_DP),
+                    fallbackMaxWidthPx = maxW
+                )
+                cardLeft = span.left
+                cardWidth = span.width
+            } else {
+                cardLeft = sideMargin
+                cardWidth = maxW
+            }
             val bottomMargin = lastNavBottom + context.dp(PromptStyle.NAV_CLEARANCE_DP)
-            if (lp.width != span.width || lp.leftMargin != span.left || lp.bottomMargin != bottomMargin) {
-                lp.width = span.width
-                lp.leftMargin = span.left
+            if (lp.width != cardWidth || lp.leftMargin != cardLeft || lp.bottomMargin != bottomMargin) {
+                lp.width = cardWidth
+                lp.leftMargin = cardLeft
                 lp.bottomMargin = bottomMargin
                 card.layoutParams = lp
             }
         }
 
-        // Apply initial size immediately before first draw so width never flashes full-screen.
         applyGeometry()
         host.addView(card, lp)
 
@@ -131,11 +143,6 @@ internal object Dialog {
             applyGeometry()
             insets
         }
-        host.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if ((right - left) != (oldRight - oldLeft)) {
-                applyGeometry()
-            }
-        }
         host.post {
             host.requestApplyInsets()
             applyGeometry()
@@ -144,17 +151,17 @@ internal object Dialog {
     }
 
     /**
-     * Shows the docked Ophis confirmation panel inside `MediaImeService` (API 30+),
-     * always reverting strictly back to the user's previous IME.
-     * Returns `true to choice` if handled by IME, or `false to null` to fall back to overlay.
+     * Resolves the current app's composer bar in Kotlin (from raw `"dump"` inside [specJson] if
+     * present, else live [screenBridge] snapshot), then swaps to `MediaImeService` (API 30+).
+     * Accepts form data only — never bounds.
      */
     fun showPrompt(
         service: AccessibilityService,
+        screenBridge: ScreenBridge?,
         handler: Handler,
         swapLock: Any,
         onActiveImeChanged: (String?) -> Unit,
         specJson: String,
-        anchor: SnapshotBounds?,
         isPaused: () -> Boolean
     ): Pair<Boolean, String?> {
         if (isPaused()) return true to null
@@ -169,6 +176,14 @@ internal object Dialog {
             maxTimeoutMs = MAX_TIMEOUT_MS
         ) ?: return false to null
 
+        // Resolve composer-bar span strictly in Kotlin before switching IME.
+        val resolvedSpan = if (screenBridge != null) {
+            PromptAnchorResolver.resolveInputSpanFromSpecOrDump(service, screenBridge, specJson)
+        } else {
+            val entries = PromptStyle.parseRawDumpEntries(specJson)
+            PromptStyle.findInputAnchorInSnapshot(entries, windowBounds = null, maxRowHeightPx = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP))
+        }
+
         val resultRef = AtomicReference<String?>(null)
         val started = ImeCommon.runGuardedSwap(
             service = service,
@@ -181,7 +196,7 @@ internal object Dialog {
                 pendingPrompt = PendingPrompt(
                     specJson = specJson,
                     previousImeId = prev,
-                    anchor = anchor
+                    resolvedInputSpan = resolvedSpan
                 ) { choice ->
                     resultRef.compareAndSet(null, choice)
                     latch.countDown()

@@ -16,7 +16,6 @@ import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.service.ContextOverlay
 import com.anonymousx97.ophis.service.FloatingPillOverlay
 import com.anonymousx97.ophis.service.PromptOverlay
-import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenBridge
 import com.anonymousx97.ophis.service.ScreenSnapshot
 import com.anonymousx97.ophis.service.SnapshotBounds
@@ -72,7 +71,6 @@ internal class SessionContextOps(
     val contextOverlay: ContextOverlay,
     val promptOverlay: PromptOverlay,
     val floatingPillOverlay: FloatingPillOverlay,
-    val setNextImeAnchor: (PromptStyle.PromptAnchor?) -> Unit = {},
     val isDestroyed: () -> Boolean,
     val showToast: suspend (String) -> Unit,
     val performHapticFeedback: (Int) -> Unit,

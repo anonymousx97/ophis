@@ -6,8 +6,6 @@ import com.anonymousx97.ophis.OphisApp
 import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.service.MediaImeService
-import com.anonymousx97.ophis.service.PromptStyle
-import com.anonymousx97.ophis.service.SnapshotBounds
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
 import com.anonymousx97.ophis.service.ime.Sticker
@@ -26,20 +24,6 @@ internal class ImeMediaCommiter(
 
     @Volatile
     private var activePreviousIme: String? = null
-
-    @Volatile
-    private var nextPromptAnchor: PromptStyle.PromptAnchor? = null
-
-    /** Supplies the screen-space input & host window anchor for the next [showPrompt] call. */
-    fun setNextAnchor(bounds: SnapshotBounds?) {
-        nextPromptAnchor = bounds?.let { PromptStyle.PromptAnchor(input = it, window = null, isFloating = false) }
-    }
-
-    fun setNextPromptAnchor(anchor: PromptStyle.PromptAnchor?) {
-        nextPromptAnchor = anchor
-    }
-
-    fun peekNextPromptAnchor(): PromptStyle.PromptAnchor? = nextPromptAnchor
 
     fun attachRecoveryHook() {
         MediaImeService.onRevertFallback = { prev ->
@@ -100,21 +84,17 @@ internal class ImeMediaCommiter(
         )
     }
 
-    fun showPrompt(
-        specJson: String,
-        isPaused: () -> Boolean,
-        anchor: SnapshotBounds? = null
-    ): Pair<Boolean, String?> {
-        val resolvedAnchor = anchor ?: nextPromptAnchor?.input
-        nextPromptAnchor = null
+    /** Shows the IME confirmation panel with form data (+ optional raw dump) only — never bounds. */
+    fun showPrompt(specJson: String, isPaused: () -> Boolean): Pair<Boolean, String?> {
         if (isDestroyed() || isPaused()) return true to null
+        val screenBridge = appProvider()?.serviceBridge?.screenBridge
         return Dialog.showPrompt(
             service = service,
+            screenBridge = screenBridge,
             handler = handler,
             swapLock = swapLock,
             onActiveImeChanged = { activePreviousIme = it },
             specJson = specJson,
-            anchor = resolvedAnchor,
             isPaused = isPaused
         )
     }

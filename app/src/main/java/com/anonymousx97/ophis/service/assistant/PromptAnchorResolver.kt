@@ -42,12 +42,21 @@ internal object PromptAnchorResolver {
         val isFloating = PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
         val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
 
+        val snapNodes = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
         val directExpanded = directTarget?.let { expandNodeToComposer(it, windowBounds, maxRowH) }
-        val inputBounds = directExpanded ?: PromptStyle.findInputAnchorInSnapshot(
-            entries = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes,
-            windowBounds = windowBounds,
-            maxRowHeightPx = maxRowH
-        )
+        val inputBounds = when {
+            directExpanded != null -> PromptStyle.expandComposerRowWithSiblings(
+                entryBounds = directExpanded,
+                entries = snapNodes,
+                windowBounds = windowBounds,
+                maxRowHeightPx = maxRowH
+            )
+            else -> PromptStyle.findInputAnchorInSnapshot(
+                entries = snapNodes,
+                windowBounds = windowBounds,
+                maxRowHeightPx = maxRowH
+            )
+        }
         LogBuffer.log(
             "Prompt",
             "pkg=${pkg.orEmpty()} win=${fmt(windowBounds)} src=${if (winInfoBounds != null) "winfo" else "root"} " +
@@ -59,6 +68,35 @@ internal object PromptAnchorResolver {
             isFloating = isFloating,
             targetPackage = pkg
         )
+    }
+
+    /**
+     * Resolves composer-bar bounds for the docked IME strictly in Kotlin before showing:
+     * parses a raw `"dump"` payload from [specJson] if present, otherwise captures a live RAM
+     * snapshot via [screenBridge]. Never reads bounds directly from Python.
+     */
+    fun resolveInputSpanFromSpecOrDump(
+        service: AccessibilityService,
+        screenBridge: ScreenBridge,
+        specJson: String
+    ): SnapshotBounds? {
+        val (targetPkg, rootWin) = readActiveRootInfo(service)
+        val windowBounds = readApplicationWindowBounds(service, targetPkg) ?: rootWin
+        val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
+        val dumpEntries = PromptStyle.parseRawDumpEntries(specJson)
+        val fromDump = dumpEntries?.let {
+            PromptStyle.findInputAnchorInSnapshot(it, windowBounds = windowBounds, maxRowHeightPx = maxRowH)
+        }
+        val resolved = fromDump ?: PromptStyle.findInputAnchorInSnapshot(
+            entries = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes,
+            windowBounds = windowBounds,
+            maxRowHeightPx = maxRowH
+        )
+        LogBuffer.log(
+            "IME",
+            "span src=${if (fromDump != null) "dump" else "live"} win=${fmt(windowBounds)} in=${fmt(resolved)}"
+        )
+        return resolved
     }
 
     fun readWindowBoundsForPackage(service: AccessibilityService, pkg: String?): SnapshotBounds? =
