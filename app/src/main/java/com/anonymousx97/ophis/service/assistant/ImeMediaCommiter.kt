@@ -6,6 +6,7 @@ import com.anonymousx97.ophis.OphisApp
 import com.anonymousx97.ophis.manager.LogBuffer
 import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.service.MediaImeService
+import com.anonymousx97.ophis.service.SnapshotBounds
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
 import com.anonymousx97.ophis.service.ime.Sticker
@@ -24,6 +25,16 @@ internal class ImeMediaCommiter(
 
     @Volatile
     private var activePreviousIme: String? = null
+
+    @Volatile
+    private var nextAnchor: SnapshotBounds? = null
+
+    /** Supplies the screen-space bounds of the target input box for the next [showPrompt] call. */
+    fun setNextAnchor(bounds: SnapshotBounds?) {
+        nextAnchor = bounds
+    }
+
+    fun peekNextAnchor(): SnapshotBounds? = nextAnchor
 
     fun attachRecoveryHook() {
         MediaImeService.onRevertFallback = { prev ->
@@ -84,7 +95,13 @@ internal class ImeMediaCommiter(
         )
     }
 
-    fun showPrompt(specJson: String, isPaused: () -> Boolean): Pair<Boolean, String?> {
+    fun showPrompt(
+        specJson: String,
+        isPaused: () -> Boolean,
+        anchor: SnapshotBounds? = null
+    ): Pair<Boolean, String?> {
+        val resolvedAnchor = anchor ?: nextAnchor
+        nextAnchor = null
         if (isDestroyed() || isPaused()) return true to null
         return Dialog.showPrompt(
             service = service,
@@ -92,6 +109,7 @@ internal class ImeMediaCommiter(
             swapLock = swapLock,
             onActiveImeChanged = { activePreviousIme = it },
             specJson = specJson,
+            anchor = resolvedAnchor,
             isPaused = isPaused
         )
     }

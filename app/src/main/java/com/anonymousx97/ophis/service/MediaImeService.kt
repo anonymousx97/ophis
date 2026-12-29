@@ -1,6 +1,8 @@
 package com.anonymousx97.ophis.service
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -8,12 +10,12 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethod
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
 import com.anonymousx97.ophis.service.ime.Sticker
-import org.json.JSONObject
 
 /**
  * Thin `InputMethodService` host delegating to `service/ime/`:
@@ -26,6 +28,7 @@ class MediaImeService : InputMethodService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var promptContainer: FrameLayout? = null
+    private var activeCard: View? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -42,11 +45,14 @@ class MediaImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
+        configureTransparentWindow()
         val host = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
+            setBackgroundColor(Color.TRANSPARENT)
+            PromptStyle.disableForceDarkIfSupported(this)
             visibility = if (Dialog.pendingPrompt != null) View.VISIBLE else View.GONE
         }
         promptContainer = host
@@ -56,7 +62,28 @@ class MediaImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        configureTransparentWindow()
         promptContainer?.let { renderPromptInto(it, Dialog.pendingPrompt) }
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        configureTransparentWindow()
+    }
+
+    override fun onComputeInsets(outInsets: Insets) {
+        val card = activeCard
+        val host = promptContainer
+        if (card != null && host != null && host.visibility == View.VISIBLE && card.width > 0 && card.height > 0) {
+            val loc = IntArray(2)
+            card.getLocationInWindow(loc)
+            outInsets.contentTopInsets = loc[1]
+            outInsets.visibleTopInsets = loc[1]
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(loc[0], loc[1], loc[0] + card.width, loc[1] + card.height)
+            return
+        }
+        super.onComputeInsets(outInsets)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -66,7 +93,7 @@ class MediaImeService : InputMethodService() {
             promptContainer?.let { renderPromptInto(it, prompt) }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    requestShowSelf(InputMethod.SHOW_EXPLICIT)
+                    requestShowSelf(InputMethodManager.SHOW_IMPLICIT)
                 } else {
                     @Suppress("DEPRECATION")
                     showWindow(true)
@@ -87,6 +114,7 @@ class MediaImeService : InputMethodService() {
         super.onWindowHidden()
         val prompt = Dialog.pendingPrompt ?: return
         if (Dialog.canCancelOnHide(prompt)) {
+            activeCard = null
             promptContainer?.let {
                 it.removeAllViews()
                 it.visibility = View.GONE
@@ -95,30 +123,37 @@ class MediaImeService : InputMethodService() {
         }
     }
 
+    private fun configureTransparentWindow() {
+        try {
+            window?.window?.let { w ->
+                w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                PromptStyle.disableForceDarkIfSupported(w.decorView)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun renderPromptInto(host: FrameLayout, prompt: Dialog.PendingPrompt?) {
+        activeCard = null
         host.removeAllViews()
+        host.setOnApplyWindowInsetsListener(null)
         if (prompt == null) {
             host.visibility = View.GONE
             return
         }
-        val spec = try {
-            JSONObject(prompt.specJson)
-        } catch (_: Exception) {
+        host.visibility = View.VISIBLE
+        val card = Dialog.buildPanel(this, host, prompt) { choice ->
+            activeCard = null
+            host.removeAllViews()
+            host.visibility = View.GONE
+            Dialog.complete(prompt, choice)
+        }
+        if (card == null) {
+            host.visibility = View.GONE
             Dialog.complete(prompt, null)
             return
         }
-        host.visibility = View.VISIBLE
-        host.addView(
-            Dialog.buildPanel(this, spec) { choice ->
-                host.removeAllViews()
-                host.visibility = View.GONE
-                Dialog.complete(prompt, choice)
-            },
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
+        activeCard = card
     }
 
     companion object {

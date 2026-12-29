@@ -71,6 +71,7 @@ internal class SessionContextOps(
     val contextOverlay: ContextOverlay,
     val promptOverlay: PromptOverlay,
     val floatingPillOverlay: FloatingPillOverlay,
+    val setNextImeAnchor: (SnapshotBounds?) -> Unit = {},
     val isDestroyed: () -> Boolean,
     val showToast: suspend (String) -> Unit,
     val performHapticFeedback: (Int) -> Unit,

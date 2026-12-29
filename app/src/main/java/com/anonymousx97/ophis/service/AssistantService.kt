@@ -369,6 +369,7 @@ class AssistantService : AccessibilityService() {
                 contextOverlay = contextOverlay,
                 promptOverlay = promptOverlay,
                 floatingPillOverlay = floatingPillOverlay,
+                setNextImeAnchor = { imeCommiter.setNextAnchor(it) },
                 isDestroyed = { isDestroyed },
                 showToast = ::showToast,
                 performHapticFeedback = ::performHapticFeedback,

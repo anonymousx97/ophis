@@ -1,11 +1,14 @@
 package com.anonymousx97.ophis.service.assistant
 
+import android.os.Looper
 import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.py.HostBridge
 import com.anonymousx97.ophis.py.SessionBridgeActions
 import com.anonymousx97.ophis.service.OverlayToast
+import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenshotCaptureResult
 import com.anonymousx97.ophis.service.SnapshotBounds
+import com.anonymousx97.ophis.service.SnapshotOptions
 import com.anonymousx97.ophis.service.assistant.session.SessionComposerOps
 import com.anonymousx97.ophis.service.assistant.session.SessionContextOps
 import com.anonymousx97.ophis.service.assistant.session.SessionInsertOps
@@ -168,11 +171,21 @@ internal fun buildPythonSessionActions(
             return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
         }
         val pausedCheck = { ctx.isDestroyed() || ctx.securityGuard.isPaused() }
-        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck)
+        val anchor = imeCommiter.peekNextAnchor() ?: if (Looper.myLooper() != Looper.getMainLooper()) {
+            PromptStyle.findInputAnchorInSnapshot(
+                ctx.screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
+            )
+        } else null
+        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck, anchor)
         val choice = if (handledByIme) {
             imeChoice
         } else {
-            ctx.promptOverlay.showDialog(specJson, pausedCheck)
+            ctx.promptOverlay.setNextAnchor(anchor)
+            try {
+                ctx.promptOverlay.showDialog(specJson, pausedCheck)
+            } finally {
+                ctx.promptOverlay.setNextAnchor(null)
+            }
         }
         return HostBridge.okJson(choice)
     }

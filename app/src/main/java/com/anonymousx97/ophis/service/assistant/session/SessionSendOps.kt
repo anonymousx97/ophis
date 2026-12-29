@@ -1,9 +1,13 @@
 package com.anonymousx97.ophis.service.assistant.session
 
+import android.graphics.Rect
 import android.view.HapticFeedbackConstants
 import android.view.accessibility.AccessibilityNodeInfo
 import com.anonymousx97.ophis.R
 import com.anonymousx97.ophis.manager.LogBuffer
+import com.anonymousx97.ophis.service.PromptStyle
+import com.anonymousx97.ophis.service.SnapshotBounds
+import com.anonymousx97.ophis.service.SnapshotOptions
 import com.anonymousx97.ophis.service.assistant.safeRecycle
 import com.anonymousx97.ophis.session.BotSession
 import com.anonymousx97.ophis.session.ContextMatch
@@ -190,24 +194,32 @@ internal class SessionSendOps(
         // Prompt BEFORE acquiring uiWriteMutex so ignoring it never deadlocks other commands.
         val finalOutput = if (confirm) {
             val anchorBounds = withContext(Dispatchers.IO) {
-                val target = ctx.nodes.findInsertTarget(preSession, null) ?: return@withContext null
-                try {
-                    val rect = android.graphics.Rect()
-                    target.getBoundsInScreen(rect)
-                    if (rect.right > rect.left && rect.bottom > rect.top) {
-                        com.anonymousx97.ophis.service.SnapshotBounds(rect.left, rect.top, rect.right, rect.bottom)
-                    } else null
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    target.safeRecycle()
-                }
+                val target = ctx.nodes.findInsertTarget(preSession, null)
+                val direct = if (target != null) {
+                    try {
+                        val rect = Rect()
+                        target.getBoundsInScreen(rect)
+                        if (rect.right > rect.left && rect.bottom > rect.top) {
+                            SnapshotBounds(rect.left, rect.top, rect.right, rect.bottom)
+                        } else null
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        target.safeRecycle()
+                    }
+                } else null
+                // Fall back to a RAM screen snapshot when direct focus IPC cannot find the input box.
+                direct ?: PromptStyle.findInputAnchorInSnapshot(
+                    ctx.screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
+                )
             }
             val (confirmChoice, edited) = try {
                 ctx.promptOverlay.setNextAnchor(anchorBounds)
+                ctx.setNextImeAnchor(anchorBounds)
                 ctx.appAdapterHost.confirmSend(preEffective, output)
             } finally {
                 ctx.promptOverlay.setNextAnchor(null)
+                ctx.setNextImeAnchor(null)
             }
             // Allow window focus to return from the overlay/IME to the target app.
             if (confirmChoice == "allow" || confirmChoice == "insert") {

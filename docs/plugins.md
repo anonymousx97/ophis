@@ -343,9 +343,11 @@ handle.edit(title="Download", body="Done!", progress=None)
 handle.cancel()
 ```
 
-### `sdk.show_dialog` (Generic Overlay Prompt)
+### `sdk.show_dialog` (Docked IME / Overlay Prompt)
 
-Show a generic Material 3 `TYPE_ACCESSIBILITY_OVERLAY` dialog (matching Ophis's dark/light theme, up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Returns the selected button `id` or `None`. Pass `editable=True` to show a multiline `EditText` (resizing for the IME) and return JSON `{"choice":"<id>","text":"<edited>"}`.
+Show a monochrome SwiftSlate **Unified Box** confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Uses docked `MediaImeService` when enabled (API 30+, transparent gutters + `TOUCHABLE_INSETS_REGION` pass-through, `5dp` above the nav/IME-chevron bar) and falls back to frosted `TYPE_ACCESSIBILITY_OVERLAY` (`PromptOverlay`). Both share `PromptStyle.kt` + `PromptCardBuilder.kt`, fit directly to the focused input box bounds (with off-thread RAM snapshot fallback), and stack `48dp` buttons top-down in ergonomic `Reject → Insert → Send` order (no red/green accents, no header chip pills).
+
+Returns the selected button `id` or `None`. Pass `editable=True` to enable inline multiline editing in the fallback overlay and return JSON `{"choice":"<id>","text":"<edited>"}` (the docked IME view currently displays `body` read-only).
 
 ```python
 choice = sdk.show_dialog(
@@ -714,7 +716,7 @@ All safety checks are enforced **in Kotlin (`HostBridge.kt`)**, never inside Pyt
 - **Global Pause** immediately halts commands, active sleeps, gestures, screenshots, and writes.
 - **App Allowlist** defaults to empty; plugin `APPS` can only narrow it further.
 - **`isPassword` blocking & redaction** strips password subtrees/text (`"[REDACTED]"`, no `ref`) and blocks gestures/writes on password fields.
-- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert only` / `Allow`) on Kotlin's generic `PromptOverlay`, then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
+- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert` / `Send`) on Ophis's shared monochrome **Unified Box** prompt (`MediaImeService` docked panel or `PromptOverlay` fallback), then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
 - **RAM-only temporary state** for media, dumps, logs, and pending payloads (never `cacheDir`).
 
 ---

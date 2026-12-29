@@ -47,7 +47,7 @@ Kotlin (`ChatFingerprintParser`) immediately SHA-256-hashes `tail_items` and dis
 
 #### `confirm_send(trigger, text, chat_label, reply=None) -> str`
 
-Uses Kotlin's generic Material 3 `sdk.show_dialog(..., editable=True)` skeleton to show WhatsApp-formatted send details (`Chat`, optional `Replying to`, editable message preview) with 3 options: `Reject` (`"reject"`), `Insert` (`"insert"`), and `Send` (`"allow"`). Returns normalized JSON `{"choice": "<id>", "text": "<edited>"}` via `sdk.dialog.parse_confirm_choice()`.
+Uses Kotlin's `sdk.show_dialog(..., editable=True)` unified monochrome SwiftSlate prompt (docked `MediaImeService` anchored to `com.whatsapp:id/entry`, with `PromptOverlay` fallback) showing `trigger` / `chat_label` in the unified box header, optional `Replying to` quote strip, message preview, and top-down `Reject` (`"reject"`) → `Insert` (`"insert"`) → `Send` (`"allow"`) buttons. Returns normalized JSON `{"choice": "<id>", "text": "<edited>"}` via `sdk.dialog.parse_confirm_choice()`. (Inline editing is currently supported in the fallback overlay; the docked IME panel renders `body` read-only.)
 
 #### `before_send() -> dict[str, Any] | None`
 
