@@ -70,7 +70,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     @Volatile private var nextAnchorBounds: SnapshotBounds? = null
 
     /** Supplies the screen-space bounds of the target input box for the next [showDialog] call. */
-    fun setNextAnchor(bounds: SnapshotBounds?) {
+    internal fun setNextAnchor(bounds: SnapshotBounds?) {
         nextAnchorBounds = bounds
     }
 
