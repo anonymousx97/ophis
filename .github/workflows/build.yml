@@ -273,17 +273,21 @@ jobs:
           path: artifacts/
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        with:
-          tag_name: ${{ needs.version.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: Ophis ${{ needs.version.outputs.tag }}
-          generate_release_notes: true
-          files: |
-            artifacts/Ophis-*.apk
-            artifacts/Ophis-*.apk.sha256
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/Ophis-*.apk artifacts/Ophis-*.apk.sha256 --clobber
+          else
+            gh release create "$TAG" artifacts/Ophis-*.apk artifacts/Ophis-*.apk.sha256 \
+              --target "$TARGET" \
+              --title "Ophis $TAG" \
+              --generate-notes
+          fi
 
   # Side-by-side PR preview APK (com.anonymousx97.ophis.preview), always debug-signed (never uses release keys).
   preview-apk:
