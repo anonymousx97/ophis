@@ -41,7 +41,7 @@ internal object BackupIo {
     }
 
     fun writeJsonString(writer: Writer, value: String) {
-        writer.write('"')
+        writer.write('"'.code)
         for (ch in value) {
             when (ch) {
                 '"' -> writer.write("\\\"")
@@ -60,7 +60,7 @@ internal object BackupIo {
                 }
             }
         }
-        writer.write('"')
+        writer.write('"'.code)
     }
 
     /**

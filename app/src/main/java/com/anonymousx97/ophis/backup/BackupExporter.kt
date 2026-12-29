@@ -65,10 +65,10 @@ internal class BackupExporter(
             writer.write(",\"app_version_code\":$appVersionCode")
             writer.write(",\"scopes\":[")
             scopes.sortedBy { it.ordinal }.forEachIndexed { idx, s ->
-                if (idx > 0) writer.write(',')
+                if (idx > 0) writer.write(','.code)
                 BackupIo.writeJsonString(writer, s.id)
             }
-            writer.write(']')
+            writer.write(']'.code)
 
             // Files
             writer.write(",\"files\":{")
@@ -86,7 +86,7 @@ internal class BackupExporter(
                     } else {
                         null
                     }
-                    if (!firstFile) writer.write(',')
+                    if (!firstFile) writer.write(','.code)
                     firstFile = false
                     BackupIo.writeJsonString(writer, relPath)
                     writer.write(":{\"b64\":\"")
@@ -100,11 +100,11 @@ internal class BackupExporter(
                         writer.write(",\"bundled_sha256\":")
                         BackupIo.writeJsonString(writer, bundledHash)
                     }
-                    writer.write('}')
+                    writer.write('}'.code)
                     fileCount++
                 }
             }
-            writer.write('}')
+            writer.write('}'.code)
 
             // Env secrets (decrypted in RAM from AndroidKeyStore, re-encrypted inside backup envelope)
             if (BackupScope.ENV in scopes) {
@@ -119,21 +119,21 @@ internal class BackupExporter(
                         pairs.add(k to Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
                     }
                     if (pairs.isEmpty()) continue
-                    if (!firstMod) writer.write(',')
+                    if (!firstMod) writer.write(','.code)
                     firstMod = false
                     BackupIo.writeJsonString(writer, modId)
                     writer.write(":{")
                     pairs.forEachIndexed { idx, (k, b64) ->
-                        if (idx > 0) writer.write(',')
+                        if (idx > 0) writer.write(','.code)
                         BackupIo.writeJsonString(writer, k)
-                        writer.write(':')
+                        writer.write(':'.code)
                         BackupIo.writeJsonString(writer, b64)
                     }
-                    writer.write('}')
+                    writer.write('}'.code)
                     envModuleCount++
                     envKeyCount += pairs.size
                 }
-                writer.write('}')
+                writer.write('}'.code)
             }
 
             // Module overrides
@@ -147,14 +147,14 @@ internal class BackupExporter(
                     ov.apps?.let { ovObj.put("apps", JSONArray(it.sorted())) }
                     ov.triggers?.let { ovObj.put("triggers", JSONArray(it)) }
                     if (ovObj.length() == 0) continue
-                    if (!firstOv) writer.write(',')
+                    if (!firstOv) writer.write(','.code)
                     firstOv = false
                     BackupIo.writeJsonString(writer, modId)
-                    writer.write(':')
+                    writer.write(':'.code)
                     writer.write(ovObj.toString())
                     overrideCount++
                 }
-                writer.write('}')
+                writer.write('}'.code)
             }
 
             // Task schedules & triggers metadata
@@ -162,11 +162,11 @@ internal class BackupExporter(
                 writer.write(",\"tasks_meta\":[")
                 val jobs = taskStore.list()
                 jobs.forEachIndexed { idx, job ->
-                    if (idx > 0) writer.write(',')
+                    if (idx > 0) writer.write(','.code)
                     writer.write(job.toJson().toString())
                     taskJobCount++
                 }
-                writer.write(']')
+                writer.write(']'.code)
             }
 
             // Settings
@@ -181,7 +181,7 @@ internal class BackupExporter(
                 writer.write(settingsObj.toString())
             }
 
-            writer.write('}')
+            writer.write('}'.code)
             writer.flush()
         }
 
