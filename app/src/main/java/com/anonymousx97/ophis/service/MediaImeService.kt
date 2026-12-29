@@ -8,8 +8,10 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -69,6 +71,23 @@ class MediaImeService : InputMethodService() {
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
+        super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
+        if (Dialog.pendingPrompt?.isFloating == true) {
+            win.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT
+            )
+            win.setGravity(Gravity.TOP or Gravity.START)
+        } else {
+            win.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            win.setGravity(Gravity.BOTTOM)
+        }
+    }
 
     override fun onEvaluateInputViewShown(): Boolean {
         super.onEvaluateInputViewShown()
@@ -130,10 +149,19 @@ class MediaImeService : InputMethodService() {
         if (card != null && host != null && host.visibility == View.VISIBLE && card.width > 0 && card.height > 0) {
             val loc = IntArray(2)
             card.getLocationInWindow(loc)
-            if (renderedPrompt?.isFloating == true) {
+            val totalH = window?.window?.decorView?.height?.takeIf { it > 0 } ?: host.height
+            val hostW = host.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val isFloating = renderedPrompt?.isFloating == true
+            val isNarrowPane = !isFloating && card.width < (hostW * 0.90f)
+            if (isFloating) {
                 // Report full window height so the host floating app does not resize or pan.
-                val totalH = window?.window?.decorView?.height?.takeIf { it > 0 } ?: host.height
                 outInsets.contentTopInsets = totalH
+                outInsets.visibleTopInsets = totalH
+            } else if (isNarrowPane) {
+                // Keep contentTopInsets at the sheet so the right chat pane lifts, while
+                // visibleTopInsets = totalH prevents SystemUI from painting an opaque dark slab
+                // over the unused left chat-list pane.
+                outInsets.contentTopInsets = loc[1]
                 outInsets.visibleTopInsets = totalH
             } else {
                 outInsets.contentTopInsets = loc[1]
@@ -206,6 +234,21 @@ class MediaImeService : InputMethodService() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     w.setDecorFitsSystemWindows(false)
+                }
+                if (Dialog.pendingPrompt?.isFloating == true) {
+                    // Expand SoftInputWindow to full screen (Gboard floating style) so the card
+                    // can render directly above the floating app's composer instead of bottom-docked.
+                    w.setLayout(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT
+                    )
+                    w.setGravity(Gravity.TOP or Gravity.START)
+                } else {
+                    w.setLayout(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT
+                    )
+                    w.setGravity(Gravity.BOTTOM)
                 }
                 clearSystemBackgrounds(w.decorView, promptContainer)
             }

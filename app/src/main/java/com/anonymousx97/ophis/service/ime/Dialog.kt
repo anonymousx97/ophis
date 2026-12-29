@@ -268,8 +268,21 @@ internal object Dialog {
                     bottom = it.bottom - hostLoc[1]
                 )
             }
+            val localWin = windowBounds?.let {
+                SnapshotBounds(
+                    left = it.left - hostLoc[0],
+                    top = it.top - hostLoc[1],
+                    right = it.right - hostLoc[0],
+                    bottom = it.bottom - hostLoc[1]
+                )
+            }
             val safeTop = (lastSafeTop - hostLoc[1]).coerceAtLeast(0) + context.dp(8)
-            val safeBottom = (hostH - maxOf(lastNavBottom, minNavBandPx)).coerceAtLeast(safeTop + 1)
+            val screenSafeBottom = (hostH - maxOf(lastNavBottom, minNavBandPx)).coerceAtLeast(safeTop + 1)
+            val safeBottom = if (localWin != null && localWin.bottom > safeTop) {
+                minOf(screenSafeBottom, localWin.bottom).coerceAtLeast(safeTop + 1)
+            } else {
+                screenSafeBottom
+            }
             val nextCap = if (localAnchor != null && localAnchor.top > 0) {
                 val roomAbove = (localAnchor.top - safeTop).coerceAtLeast(chromePx + minBody)
                 (roomAbove - chromePx).coerceIn(minBody, defaultCap)

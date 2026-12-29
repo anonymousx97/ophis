@@ -656,6 +656,9 @@ internal object PromptStyle {
 
     private fun JSONObject.optNonBlank(key: String, maxChars: Int): String? {
         if (!has(key) || isNull(key)) return null
-        return optString(key, "").takeIf { it.isNotBlank() }?.take(maxChars)
+        val cleaned = optString(key, "").trim {
+            it.isWhitespace() || it == '\u00A0' || it == '\u200E' || it == '\u200F' || it == '\uFEFF'
+        }
+        return cleaned.takeIf { it.isNotEmpty() }?.take(maxChars)
     }
 }

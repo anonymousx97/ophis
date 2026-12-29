@@ -236,7 +236,6 @@ internal object PromptCardBuilder {
             orientation = LinearLayout.VERTICAL
             setPadding(padH, padV, padH, padV)
             if (dockedSheetMode) {
-                minimumHeight = minSheetH
                 background = PromptStyle.dockedSheetBackground(
                     fill = pal.sheetBg,
                     topBorder = pal.outline,
@@ -380,7 +379,8 @@ internal object PromptCardBuilder {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(pal.onSurface)
                 includeFontPadding = false
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                gravity = Gravity.CENTER
+                minWidth = pillH
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(labelPadH, 0, labelPadH, 0)
