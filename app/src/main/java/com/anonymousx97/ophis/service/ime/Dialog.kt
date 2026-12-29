@@ -97,7 +97,7 @@ internal object Dialog {
         val maxScrW0 = maxScreenWidthPx(context, hostW0)
         val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, maxScrW0)
         val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, maxScrW0)
-        val targetBounds0 = validInput0 ?: validWin0
+        val targetBounds0 = pickDockedTargetBounds(validInput0, validWin0, hostW0)
 
         LogBuffer.log(
             "IME",
@@ -174,11 +174,19 @@ internal object Dialog {
             host.getLocationOnScreen(hostLoc)
             val maxScrW = maxScreenWidthPx(context, hostW)
             val bounds = if (ignoreSpan) null else {
-                validSpan(prompt.resolvedInputSpan, maxScrW)
-                    ?: validSpan(prompt.resolvedWindowBounds, maxScrW)
+                pickDockedTargetBounds(
+                    validSpan(prompt.resolvedInputSpan, maxScrW),
+                    validSpan(prompt.resolvedWindowBounds, maxScrW),
+                    hostW
+                )
             }
             val span = computeDockedSpan(bounds, hostLoc[0], hostW, minCardW)
             if (lp.width != span.width || lp.leftMargin != span.left) {
+                LogBuffer.log(
+                    "IME",
+                    "dock host=${hostW}x${host.height} loc=${hostLoc[0]},${hostLoc[1]} " +
+                        "bounds=${fmtBounds(bounds)} span=${span.left}+${span.width}"
+                )
                 lp.width = span.width
                 lp.leftMargin = span.left
                 sheetRoot.layoutParams = lp
@@ -266,9 +274,12 @@ internal object Dialog {
             val hostH = host.height.takeIf { it > 0 } ?: maxScreenHeightPx(context, dm.heightPixels)
             val hostLoc = IntArray(2)
             host.getLocationOnScreen(hostLoc)
+            // Ignore transient slide-in/animation offsets when host is already full-width.
+            val offX = if (hostLoc[0] in 0..(hostW / 4)) hostLoc[0] else 0
+            val offY = if (hostLoc[1] in 0..(hostH / 4)) hostLoc[1] else 0
             val span = PromptStyle.computeAnchorSpan(
                 anchor = anchorSpan,
-                windowLeftPx = hostLoc[0],
+                windowLeftPx = offX,
                 windowWidthPx = hostW,
                 sideMarginPx = sideMargin,
                 minWidthPx = minCardW,
@@ -276,21 +287,21 @@ internal object Dialog {
             )
             val localAnchor = inputSpan?.let {
                 SnapshotBounds(
-                    left = it.left - hostLoc[0],
-                    top = it.top - hostLoc[1],
-                    right = it.right - hostLoc[0],
-                    bottom = it.bottom - hostLoc[1]
+                    left = it.left - offX,
+                    top = it.top - offY,
+                    right = it.right - offX,
+                    bottom = it.bottom - offY
                 )
             }
             val localWin = windowBounds?.let {
                 SnapshotBounds(
-                    left = it.left - hostLoc[0],
-                    top = it.top - hostLoc[1],
-                    right = it.right - hostLoc[0],
-                    bottom = it.bottom - hostLoc[1]
+                    left = it.left - offX,
+                    top = it.top - offY,
+                    right = it.right - offX,
+                    bottom = it.bottom - offY
                 )
             }
-            val safeTop = (lastSafeTop - hostLoc[1]).coerceAtLeast(0) + context.dp(8)
+            val safeTop = (lastSafeTop - offY).coerceAtLeast(0) + context.dp(8)
             val screenSafeBottom = (hostH - maxOf(lastNavBottom, minNavBandPx)).coerceAtLeast(safeTop + 1)
             val safeBottom = if (localWin != null && localWin.bottom > safeTop) {
                 minOf(screenSafeBottom, localWin.bottom).coerceAtLeast(safeTop + 1)
@@ -436,7 +447,19 @@ internal object Dialog {
         return PromptStyle.snapSpanIfNearFullWidth(span, hostWidthPx)
     }
 
-    private fun maxScreenWidthPx(context: Context, hostWidthPx: Int): Int {
+    /** Prefers a dedicated narrower pane window (e.g. `[1024..2560]` on two-pane tablets) over a partial composer span. */
+    private fun pickDockedTargetBounds(
+        input: SnapshotBounds?,
+        window: SnapshotBounds?,
+        hostWidthPx: Int
+    ): SnapshotBounds? {
+        if (window != null && (window.right - window.left) < hostWidthPx * 0.90f) {
+            return window
+        }
+        return input ?: window
+    }
+
+    internal fun maxScreenWidthPx(context: Context, hostWidthPx: Int): Int {
         val dmW = context.resources.displayMetrics.widthPixels
         val wmW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
@@ -450,7 +473,7 @@ internal object Dialog {
         return maxOf(hostWidthPx, dmW, wmW)
     }
 
-    private fun maxScreenHeightPx(context: Context, fallbackHeightPx: Int): Int {
+    internal fun maxScreenHeightPx(context: Context, fallbackHeightPx: Int): Int {
         val wmH = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds?.height() ?: 0

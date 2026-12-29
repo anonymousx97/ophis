@@ -78,6 +78,7 @@ class MediaImeService : InputMethodService() {
     override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
         super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
         if (Dialog.pendingPrompt?.isFloating == true) {
+            win.setWindowAnimations(0)
             win.setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT
@@ -101,7 +102,22 @@ class MediaImeService : InputMethodService() {
         configureTransparentWindow()
         promptContainer?.removeOnLayoutChangeListener(hostLayoutListener)
         val floating = Dialog.pendingPrompt?.isFloating == true
-        val host = FrameLayout(this).apply {
+        val host = object : FrameLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                if (renderedPrompt?.isFloating == true || Dialog.pendingPrompt?.isFloating == true) {
+                    // Prevent InputMethodService's WRAP_CONTENT inputArea from collapsing the
+                    // floating IME host down to the card height on API 35/36.
+                    val fullW = Dialog.maxScreenWidthPx(context, MeasureSpec.getSize(widthMeasureSpec))
+                    val fullH = Dialog.maxScreenHeightPx(context, resources.displayMetrics.heightPixels)
+                    super.onMeasure(
+                        MeasureSpec.makeMeasureSpec(fullW, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(fullH, MeasureSpec.EXACTLY)
+                    )
+                } else {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
+            }
+        }.apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 if (floating) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
@@ -232,6 +248,7 @@ class MediaImeService : InputMethodService() {
                 if (Dialog.pendingPrompt?.isFloating == true) {
                     // Expand SoftInputWindow to full screen (Gboard floating style) so the card
                     // can render directly above the floating app's composer instead of bottom-docked.
+                    w.setWindowAnimations(0)
                     w.setLayout(
                         WindowManager.LayoutParams.MATCH_PARENT,
                         WindowManager.LayoutParams.MATCH_PARENT
