@@ -36,11 +36,15 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     @Volatile private var activeLatch: CountDownLatch? = null
     @Volatile private var watchdogRunnable: Runnable? = null
     @Volatile private var dialogToken: Long = 0L
-    @Volatile private var nextAnchorBounds: SnapshotBounds? = null
+    @Volatile private var nextAnchor: PromptStyle.PromptAnchor? = null
 
-    /** Supplies the screen-space bounds of the target input box for the next [showDialog] call. */
+    /** Supplies the screen-space input and host window bounds for the next [showDialog] call. */
     internal fun setNextAnchor(bounds: SnapshotBounds?) {
-        nextAnchorBounds = bounds
+        nextAnchor = bounds?.let { PromptStyle.PromptAnchor(input = it, window = null, isFloating = false) }
+    }
+
+    internal fun setNextPromptAnchor(anchor: PromptStyle.PromptAnchor?) {
+        nextAnchor = anchor
     }
 
     private fun dp(value: Int): Int = context.dp(value)
@@ -61,8 +65,10 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             maxTimeoutMs = MAX_TIMEOUT_MS
         ) ?: return null
 
-        val anchor = nextAnchorBounds
-        nextAnchorBounds = null
+        val promptAnchor = nextAnchor
+        nextAnchor = null
+        val anchor = promptAnchor?.input
+        val appWindow = promptAnchor?.window?.takeIf { promptAnchor.isFloating && it.right > it.left && it.bottom > it.top }
         val latch = CountDownLatch(1)
         val result = AtomicReference<String?>(null)
         val token = synchronized(this) { ++dialogToken }
@@ -99,28 +105,37 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 latch.countDown()
             }
 
+            val dm = context.resources.displayMetrics
+            val screenW = dm.widthPixels
+            val screenH = dm.heightPixels
+            val gap = dp(ANCHOR_GAP_DP)
+            val regionLeft = appWindow?.left ?: 0
+            val regionWidth = if (appWindow != null) appWindow.right - appWindow.left else screenW
+            val bodyCapPx = appWindow?.let { win ->
+                val winH = win.bottom - win.top
+                (winH - dp(250)).coerceAtLeast(dp(56))
+            }
+
             val built = PromptCardBuilder.build(
                 context = context,
                 spec = spec,
                 overlayMode = true,
                 allowInlineEdit = spec.editable,
+                maxBodyHeightCapPx = bodyCapPx,
                 onChoice = { id -> finish(id) }
             )
             editView = built.editText
             val card = built.root
 
-            val dm = context.resources.displayMetrics
-            val screenW = dm.widthPixels
-            val screenH = dm.heightPixels
-            val gap = dp(ANCHOR_GAP_DP)
-            val span = PromptStyle.computeAnchorSpan(
+            val localSpan = PromptStyle.computeAnchorSpan(
                 anchor = anchor,
-                windowLeftPx = 0,
-                windowWidthPx = screenW,
+                windowLeftPx = regionLeft,
+                windowWidthPx = regionWidth,
                 sideMarginPx = dp(PromptStyle.SIDE_MARGIN_DP),
                 minWidthPx = dp(PromptStyle.MIN_CARD_WIDTH_DP),
                 fallbackMaxWidthPx = dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
             )
+            val span = PromptStyle.AnchorSpan(left = regionLeft + localSpan.left, width = localSpan.width)
 
             val container = object : FrameLayout(context) {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -167,19 +182,22 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             fun reposition() {
                 if (activeView !== container) return
                 val cardH = card.height.takeIf { it > 0 } ?: return
-                val safeTop = lastSafeTop + dp(8)
-                val safeBottom = (screenH - lastBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
-                    .coerceAtLeast(safeTop + cardH)
-                val targetY = if (anchor != null && anchor.bottom > anchor.top) {
-                    when {
-                        anchor.top - gap - cardH >= safeTop -> anchor.top - gap - cardH
-                        anchor.bottom + gap + cardH <= safeBottom -> anchor.bottom + gap
-                        else -> safeBottom - cardH
-                    }
+                val screenSafeTop = lastSafeTop + dp(8)
+                val screenSafeBottom = (screenH - lastBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
+                    .coerceAtLeast(screenSafeTop + 1)
+                val safeTop = if (appWindow != null) maxOf(screenSafeTop, appWindow.top + dp(8)) else screenSafeTop
+                val safeBottom = if (appWindow != null) {
+                    minOf(screenSafeBottom, appWindow.bottom - dp(8)).coerceAtLeast(safeTop + 1)
                 } else {
-                    safeBottom - cardH - dp(UNANCHORED_BOTTOM_GAP_DP)
+                    screenSafeBottom
                 }
-                val clampedY = targetY.coerceIn(safeTop, (safeBottom - cardH).coerceAtLeast(safeTop))
+                val clampedY = PromptStyle.computeFloatingCardY(
+                    anchor = anchor,
+                    cardHeightPx = cardH,
+                    safeTopPx = safeTop,
+                    safeBottomPx = safeBottom,
+                    gapPx = gap
+                )
                 if (params.x != span.left || params.y != clampedY) {
                     params.x = span.left
                     params.y = clampedY
@@ -281,7 +299,6 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
     companion object {
         private const val BOTTOM_OFFSET_DP = 76
-        private const val UNANCHORED_BOTTOM_GAP_DP = 56
         private const val ANCHOR_GAP_DP = 8
         private const val SAFE_TOP_FALLBACK_DP = 32
         private const val BLUR_RADIUS_DP = 20

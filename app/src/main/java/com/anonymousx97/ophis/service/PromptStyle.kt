@@ -37,6 +37,10 @@ internal object PromptStyle {
     const val SIDE_MARGIN_DP = 6
     const val MIN_CARD_WIDTH_DP = 220
     const val FALLBACK_MAX_WIDTH_DP = 420
+    const val MAX_COMPOSER_ROW_HEIGHT_DP = 96
+    const val MAX_COMPOSER_PARENT_HOPS = 4
+    private const val FULLSCREEN_WIDTH_RATIO = 0.90f
+    private const val FULLSCREEN_HEIGHT_RATIO = 0.88f
     const val MAX_BUTTONS = 3
     const val MAX_TITLE_CHARS = 100
     const val MAX_SUBTITLE_CHARS = 80
@@ -72,6 +76,13 @@ internal object PromptStyle {
     )
 
     data class AnchorSpan(val left: Int, val width: Int)
+
+    /** Screen-space anchor context pairing the expanded input bar with its host app window. */
+    data class PromptAnchor(
+        val input: SnapshotBounds?,
+        val window: SnapshotBounds?,
+        val isFloating: Boolean
+    )
 
     fun isDarkMode(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -185,21 +196,102 @@ internal object PromptStyle {
         return AnchorSpan(left = left, width = width)
     }
 
+    fun isFloatingWindow(windowBounds: SnapshotBounds?, screenW: Int, screenH: Int): Boolean {
+        if (windowBounds == null || screenW <= 0 || screenH <= 0) return false
+        val w = windowBounds.right - windowBounds.left
+        val h = windowBounds.bottom - windowBounds.top
+        if (w <= 0 || h <= 0) return false
+        return w < screenW * FULLSCREEN_WIDTH_RATIO || h < screenH * FULLSCREEN_HEIGHT_RATIO
+    }
+
+    /**
+     * App-agnostic check for widening an inner `EditText` (like `entry`) up to its single-row
+     * composer pill/bar while stopping before chat-list containers or window boundaries.
+     */
+    fun shouldExpandComposerParent(
+        entryBounds: SnapshotBounds,
+        parentBounds: SnapshotBounds,
+        windowBounds: SnapshotBounds?,
+        maxRowHeightPx: Int
+    ): Boolean {
+        val parentW = parentBounds.right - parentBounds.left
+        val parentH = parentBounds.bottom - parentBounds.top
+        val entryH = (entryBounds.bottom - entryBounds.top).coerceAtLeast(1)
+        if (parentW <= 0 || parentH <= 0) return false
+        if (parentBounds.left > entryBounds.left + 2 || parentBounds.right < entryBounds.right - 2) return false
+        if (parentBounds.top > entryBounds.top + 2 || parentBounds.bottom < entryBounds.bottom - 2) return false
+        val maxAllowedH = maxOf((entryH * 2.2f).toInt(), maxRowHeightPx)
+        if (parentH > maxAllowedH) return false
+        if (windowBounds != null && windowBounds.right > windowBounds.left && windowBounds.bottom > windowBounds.top) {
+            val winH = windowBounds.bottom - windowBounds.top
+            if (parentH >= winH * 0.25f) return false
+            if (parentBounds.left < windowBounds.left - 4 || parentBounds.right > windowBounds.right + 4) return false
+        }
+        return true
+    }
+
     /**
      * Finds the best visible non-password input box bounds from a RAM screen snapshot when direct
-     * focus IPC returns nothing. Never reads or logs node text.
+     * focus IPC returns nothing, then widens it to its enclosing single-row composer bar.
+     * Never reads or logs node text.
      */
-    fun findInputAnchorInSnapshot(entries: List<SnapshotEntry>?): SnapshotBounds? {
+    fun findInputAnchorInSnapshot(
+        entries: List<SnapshotEntry>?,
+        windowBounds: SnapshotBounds? = null,
+        maxRowHeightPx: Int = 0
+    ): SnapshotBounds? {
         if (entries.isNullOrEmpty()) return null
         fun SnapshotEntry.usable(): Boolean =
             isVisible && !isPassword && bounds.right > bounds.left && bounds.bottom > bounds.top
 
-        entries.firstOrNull { it.usable() && it.isEditable && it.isFocused }?.let { return it.bounds }
-        val editables = entries.filter { it.usable() && it.isEditable }
-        if (editables.isEmpty()) return null
-        if (editables.size == 1) return editables[0].bounds
-        return editables.filter { it.isEnabled }.maxByOrNull { it.bounds.bottom }?.bounds
-            ?: editables.maxByOrNull { it.bounds.bottom }?.bounds
+        val chosen = entries.firstOrNull { it.usable() && it.isEditable && it.isFocused }
+            ?: run {
+                val editables = entries.filter { it.usable() && it.isEditable }
+                when {
+                    editables.isEmpty() -> return null
+                    editables.size == 1 -> editables[0]
+                    else -> editables.filter { it.isEnabled }.maxByOrNull { it.bounds.bottom }
+                        ?: editables.maxByOrNull { it.bounds.bottom }
+                }
+            } ?: return null
+
+        if (maxRowHeightPx <= 0) return chosen.bounds
+        val byRef = entries.mapNotNull { e -> e.ref?.let { it to e } }.toMap()
+        val entryBounds = chosen.bounds
+        var best = entryBounds
+        var current = chosen
+        for (hop in 0 until MAX_COMPOSER_PARENT_HOPS) {
+            val parent = current.parentRef?.let(byRef::get) ?: break
+            if (shouldExpandComposerParent(entryBounds, parent.bounds, windowBounds, maxRowHeightPx)) {
+                if ((parent.bounds.right - parent.bounds.left) >= (best.right - best.left)) {
+                    best = parent.bounds
+                }
+                current = parent
+            } else {
+                break
+            }
+        }
+        return best
+    }
+
+    fun computeFloatingCardY(
+        anchor: SnapshotBounds?,
+        cardHeightPx: Int,
+        safeTopPx: Int,
+        safeBottomPx: Int,
+        gapPx: Int
+    ): Int {
+        val maxY = (safeBottomPx - cardHeightPx).coerceAtLeast(safeTopPx)
+        val rawY = if (anchor != null && anchor.bottom > anchor.top) {
+            when {
+                anchor.top - gapPx - cardHeightPx >= safeTopPx -> anchor.top - gapPx - cardHeightPx
+                anchor.bottom + gapPx + cardHeightPx <= safeBottomPx -> anchor.bottom + gapPx
+                else -> maxY
+            }
+        } else {
+            maxY
+        }
+        return rawY.coerceIn(safeTopPx, maxY)
     }
 
     fun roundedRect(fill: Int, radiusPx: Float, strokePx: Int, strokeColor: Int): GradientDrawable =

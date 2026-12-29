@@ -139,7 +139,8 @@
             android:name=".service.MediaImeService"
             android:exported="true"
             android:label="@string/media_ime_label"
-            android:permission="android.permission.BIND_INPUT_METHOD">
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:theme="@style/Theme.Ophis.Ime">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
             </intent-filter>

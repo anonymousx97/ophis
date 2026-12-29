@@ -7,8 +7,6 @@ import com.anonymousx97.ophis.py.SessionBridgeActions
 import com.anonymousx97.ophis.service.OverlayToast
 import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenshotCaptureResult
-import com.anonymousx97.ophis.service.SnapshotBounds
-import com.anonymousx97.ophis.service.SnapshotOptions
 import com.anonymousx97.ophis.service.assistant.session.SessionComposerOps
 import com.anonymousx97.ophis.service.assistant.session.SessionContextOps
 import com.anonymousx97.ophis.service.assistant.session.SessionInsertOps
@@ -171,20 +169,27 @@ internal fun buildPythonSessionActions(
             return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
         }
         val pausedCheck = { ctx.isDestroyed() || ctx.securityGuard.isPaused() }
-        val anchor = imeCommiter.peekNextAnchor() ?: if (Looper.myLooper() != Looper.getMainLooper()) {
-            PromptStyle.findInputAnchorInSnapshot(
-                ctx.screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
-            )
-        } else null
-        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck, anchor)
+        val promptAnchor = imeCommiter.peekNextPromptAnchor()
+            ?: if (Looper.myLooper() != Looper.getMainLooper()) {
+                PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null)
+            } else {
+                PromptStyle.PromptAnchor(input = null, window = null, isFloating = false)
+            }
+        // In floating/freeform windows, skip the screen-bottom IME and use the app-bounded overlay.
+        val (handledByIme, imeChoice) = if (promptAnchor.isFloating) {
+            imeCommiter.setNextPromptAnchor(null)
+            false to null
+        } else {
+            imeCommiter.showPrompt(specJson, pausedCheck, promptAnchor.input)
+        }
         val choice = if (handledByIme) {
             imeChoice
         } else {
-            ctx.promptOverlay.setNextAnchor(anchor)
+            ctx.promptOverlay.setNextPromptAnchor(promptAnchor)
             try {
                 ctx.promptOverlay.showDialog(specJson, pausedCheck)
             } finally {
-                ctx.promptOverlay.setNextAnchor(null)
+                ctx.promptOverlay.setNextPromptAnchor(null)
             }
         }
         return HostBridge.okJson(choice)

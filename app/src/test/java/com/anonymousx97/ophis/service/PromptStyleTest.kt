@@ -99,6 +99,58 @@ class PromptStyleTest {
     }
 
     @Test
+    fun isFloatingWindow_distinguishesFullscreenFromFloatingOrSplit() {
+        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 0, 1200, 2000), 1200, 2000))
+        assertEquals(false, PromptStyle.isFloatingWindow(SnapshotBounds(0, 48, 1200, 1950), 1200, 2000))
+        assertEquals(true, PromptStyle.isFloatingWindow(SnapshotBounds(180, 100, 1020, 1450), 1200, 2000))
+        assertEquals(true, PromptStyle.isFloatingWindow(SnapshotBounds(0, 0, 600, 2000), 1200, 2000))
+        assertEquals(false, PromptStyle.isFloatingWindow(null, 1200, 2000))
+    }
+
+    @Test
+    fun shouldExpandComposerParent_widensRowAndStopsBeforeChatList() {
+        val win = SnapshotBounds(0, 0, 1200, 2000)
+        val entry = SnapshotBounds(140, 1800, 760, 1890)
+        val pill = SnapshotBounds(32, 1790, 1040, 1900)
+        val composerRow = SnapshotBounds(0, 1782, 1200, 1910)
+        val chatRoot = SnapshotBounds(0, 0, 1200, 2000)
+
+        assertTrue(PromptStyle.shouldExpandComposerParent(entry, pill, win, maxRowHeightPx = 192))
+        assertTrue(PromptStyle.shouldExpandComposerParent(entry, composerRow, win, maxRowHeightPx = 192))
+        assertEquals(false, PromptStyle.shouldExpandComposerParent(entry, chatRoot, win, maxRowHeightPx = 192))
+    }
+
+    @Test
+    fun findInputAnchorInSnapshot_expandsFocusedEntryToComposerBar() {
+        val win = SnapshotBounds(0, 0, 1200, 2000)
+        val entries = listOf(
+            entry(ref = 1, parentRef = null, bounds = SnapshotBounds(0, 0, 1200, 2000), editable = false, focused = false),
+            entry(ref = 2, parentRef = 1, bounds = SnapshotBounds(12, 1782, 1188, 1910), editable = false, focused = false),
+            entry(ref = 3, parentRef = 2, bounds = SnapshotBounds(24, 1790, 1040, 1900), editable = false, focused = false),
+            entry(ref = 4, parentRef = 3, bounds = SnapshotBounds(140, 1800, 760, 1890), editable = true, focused = true)
+        )
+        assertEquals(
+            SnapshotBounds(12, 1782, 1188, 1910),
+            PromptStyle.findInputAnchorInSnapshot(entries, windowBounds = win, maxRowHeightPx = 192)
+        )
+    }
+
+    @Test
+    fun computeFloatingCardY_clampsStrictlyInsideFloatingAppWindow() {
+        val anchor = SnapshotBounds(200, 1180, 900, 1250)
+        // Normal floating window: sits 16px above the composer bar.
+        assertEquals(
+            664,
+            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 500, safeTopPx = 120, safeBottomPx = 1280, gapPx = 16)
+        )
+        // Short floating window: clamps to safeTop instead of overflowing outside window.
+        assertEquals(
+            400,
+            PromptStyle.computeFloatingCardY(anchor, cardHeightPx = 700, safeTopPx = 400, safeBottomPx = 1000, gapPx = 16)
+        )
+    }
+
+    @Test
     fun palettes_areStrictlyMonochrome() {
         listOf(false, true).forEach { dark ->
             val p = PromptStyle.palette(dark)
@@ -120,10 +172,12 @@ class PromptStyleTest {
         bounds: SnapshotBounds,
         editable: Boolean,
         focused: Boolean,
-        password: Boolean = false
+        password: Boolean = false,
+        ref: Int? = null,
+        parentRef: Int? = null
     ) = SnapshotEntry(
-        ref = null,
-        parentRef = null,
+        ref = ref,
+        parentRef = parentRef,
         depth = 1,
         viewId = null,
         className = "android.widget.EditText",

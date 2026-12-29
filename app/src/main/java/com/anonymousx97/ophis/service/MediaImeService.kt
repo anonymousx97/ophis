@@ -127,7 +127,23 @@ class MediaImeService : InputMethodService() {
         try {
             window?.window?.let { w ->
                 w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                @Suppress("DEPRECATION")
+                w.statusBarColor = Color.TRANSPARENT
+                @Suppress("DEPRECATION")
+                w.navigationBarColor = Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    w.isNavigationBarContrastEnforced = false
+                    w.isStatusBarContrastEnforced = false
+                }
                 PromptStyle.disableForceDarkIfSupported(w.decorView)
+            }
+            // Clear OEM Material You backgrounds on inputArea / SoftInputWindow ancestor chain.
+            var cur: View? = promptContainer
+            for (depth in 0 until 8) {
+                val v = cur ?: break
+                v.setBackgroundColor(Color.TRANSPARENT)
+                PromptStyle.disableForceDarkIfSupported(v)
+                cur = v.parent as? View
             }
         } catch (_: Exception) {
         }

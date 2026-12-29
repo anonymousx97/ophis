@@ -31,9 +31,11 @@ internal object PromptCardBuilder {
         spec: PromptStyle.PromptSpec,
         overlayMode: Boolean,
         allowInlineEdit: Boolean,
+        maxBodyHeightCapPx: Int? = null,
         onChoice: (String) -> Unit
     ): BuiltCard {
         val pal = PromptStyle.palette(context)
+        val dark = PromptStyle.isDarkMode(context)
         fun dp(v: Int): Int = context.dp(v)
 
         val card = LinearLayout(context).apply {
@@ -50,7 +52,12 @@ internal object PromptCardBuilder {
                 strokePx = dp(1),
                 strokeColor = pal.outline
             )
-            elevation = dp(if (overlayMode) 12 else 8).toFloat()
+            elevation = dp(if (overlayMode) 6 else 3).toFloat()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val shadowColor = if (dark) 0xAA000000.toInt() else 0x26000000
+                outlineAmbientShadowColor = shadowColor
+                outlineSpotShadowColor = shadowColor
+            }
             PromptStyle.disableForceDarkIfSupported(this)
         }
 
@@ -141,7 +148,8 @@ internal object PromptCardBuilder {
                         addView(tv)
                         post {
                             val screenCap = (context.resources.displayMetrics.heightPixels * 0.35f).toInt()
-                            val maxH = minOf(dp(PromptStyle.MAX_BODY_HEIGHT_DP), screenCap.coerceAtLeast(dp(96)))
+                            val defaultCap = minOf(dp(PromptStyle.MAX_BODY_HEIGHT_DP), screenCap.coerceAtLeast(dp(72)))
+                            val maxH = maxBodyHeightCapPx?.coerceIn(dp(48), defaultCap) ?: defaultCap
                             if (height > maxH) {
                                 layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
                             }
