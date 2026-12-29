@@ -37,9 +37,14 @@ internal object PromptAnchorResolver {
             null
         } ?: targetPkg
         val winInfoBounds = readApplicationWindowBounds(service, pkg)
-        val windowBounds = winInfoBounds ?: rootWindowBounds
+        val targetMissing = !expectedPackage.isNullOrBlank() &&
+            winInfoBounds == null &&
+            !targetPkg.isNullOrBlank() &&
+            targetPkg != expectedPackage &&
+            targetPkg != service.packageName
+        val windowBounds = if (targetMissing) null else (winInfoBounds ?: rootWindowBounds)
         val (screenW, screenH) = readDisplaySize(service)
-        val isFloating = PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
+        val isFloating = !targetMissing && PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
         val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
 
         val snapNodes = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes

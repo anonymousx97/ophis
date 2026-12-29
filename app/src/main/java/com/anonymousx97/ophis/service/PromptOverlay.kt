@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.anonymousx97.ophis.manager.CommandManager
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -102,7 +103,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             specJson = specJson,
             defaultTimeoutMs = DEFAULT_TIMEOUT_MS,
             minTimeoutMs = MIN_TIMEOUT_MS,
-            maxTimeoutMs = MAX_TIMEOUT_MS
+            maxTimeoutMs = MAX_TIMEOUT_MS,
+            triggerPrefixes = CommandManager.peekCachedPrefixes()
         ) ?: return null
 
         val promptAnchor = nextAnchor
@@ -152,7 +154,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             val initialScreenH = dm.heightPixels
             val gap = dp(ANCHOR_GAP_DP)
             var lastSafeTop = dp(SAFE_TOP_FALLBACK_DP)
-            var lastBottomInset = 0
+            var lastNavBottom = 0
+            var lastImeBottom = 0
 
             fun computeSpan(): PromptStyle.AnchorSpan {
                 val win = appWindow
@@ -170,17 +173,19 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             }
             var span = computeSpan()
 
+            val cardScale = PromptStyle.computeVisualScale(span.width / dm.density.coerceAtLeast(0.5f))
             val stackButtons = spec.buttons.size >= 3 && span.width < dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP)
-            val nonBodyChromePx = PromptCardBuilder.estimateChromeHeightPx(context, spec, stackButtons)
-            val defaultBodyCap = PromptCardBuilder.defaultBodyCapPx(context)
+            val nonBodyChromePx = PromptCardBuilder.estimateChromeHeightPx(context, spec, stackButtons, cardScale)
+            val defaultBodyCap = PromptCardBuilder.defaultBodyCapPx(context, cardScale)
 
             fun computeBodyCapPx(curAnchor: SnapshotBounds?, safeTopPx: Int, win: SnapshotBounds?): Int {
+                val minBody = dp(PromptStyle.MIN_BODY_HEIGHT_DP)
                 if (curAnchor != null && curAnchor.top > 0) {
-                    val roomAbove = (curAnchor.top - gap - safeTopPx).coerceAtLeast(nonBodyChromePx + dp(48))
-                    return (roomAbove - nonBodyChromePx).coerceIn(dp(48), defaultBodyCap)
+                    val roomAbove = (curAnchor.top - gap - safeTopPx).coerceAtLeast(nonBodyChromePx + minBody)
+                    return (roomAbove - nonBodyChromePx).coerceIn(minBody, defaultBodyCap)
                 }
                 return win?.let { w ->
-                    ((w.bottom - w.top) - nonBodyChromePx - dp(16)).coerceIn(dp(48), defaultBodyCap)
+                    ((w.bottom - w.top) - nonBodyChromePx - dp(16)).coerceIn(minBody, defaultBodyCap)
                 } ?: defaultBodyCap
             }
 
@@ -193,6 +198,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 allowInlineEdit = spec.editable,
                 maxBodyHeightCapPx = initialBodyCapPx,
                 stackButtonsVertically = stackButtons,
+                dockedSheetMode = false,
+                drawableWidthPx = span.width,
                 onChoice = { id -> finish(id) }
             )
             editView = built.editText
@@ -250,9 +257,11 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 }
                 val cardH = card.height.takeIf { it > 0 } ?: return
                 val screenSafeTop = lastSafeTop + dp(8)
-                val screenSafeBottom = (initialScreenH - lastBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
-                    .coerceAtLeast(screenSafeTop + 1)
                 val win = appWindow
+                // Track nav vs IME inset separately so a stale ime.bottom never traps floating cards.
+                val effectiveBottomInset = if (win != null) lastNavBottom else maxOf(lastNavBottom, lastImeBottom)
+                val screenSafeBottom = (initialScreenH - effectiveBottomInset - dp(PromptStyle.NAV_CLEARANCE_DP))
+                    .coerceAtLeast(screenSafeTop + 1)
                 val curAnchor = anchor
                 val hasInputAnchor = curAnchor != null && curAnchor.bottom > curAnchor.top
                 // Stay snapped directly to anchor.top even if a short floating window has the IME open.
@@ -293,6 +302,11 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 cb(targetPkg) { fresh ->
                     handler.post {
                         if (token != dialogToken || activeView !== container || fresh == null) return@post
+                        // Bug B: dismiss immediately if the host floating window closed or left floating mode.
+                        if (appWindow != null && (fresh.window == null || !fresh.isFloating)) {
+                            finish(null)
+                            return@post
+                        }
                         var moved = false
                         if (fresh.input != null && fresh.input != anchor) {
                             moved = fresh.input.top != prevAnchorTop
@@ -326,22 +340,27 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             }
 
             container.setOnApplyWindowInsetsListener { _, insets ->
-                val prevBottom = lastBottomInset
+                val prevNav = lastNavBottom
+                val prevIme = lastImeBottom
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     val sys = insets.getInsets(
                         WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                     )
+                    val nav = insets.getInsets(WindowInsets.Type.navigationBars())
                     val ime = insets.getInsets(WindowInsets.Type.ime())
                     lastSafeTop = sys.top
-                    lastBottomInset = maxOf(sys.bottom, ime.bottom)
+                    lastNavBottom = nav.bottom
+                    lastImeBottom = ime.bottom
                 } else {
                     @Suppress("DEPRECATION")
                     lastSafeTop = insets.systemWindowInsetTop
                     @Suppress("DEPRECATION")
-                    lastBottomInset = insets.systemWindowInsetBottom
+                    val legacyBottom = insets.systemWindowInsetBottom
+                    lastNavBottom = legacyBottom
+                    lastImeBottom = legacyBottom
                 }
                 reposition()
-                if (prevBottom != lastBottomInset) scheduleReanchor()
+                if (prevNav != lastNavBottom || prevIme != lastImeBottom) scheduleReanchor()
                 insets
             }
 

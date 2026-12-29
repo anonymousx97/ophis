@@ -8,6 +8,7 @@ from . import _state
 from .errors import ActionFailed
 
 MAX_BUTTONS = 3
+_UNSET: Any = object()
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,8 @@ def show_dialog(
     *,
     subtitle: str | None = None,
     details: str | None = None,
+    header: dict[str, Any] | None = _UNSET,
+    footer: dict[str, Any] | None = _UNSET,
     buttons: list[DialogButton | tuple[str, str] | str] | None = None,
     timeout_ms: int = 30_000,
     cancelable: bool = True,
@@ -62,6 +65,10 @@ def show_dialog(
         "cancelable": bool(cancelable),
         "editable": bool(editable),
     }
+    if header is not _UNSET:
+        spec["header"] = dict(header) if isinstance(header, dict) else None
+    if footer is not _UNSET:
+        spec["footer"] = dict(footer) if isinstance(footer, dict) else None
     scope = _state.get_scope()
     choice = _state.invoke(
         "showDialog",

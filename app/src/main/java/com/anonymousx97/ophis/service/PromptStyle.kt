@@ -2,7 +2,9 @@ package com.anonymousx97.ophis.service
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.view.View
 import org.json.JSONObject
@@ -17,26 +19,41 @@ import org.json.JSONObject
 internal object PromptStyle {
 
     const val CARD_RADIUS_DP = 22
-    const val BOX_RADIUS_DP = 10
+    const val BOX_RADIUS_DP = 12
     const val BTN_RADIUS_DP = 999
     const val BORDER_WIDTH_DP = 1.0f
     const val CARD_PAD_H_DP = 14
     const val CARD_PAD_V_DP = 12
-    const val SECTION_GAP_DP = 11
+    const val SECTION_GAP_DP = 10
+    const val CONTENT_GAP_DP = 7
+    const val PILL_HEIGHT_DP = 24
+    const val PILL_ICON_DP = 13
+    const val PILL_PAD_H_DP = 9
+    const val PILL_LABEL_PAD_H_DP = 10
+    const val PILL_ICON_GAP_DP = 5
+    const val PILL_GAP_DP = 6
     const val ICON_CIRCLE_DP = 28
     const val ICON_GLYPH_DP = 15
     const val HEAD_PAD_H_DP = 13
     const val HEAD_PAD_V_DP = 8
-    const val QUOTE_PAD_H_DP = 8
-    const val QUOTE_PAD_V_DP = 5
+    const val QUOTE_PAD_H_DP = 9
+    const val QUOTE_PAD_V_DP = 6
     const val QUOTE_RADIUS_DP = 8
     const val QUOTE_BAR_W_DP = 2
     const val QUOTE_GAP_DP = 7
-    const val BODY_PAD_H_DP = 10
-    const val BODY_PAD_V_DP = 7
+    const val BODY_PAD_H_DP = 12
+    const val BODY_PAD_V_DP = 10
     const val MAX_BODY_HEIGHT_DP = 180
+    const val MIN_BODY_HEIGHT_DP = 44
+    const val SHEET_MIN_HEIGHT_DP = 210
+    const val NAV_BAND_MIN_HEIGHT_DP = 36
     const val BTN_HEIGHT_DP = 38
     const val BTN_GAP_DP = 8
+    const val BTN_PAD_H_DP = 10
+    const val BTN_PAD_V_DP = 8
+    const val SCALE_MIN_WIDTH_DP = 420f
+    const val SCALE_MAX_WIDTH_DP = 900f
+    const val SCALE_MAX_FACTOR = 1.25f
     const val MIN_CHIP_ROW_WIDTH_DP = 240
     const val NAV_CLEARANCE_DP = 5
     const val SIDE_MARGIN_DP = 6
@@ -49,11 +66,14 @@ internal object PromptStyle {
     const val MAX_BUTTONS = 3
     const val MAX_TITLE_CHARS = 100
     const val MAX_SUBTITLE_CHARS = 80
+    const val MAX_SLOT_TEXT_CHARS = 40
+    const val MAX_SLOT_LABEL_CHARS = 80
     const val MAX_DETAILS_CHARS = 180
     const val MAX_BODY_CHARS = 2000
     const val MAX_BUTTON_LABEL_CHARS = 24
 
     data class Palette(
+        val sheetBg: Int,
         val cardBg: Int,
         val overlayCardBg: Int,
         val headerBg: Int,
@@ -72,6 +92,16 @@ internal object PromptStyle {
 
     data class BtnSpec(val id: String, val label: String, val primary: Boolean)
 
+    /** Optional pill row rendered above the reply strip ([header]) or below the text box ([footer]). */
+    data class MetaSlot(
+        val icon: String? = null,
+        val text: String? = null,
+        val label: String? = null
+    ) {
+        fun isVisible(): Boolean =
+            !icon.isNullOrBlank() || !text.isNullOrBlank() || !label.isNullOrBlank()
+    }
+
     data class PromptSpec(
         val title: String,
         val subtitle: String?,
@@ -80,7 +110,9 @@ internal object PromptStyle {
         val editable: Boolean,
         val cancelable: Boolean,
         val timeoutMs: Long,
-        val buttons: List<BtnSpec>
+        val buttons: List<BtnSpec>,
+        val header: MetaSlot? = null,
+        val footer: MetaSlot? = null
     )
 
     data class AnchorSpan(val left: Int, val width: Int)
@@ -101,6 +133,7 @@ internal object PromptStyle {
 
     fun palette(dark: Boolean): Palette = if (dark) {
         Palette(
+            sheetBg = 0xFF161618.toInt(),
             cardBg = 0xFF1B1C20.toInt(),
             overlayCardBg = 0xF01B1C20.toInt(),
             headerBg = 0xFF24262C.toInt(),
@@ -118,6 +151,7 @@ internal object PromptStyle {
         )
     } else {
         Palette(
+            sheetBg = 0xFFF6F6F9.toInt(),
             cardBg = 0xFFFCFCFD.toInt(),
             overlayCardBg = 0xF5FCFCFD.toInt(),
             headerBg = 0xFFECECF1.toInt(),
@@ -135,6 +169,26 @@ internal object PromptStyle {
         )
     }
 
+    /** Linearly scales visual density from `1.0f` (`<= 420dp`) up to `1.25f` (`>= 900dp`). */
+    fun computeVisualScale(widthDp: Float): Float {
+        val t = ((widthDp - SCALE_MIN_WIDTH_DP) / (SCALE_MAX_WIDTH_DP - SCALE_MIN_WIDTH_DP)).coerceIn(0f, 1f)
+        return 1.0f + (SCALE_MAX_FACTOR - 1.0f) * t
+    }
+
+    /** Strips any active trigger prefix (longest-first) so pills display e.g. `py` instead of `.py`. */
+    fun stripTriggerPrefix(raw: String, triggerPrefixes: List<String> = emptyList()): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val sorted = triggerPrefixes.filter { it.isNotEmpty() }.sortedByDescending { it.length }
+        for (prefix in sorted) {
+            if (trimmed.startsWith(prefix)) {
+                val rest = trimmed.removePrefix(prefix).trim()
+                if (rest.isNotEmpty()) return rest
+            }
+        }
+        return trimmed
+    }
+
     fun dpPx(context: Context, dp: Float): Int =
         (context.resources.displayMetrics.density * dp + 0.5f).toInt().coerceAtLeast(1)
 
@@ -142,7 +196,8 @@ internal object PromptStyle {
         specJson: String,
         defaultTimeoutMs: Long,
         minTimeoutMs: Long,
-        maxTimeoutMs: Long
+        maxTimeoutMs: Long,
+        triggerPrefixes: List<String> = listOf(".")
     ): PromptSpec? {
         val spec = try { JSONObject(specJson) } catch (_: Exception) { return null }
         val buttons = ArrayList<BtnSpec>()
@@ -157,16 +212,43 @@ internal object PromptStyle {
             }
         }
         if (buttons.isEmpty()) buttons.add(BtnSpec("ok", "OK", true))
+        val title = spec.optString("title", "").take(MAX_TITLE_CHARS)
+        val subtitle = spec.optNonBlank("subtitle", MAX_SUBTITLE_CHARS)
+        val hasHeader = spec.has("header")
+        val hasFooter = spec.has("footer")
+        val header = if (hasHeader) parseMetaSlot(spec.optJSONObject("header")) else null
+        val footer = when {
+            hasFooter -> parseMetaSlot(spec.optJSONObject("footer"))
+            !hasHeader -> {
+                val cmdText = stripTriggerPrefix(title, triggerPrefixes).ifBlank { null }
+                if (cmdText != null || subtitle != null) {
+                    MetaSlot(icon = "app", text = cmdText, label = subtitle)
+                } else null
+            }
+            else -> null
+        }
         return PromptSpec(
-            title = spec.optString("title", "").take(MAX_TITLE_CHARS),
-            subtitle = spec.optNonBlank("subtitle", MAX_SUBTITLE_CHARS),
+            title = title,
+            subtitle = subtitle,
             details = spec.optNonBlank("details", MAX_DETAILS_CHARS),
             body = spec.optString("body", "").take(MAX_BODY_CHARS),
             editable = spec.optBoolean("editable", false),
             cancelable = spec.optBoolean("cancelable", true),
             timeoutMs = spec.optLong("timeout_ms", defaultTimeoutMs).coerceIn(minTimeoutMs, maxTimeoutMs),
-            buttons = buttons
+            buttons = buttons,
+            header = header,
+            footer = footer
         )
+    }
+
+    private fun parseMetaSlot(obj: JSONObject?): MetaSlot? {
+        if (obj == null) return null
+        val slot = MetaSlot(
+            icon = obj.optNonBlank("icon", 32),
+            text = obj.optNonBlank("text", MAX_SLOT_TEXT_CHARS),
+            label = obj.optNonBlank("label", MAX_SLOT_LABEL_CHARS)
+        )
+        return slot.takeIf { it.isVisible() }
     }
 
     /**
@@ -487,6 +569,22 @@ internal object PromptStyle {
             cornerRadius = radiusPx
             if (strokePx > 0) setStroke(strokePx, strokeColor)
         }
+
+    /** Top-rounded flat-bottom sheet background with a crisp top-only hairline border. */
+    fun dockedSheetBackground(fill: Int, topBorder: Int, radiusPx: Float, strokePx: Int): Drawable {
+        val radii = floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f)
+        val borderLayer = GradientDrawable().apply {
+            setColor(topBorder)
+            cornerRadii = radii
+        }
+        val fillLayer = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadii = radii
+        }
+        return LayerDrawable(arrayOf(borderLayer, fillLayer)).apply {
+            setLayerInset(1, 0, strokePx.coerceAtLeast(1), 0, 0)
+        }
+    }
 
     fun disableForceDarkIfSupported(view: View) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

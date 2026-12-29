@@ -248,11 +248,55 @@ class PromptStyleTest {
     }
 
     @Test
+    fun computeVisualScale_clampsPhoneAndTabletBounds() {
+        assertEquals(1.0f, PromptStyle.computeVisualScale(360f), 0.0001f)
+        assertEquals(1.0f, PromptStyle.computeVisualScale(420f), 0.0001f)
+        assertEquals(1.125f, PromptStyle.computeVisualScale(660f), 0.0001f)
+        assertEquals(1.25f, PromptStyle.computeVisualScale(900f), 0.0001f)
+        assertEquals(1.25f, PromptStyle.computeVisualScale(1280f), 0.0001f)
+    }
+
+    @Test
+    fun stripTriggerPrefix_removesConfiguredPrefixLongestFirst() {
+        assertEquals("py", PromptStyle.stripTriggerPrefix(".py", listOf(".")))
+        assertEquals("ai", PromptStyle.stripTriggerPrefix("!ai", listOf(".", "!")))
+        assertEquals("run", PromptStyle.stripTriggerPrefix("..run", listOf(".", "..")))
+        assertEquals(".", PromptStyle.stripTriggerPrefix(".", listOf(".")))
+        assertEquals("py", PromptStyle.stripTriggerPrefix("py", listOf(".")))
+    }
+
+    @Test
+    fun parseSpec_supportsDynamicHeaderFooterAndOptionalIcons() {
+        val defaultJson = """{"title":".py","subtitle":"Alex","body":"1"}"""
+        val defSpec = PromptStyle.parseSpec(defaultJson, 60_000L, 1_000L, 120_000L, listOf("."))!!
+        assertNull(defSpec.header)
+        assertEquals(PromptStyle.MetaSlot(icon = "app", text = "py", label = "Alex"), defSpec.footer)
+
+        val customJson = """
+            {
+              "title": "!ai",
+              "subtitle": "Chat",
+              "body": "hi",
+              "header": {"text": "Top", "label": "App"},
+              "footer": null
+            }
+        """.trimIndent()
+        val customSpec = PromptStyle.parseSpec(customJson, 60_000L, 1_000L, 120_000L, listOf("!"))!!
+        assertEquals(PromptStyle.MetaSlot(icon = null, text = "Top", label = "App"), customSpec.header)
+        assertNull(customSpec.footer)
+
+        val hiddenJson = """{"title":".py","body":"hi","header":null,"footer":{"icon":null,"text":"py"}}"""
+        val hiddenSpec = PromptStyle.parseSpec(hiddenJson, 60_000L, 1_000L, 120_000L, listOf("."))!!
+        assertNull(hiddenSpec.header)
+        assertEquals(PromptStyle.MetaSlot(icon = null, text = "py", label = null), hiddenSpec.footer)
+    }
+
+    @Test
     fun palettes_areStrictlyMonochrome() {
         listOf(false, true).forEach { dark ->
             val p = PromptStyle.palette(dark)
             val colors = listOf(
-                p.cardBg, p.overlayCardBg, p.headerBg, p.surface, p.surfaceVariant,
+                p.sheetBg, p.cardBg, p.overlayCardBg, p.headerBg, p.surface, p.surfaceVariant,
                 p.rejectBg, p.outline, p.insertOutline, p.onSurface, p.onSurfaceVariant,
                 p.secondary, p.primary, p.onPrimary
             )

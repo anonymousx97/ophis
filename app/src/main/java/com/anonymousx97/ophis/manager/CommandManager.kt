@@ -25,7 +25,9 @@ class CommandManager(context: Context) {
 
     /** Refreshes the in-memory prefix caches; call off the main thread. */
     fun warmCache() {
-        cachedPrefixValue = getTriggerPrefix()
+        val prefixes = getTriggerPrefixes()
+        cachedPrefixValue = prefixes.firstOrNull() ?: DEFAULT_PREFIX
+        cachedPrefixesList = prefixes
         cachedClosingTriggerValue = getClosingTrigger()
     }
 
@@ -35,6 +37,12 @@ class CommandManager(context: Context) {
         const val PREF_TRIGGER_PREFIX = "trigger_prefix"
         const val PREF_TRIGGER_PREFIXES = "trigger_prefixes"
         const val PREF_CLOSING_TRIGGER = "closing_trigger"
+
+        @Volatile
+        private var cachedPrefixesList: List<String> = listOf(DEFAULT_PREFIX)
+
+        /** Lock-free process-wide snapshot of active trigger prefixes for prompt formatting. */
+        fun peekCachedPrefixes(): List<String> = cachedPrefixesList
 
         /** Parses a whitespace/comma-separated list of global trigger prefixes. */
         fun parseTriggerPrefixes(raw: String): List<String> =
@@ -66,11 +74,14 @@ class CommandManager(context: Context) {
                         out.add(p)
                     }
                 }
-                if (out.isNotEmpty()) return out
+                if (out.isNotEmpty()) {
+                    cachedPrefixesList = out
+                    return out
+                }
             }
-            listOf(getTriggerPrefix())
+            listOf(getTriggerPrefix()).also { cachedPrefixesList = it }
         } catch (_: Exception) {
-            listOf(getTriggerPrefix())
+            listOf(getTriggerPrefix()).also { cachedPrefixesList = it }
         }
     }
 
@@ -85,6 +96,7 @@ class CommandManager(context: Context) {
             .putString(PREF_TRIGGER_PREFIX, primary)
             .apply()
         cachedPrefixValue = primary
+        cachedPrefixesList = cleaned
         return true
     }
 

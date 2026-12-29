@@ -36,18 +36,15 @@ class MediaImeService : InputMethodService() {
     private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
     private var lastWidthDp: Int = 0
     private var lastHeightDp: Int = 0
+    private var lastRenderedWidthPx: Int = 0
     private val hostLayoutListener = View.OnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
-        val card = activeCard ?: return@OnLayoutChangeListener
-        if ((r - l) != (or - ol) && r > l) {
+        val newW = r - l
+        if (newW > 0 && newW != (or - ol) && newW != lastRenderedWidthPx) {
             val prompt = renderedPrompt ?: return@OnLayoutChangeListener
-            if (prompt.resolvedInputSpan == null) {
-                val sideMargin = dp(PromptStyle.SIDE_MARGIN_DP)
-                val targetW = (v.width - sideMargin * 2).coerceAtLeast(1)
-                val lp = card.layoutParams as? FrameLayout.LayoutParams ?: return@OnLayoutChangeListener
-                if (lp.width != targetW || lp.leftMargin != sideMargin) {
-                    lp.width = targetW
-                    lp.leftMargin = sideMargin
-                    card.layoutParams = lp
+            val host = v as? FrameLayout ?: return@OnLayoutChangeListener
+            v.post {
+                if (renderedPrompt === prompt && promptContainer === host && host.width != lastRenderedWidthPx) {
+                    renderPromptInto(host, prompt, forceRedraw = true, ignoreSpan = true)
                 }
             }
         }
@@ -239,6 +236,7 @@ class MediaImeService : InputMethodService() {
         if (prompt == null) {
             activeCard = null
             renderedPrompt = null
+            lastRenderedWidthPx = 0
             host.removeAllViews()
             host.setOnApplyWindowInsetsListener(null)
             host.visibility = View.GONE
@@ -266,6 +264,7 @@ class MediaImeService : InputMethodService() {
         }
         activeCard = card
         renderedPrompt = prompt
+        lastRenderedWidthPx = host.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
         host.post { configureTransparentWindow() }
     }
 
