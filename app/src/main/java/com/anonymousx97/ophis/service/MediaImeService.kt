@@ -8,7 +8,7 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethod
 import android.widget.FrameLayout
 import com.anonymousx97.ophis.service.ime.Dialog
 import com.anonymousx97.ophis.service.ime.ImeCommon
@@ -66,7 +66,7 @@ class MediaImeService : InputMethodService() {
             promptContainer?.let { renderPromptInto(it, prompt) }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    requestShowSelf(InputMethodManager.SHOW_EXPLICIT)
+                    requestShowSelf(InputMethod.SHOW_EXPLICIT)
                 } else {
                     @Suppress("DEPRECATION")
                     showWindow(true)
