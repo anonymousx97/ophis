@@ -46,6 +46,7 @@ internal object PromptAnchorResolver {
         val (screenW, screenH) = readDisplaySize(service)
         val isFloating = !targetMissing && PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
         val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
+        val maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
 
         val snapNodes = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
         val directExpanded = directTarget?.let { expandNodeToComposer(it, windowBounds, maxRowH) }
@@ -54,12 +55,14 @@ internal object PromptAnchorResolver {
                 entryBounds = directExpanded,
                 entries = snapNodes,
                 windowBounds = windowBounds,
-                maxRowHeightPx = maxRowH
+                maxRowHeightPx = maxRowH,
+                maxGapPx = maxGapPx
             )
             else -> PromptStyle.findInputAnchorInSnapshot(
                 entries = snapNodes,
                 windowBounds = windowBounds,
-                maxRowHeightPx = maxRowH
+                maxRowHeightPx = maxRowH,
+                maxGapPx = maxGapPx
             )
         }
         LogBuffer.log(
@@ -76,33 +79,54 @@ internal object PromptAnchorResolver {
     }
 
     /**
-     * Resolves composer-bar bounds for the docked IME strictly in Kotlin before showing:
-     * parses a raw `"dump"` payload from [specJson] if present, otherwise captures a live RAM
-     * snapshot via [screenBridge]. Never reads bounds directly from Python.
+     * Resolves composer-bar + host window bounds + floating state strictly in Kotlin before
+     * switching to `MediaImeService`: parses a raw `"dump"` payload from [specJson] if present,
+     * otherwise captures a live RAM snapshot via [screenBridge]. Never reads bounds from Python.
      */
-    fun resolveInputSpanFromSpecOrDump(
+    fun resolveForIme(
         service: AccessibilityService,
         screenBridge: ScreenBridge,
         specJson: String
-    ): SnapshotBounds? {
+    ): PromptStyle.PromptAnchor {
         val (targetPkg, rootWin) = readActiveRootInfo(service)
         val windowBounds = readApplicationWindowBounds(service, targetPkg) ?: rootWin
+        val (screenW, screenH) = readDisplaySize(service)
+        val isFloating = PromptStyle.isFloatingWindow(windowBounds, screenW, screenH)
         val maxRowH = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP)
+        val maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
         val dumpEntries = PromptStyle.parseRawDumpEntries(specJson)
         val fromDump = dumpEntries?.let {
-            PromptStyle.findInputAnchorInSnapshot(it, windowBounds = windowBounds, maxRowHeightPx = maxRowH)
+            PromptStyle.findInputAnchorInSnapshot(
+                entries = it,
+                windowBounds = windowBounds,
+                maxRowHeightPx = maxRowH,
+                maxGapPx = maxGapPx
+            )
         }
         val resolved = fromDump ?: PromptStyle.findInputAnchorInSnapshot(
             entries = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes,
             windowBounds = windowBounds,
-            maxRowHeightPx = maxRowH
+            maxRowHeightPx = maxRowH,
+            maxGapPx = maxGapPx
         )
         LogBuffer.log(
             "IME",
-            "span src=${if (fromDump != null) "dump" else "live"} win=${fmt(windowBounds)} in=${fmt(resolved)}"
+            "anchor src=${if (fromDump != null) "dump" else "live"} win=${fmt(windowBounds)} " +
+                "in=${fmt(resolved)} floating=$isFloating"
         )
-        return resolved
+        return PromptStyle.PromptAnchor(
+            input = resolved,
+            window = windowBounds,
+            isFloating = isFloating,
+            targetPackage = targetPkg
+        )
     }
+
+    fun resolveInputSpanFromSpecOrDump(
+        service: AccessibilityService,
+        screenBridge: ScreenBridge,
+        specJson: String
+    ): SnapshotBounds? = resolveForIme(service, screenBridge, specJson).input
 
     fun readWindowBoundsForPackage(service: AccessibilityService, pkg: String?): SnapshotBounds? =
         readApplicationWindowBounds(service, pkg) ?: readActiveRootInfo(service).second

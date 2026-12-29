@@ -139,7 +139,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                     choice == null -> null
                     spec.editable -> JSONObject()
                         .put("choice", choice)
-                        .put("text", editView?.text?.toString().orEmpty().take(PromptStyle.MAX_BODY_CHARS))
+                        .put("text", (editView?.text?.toString() ?: spec.body).take(PromptStyle.MAX_BODY_CHARS))
                         .toString()
                     else -> choice
                 }
@@ -195,7 +195,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 context = context,
                 spec = spec,
                 overlayMode = true,
-                allowInlineEdit = spec.editable,
+                allowInlineEdit = false,
                 maxBodyHeightCapPx = initialBodyCapPx,
                 stackButtonsVertically = stackButtons,
                 dockedSheetMode = false,

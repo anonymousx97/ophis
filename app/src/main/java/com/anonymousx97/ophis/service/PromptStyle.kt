@@ -61,6 +61,7 @@ internal object PromptStyle {
     const val FALLBACK_MAX_WIDTH_DP = 420
     const val MAX_COMPOSER_ROW_HEIGHT_DP = 100
     const val MAX_COMPOSER_PARENT_HOPS = 4
+    const val MAX_COMPOSER_SIBLING_GAP_DP = 24
     const val WINDOW_CHANGE_THRESHOLD_DP = 20
     private const val FULLSCREEN_WIDTH_RATIO = 0.90f
     const val MAX_BUTTONS = 3
@@ -112,7 +113,8 @@ internal object PromptStyle {
         val timeoutMs: Long,
         val buttons: List<BtnSpec>,
         val header: MetaSlot? = null,
-        val footer: MetaSlot? = null
+        val footer: MetaSlot? = null,
+        val via: String = "auto"
     )
 
     data class AnchorSpan(val left: Int, val width: Int)
@@ -227,6 +229,8 @@ internal object PromptStyle {
             }
             else -> null
         }
+        val rawVia = spec.optString("via", "auto").trim().lowercase()
+        val via = if (rawVia == "ime" || rawVia == "overlay") rawVia else "auto"
         return PromptSpec(
             title = title,
             subtitle = subtitle,
@@ -237,7 +241,8 @@ internal object PromptStyle {
             timeoutMs = spec.optLong("timeout_ms", defaultTimeoutMs).coerceIn(minTimeoutMs, maxTimeoutMs),
             buttons = buttons,
             header = header,
-            footer = footer
+            footer = footer,
+            via = via
         )
     }
 
@@ -294,6 +299,16 @@ internal object PromptStyle {
         val width = fallbackMaxWidthPx.coerceIn(effMinW, maxUsableW)
         val left = ((safeWindowW - width) / 2).coerceAtLeast(safeMargin)
         return AnchorSpan(left = left, width = width)
+    }
+
+    /** Snaps nearly full-width single-pane spans (`>= 90%`) flush edge-to-edge (`0 .. hostWidth`). */
+    fun snapSpanIfNearFullWidth(span: AnchorSpan, hostWidthPx: Int): AnchorSpan {
+        val safeW = hostWidthPx.coerceAtLeast(1)
+        return if (span.width >= safeW * FULLSCREEN_WIDTH_RATIO) {
+            AnchorSpan(left = 0, width = safeW)
+        } else {
+            span
+        }
     }
 
     /**
@@ -462,38 +477,77 @@ internal object PromptStyle {
     }
 
     /**
-     * Unions all visible horizontal composer-row siblings overlapping [entryBounds]' vertical
-     * midpoint (e.g. emoji button + `entry` + attach button + mic/send button when flattened
-     * directly under a full-height `coordinator` container). App-agnostic (no view IDs).
+     * Unions visible horizontal composer-row siblings overlapping [entryBounds]' vertical midpoint
+     * (e.g. emoji + `entry` + attach + send when flattened directly under a container).
+     * Prefers nodes sharing [entryParentRef] and expands only across adjacent horizontal gaps
+     * (`<= maxGapPx`) so two-pane tablet layouts never pull left-pane rows into the chat span.
      */
     fun expandComposerRowWithSiblings(
         entryBounds: SnapshotBounds,
         entries: List<SnapshotEntry>?,
         windowBounds: SnapshotBounds?,
-        maxRowHeightPx: Int
+        maxRowHeightPx: Int,
+        maxGapPx: Int = 0,
+        entryParentRef: Int? = null
     ): SnapshotBounds {
         if (entries.isNullOrEmpty() || maxRowHeightPx <= 0) return entryBounds
         val entryH = (entryBounds.bottom - entryBounds.top).coerceAtLeast(1)
         val maxAllowedH = maxOf((entryH * 2.2f).toInt(), maxRowHeightPx)
         val midY = (entryBounds.top + entryBounds.bottom) * 0.5f
+        val allCandidates = entries.filter { n ->
+            if (!n.isVisible || n.isPassword) return@filter false
+            val nb = n.bounds
+            val nw = nb.right - nb.left
+            val nh = nb.bottom - nb.top
+            if (nw <= 0 || nh <= 0 || nh > maxAllowedH) return@filter false
+            if (windowBounds != null && windowBounds.right > windowBounds.left) {
+                if (nb.left < windowBounds.left - 8 || nb.right > windowBounds.right + 8) return@filter false
+            }
+            nb.top <= midY && nb.bottom >= midY
+        }
+        val candidates = if (entryParentRef != null) {
+            allCandidates.filter { it.parentRef == entryParentRef }.ifEmpty { allCandidates }
+        } else {
+            allCandidates
+        }
+
         var left = entryBounds.left
         var top = entryBounds.top
         var right = entryBounds.right
         var bottom = entryBounds.bottom
-        for (n in entries) {
-            if (!n.isVisible || n.isPassword) continue
-            val nb = n.bounds
-            val nw = nb.right - nb.left
-            val nh = nb.bottom - nb.top
-            if (nw <= 0 || nh <= 0 || nh > maxAllowedH) continue
-            if (windowBounds != null && windowBounds.right > windowBounds.left) {
-                if (nb.left < windowBounds.left - 8 || nb.right > windowBounds.right + 8) continue
-            }
-            if (nb.top <= midY && nb.bottom >= midY) {
+        if (maxGapPx <= 0) {
+            for (n in candidates) {
+                val nb = n.bounds
                 left = minOf(left, nb.left)
                 top = minOf(top, nb.top)
                 right = maxOf(right, nb.right)
                 bottom = maxOf(bottom, nb.bottom)
+            }
+            return SnapshotBounds(left, top, right, bottom)
+        }
+
+        val leftSide = candidates.filter { it.bounds.right <= left + maxGapPx && it.bounds.left < left }
+            .sortedByDescending { it.bounds.right }
+        for (n in leftSide) {
+            val nb = n.bounds
+            if (left - nb.right <= maxGapPx) {
+                left = minOf(left, nb.left)
+                top = minOf(top, nb.top)
+                bottom = maxOf(bottom, nb.bottom)
+            } else {
+                break
+            }
+        }
+        val rightSide = candidates.filter { it.bounds.left >= right - maxGapPx && it.bounds.right > right }
+            .sortedBy { it.bounds.left }
+        for (n in rightSide) {
+            val nb = n.bounds
+            if (nb.left - right <= maxGapPx) {
+                right = maxOf(right, nb.right)
+                top = minOf(top, nb.top)
+                bottom = maxOf(bottom, nb.bottom)
+            } else {
+                break
             }
         }
         return SnapshotBounds(left, top, right, bottom)
@@ -507,7 +561,8 @@ internal object PromptStyle {
     fun findInputAnchorInSnapshot(
         entries: List<SnapshotEntry>?,
         windowBounds: SnapshotBounds? = null,
-        maxRowHeightPx: Int = 0
+        maxRowHeightPx: Int = 0,
+        maxGapPx: Int = 0
     ): SnapshotBounds? {
         if (entries.isNullOrEmpty()) return null
         fun SnapshotEntry.usable(): Boolean =
@@ -540,7 +595,14 @@ internal object PromptStyle {
                 break
             }
         }
-        return expandComposerRowWithSiblings(best, entries, windowBounds, maxRowHeightPx)
+        return expandComposerRowWithSiblings(
+            entryBounds = best,
+            entries = entries,
+            windowBounds = windowBounds,
+            maxRowHeightPx = maxRowHeightPx,
+            maxGapPx = maxGapPx,
+            entryParentRef = current.parentRef
+        )
     }
 
     fun computeFloatingCardY(

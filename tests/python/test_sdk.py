@@ -238,10 +238,12 @@ def test_show_dialog_returns_selected_button_or_none(fake_bridge):
         "Body",
         header={"text": "H", "label": "App"},
         footer=None,
+        via="ime",
     ) == "ok"
     spec2 = [c[1][1] for c in fake_bridge.calls if c[0] == "showDialog"][-1]
     assert spec2["header"] == {"text": "H", "label": "App"}
     assert "footer" in spec2 and spec2["footer"] is None
+    assert spec2["via"] == "ime"
 
 
 def test_sdk_env_is_read_only_and_scoped_to_module(fake_bridge):

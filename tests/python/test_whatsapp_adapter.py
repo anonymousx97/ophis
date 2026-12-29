@@ -177,7 +177,8 @@ def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Pat
     )
     assert json.loads(raw) == {"choice": "insert", "text": "edited text"}
     spec = next(c[1][1] for c in fake_bridge.calls if c[0] == "showDialog")
-    assert spec["editable"] is True
+    assert spec["via"] == "ime"
+    assert spec["editable"] is False
     assert [b["id"] for b in spec["buttons"]] == ["reject", "insert", "allow"]
     assert "Alice" in spec["subtitle"]
     assert "hey" in spec["details"]

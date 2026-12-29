@@ -26,6 +26,7 @@ def show_dialog(
     details: str | None = None,
     header: dict[str, Any] | None = _UNSET,
     footer: dict[str, Any] | None = _UNSET,
+    via: str = "auto",
     buttons: list[DialogButton | tuple[str, str] | str] | None = None,
     timeout_ms: int = 30_000,
     cancelable: bool = True,
@@ -69,6 +70,9 @@ def show_dialog(
         spec["header"] = dict(header) if isinstance(header, dict) else None
     if footer is not _UNSET:
         spec["footer"] = dict(footer) if isinstance(footer, dict) else None
+    norm_via = str(via or "auto").strip().lower()
+    if norm_via in ("ime", "overlay"):
+        spec["via"] = norm_via
     scope = _state.get_scope()
     choice = _state.invoke(
         "showDialog",
@@ -125,7 +129,8 @@ def default_confirm_send(
         subtitle=chat_label or None,
         body=text,
         details=details,
-        editable=True,
+        via="ime",
+        editable=False,
         buttons=[
             DialogButton("Reject", id="reject"),
             DialogButton("Insert", id="insert"),

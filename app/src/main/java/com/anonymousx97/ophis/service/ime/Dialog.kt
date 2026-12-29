@@ -1,6 +1,7 @@
 package com.anonymousx97.ophis.service.ime
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -16,15 +17,20 @@ import com.anonymousx97.ophis.service.PromptCardBuilder
 import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenBridge
 import com.anonymousx97.ophis.service.SnapshotBounds
+import com.anonymousx97.ophis.service.assistant.PromptAnchorResolver
 import com.anonymousx97.ophis.service.dp
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Monochrome SwiftSlate **Option 1 Full-Width Docked Sheet** confirmation panel rendered inside
- * [com.anonymousx97.ophis.service.MediaImeService]: edge-to-edge top-rounded sheet (`210dp`
- * Fill Box), optional dynamic `header`/`footer` pill rows, borderless tonal text box, and a
- * dedicated bottom safe band (`maxOf(navBottom, 36dp)`) for the gesture pill and `⌨` switcher.
+ * Monochrome SwiftSlate confirmation panel rendered inside
+ * [com.anonymousx97.ophis.service.MediaImeService]:
+ * - **Docked (`!isFloating`):** edge-to-edge on single-pane screens (`>= 90%`) or constrained to
+ *   the active chat/composer pane on two-pane/split screens, flat-bottom `210dp` Fill Box over a
+ *   `cardWidth`-wide `maxOf(navBottom, 36dp)` bottom safe band (Option A).
+ * - **Floating (`isFloating`):** 4-corner-rounded read-only card positioned inside the floating
+ *   app's bounds directly above its composer bar inside the transparent `MATCH_PARENT` IME host
+ *   (Gboard-floating style; zero app resize/pan via `onComputeInsets()`).
  */
 internal object Dialog {
 
@@ -37,6 +43,8 @@ internal object Dialog {
         val specJson: String,
         val previousImeId: String,
         val resolvedInputSpan: SnapshotBounds? = null,
+        val resolvedWindowBounds: SnapshotBounds? = null,
+        val isFloating: Boolean = false,
         val createdAtMs: Long = SystemClock.elapsedRealtime(),
         val onChoice: (choice: String?) -> Unit
     ) {
@@ -56,14 +64,15 @@ internal object Dialog {
     }
 
     /**
-     * Attaches the full-width docked sheet + bottom safe band flush against the bottom edge of
-     * [host] (zero outer left/right margins), scaled proportionally to `host.width`.
+     * Attaches the confirmation UI into [host], scaled proportionally to the resolved chat/app
+     * width (`drawableWidthPx = cardWidth`) and strictly bounded by Kotlin-resolved geometry.
      */
+    @SuppressLint("RtlHardcoded")
     fun buildPanel(
         context: Context,
         host: FrameLayout,
         prompt: PendingPrompt,
-        @Suppress("UNUSED_PARAMETER") ignoreSpan: Boolean = false,
+        ignoreSpan: Boolean = false,
         onChoice: (String?) -> Unit
     ): View? {
         val spec = PromptStyle.parseSpec(
@@ -74,19 +83,44 @@ internal object Dialog {
             triggerPrefixes = CommandManager.peekCachedPrefixes()
         ) ?: return null
 
-        val dm = context.resources.displayMetrics
-        val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
+        val dm0 = context.resources.displayMetrics
+        val hostW0 = host.width.takeIf { it > 0 } ?: dm0.widthPixels
+        val hostLoc0 = IntArray(2)
+        host.getLocationOnScreen(hostLoc0)
         val pal = PromptStyle.palette(context)
         val minNavBandPx = context.dp(PromptStyle.NAV_BAND_MIN_HEIGHT_DP)
+        val minCardW = context.dp(PromptStyle.MIN_CARD_WIDTH_DP)
+        val sideMargin = context.dp(PromptStyle.SIDE_MARGIN_DP)
 
+        val validInput0 = if (ignoreSpan) null else validSpan(prompt.resolvedInputSpan, dm0.widthPixels)
+        val validWin0 = if (ignoreSpan) null else validSpan(prompt.resolvedWindowBounds, dm0.widthPixels)
+        val targetBounds0 = validInput0 ?: validWin0
+
+        if (prompt.isFloating && !ignoreSpan) {
+            return buildFloatingPanel(
+                context = context,
+                host = host,
+                spec = spec,
+                inputSpan = validInput0,
+                windowBounds = validWin0,
+                hostW0 = hostW0,
+                hostLoc0 = hostLoc0,
+                sideMargin = sideMargin,
+                minCardW = minCardW,
+                minNavBandPx = minNavBandPx,
+                onChoice = onChoice
+            )
+        }
+
+        val initialSpan = computeDockedSpan(targetBounds0, hostLoc0[0], hostW0, minCardW)
         val built = PromptCardBuilder.build(
             context = context,
             spec = spec,
             overlayMode = false,
             allowInlineEdit = false,
-            stackButtonsVertically = spec.buttons.size >= 3 && hostW < context.dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP),
+            stackButtonsVertically = spec.buttons.size >= 3 && initialSpan.width < context.dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP),
             dockedSheetMode = true,
-            drawableWidthPx = hostW,
+            drawableWidthPx = initialSpan.width,
             onChoice = { id -> onChoice(id) }
         )
 
@@ -101,19 +135,14 @@ internal object Dialog {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
-        val divider = View(context).apply {
-            setBackgroundColor(pal.outline)
-        }
         sheetRoot.addView(
-            divider,
+            View(context).apply { setBackgroundColor(pal.outline) },
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 PromptStyle.dpPx(context, 1.0f)
             )
         )
-        val navBand = View(context).apply {
-            setBackgroundColor(pal.sheetBg)
-        }
+        val navBand = View(context).apply { setBackgroundColor(pal.sheetBg) }
         val navBandLp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             minNavBandPx
@@ -121,34 +150,170 @@ internal object Dialog {
         sheetRoot.addView(navBand, navBandLp)
 
         val lp = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
+            initialSpan.width,
             FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
-        )
-        host.addView(sheetRoot, lp)
+            Gravity.BOTTOM or Gravity.LEFT
+        ).apply {
+            leftMargin = initialSpan.left
+        }
 
-        host.setOnApplyWindowInsetsListener { _, insets ->
-            val navBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-            } else {
-                @Suppress("DEPRECATION")
-                insets.systemWindowInsetBottom
+        fun applyGeometry() {
+            val dm = context.resources.displayMetrics
+            val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
+            val hostLoc = IntArray(2)
+            host.getLocationOnScreen(hostLoc)
+            val bounds = if (ignoreSpan) null else {
+                validSpan(prompt.resolvedInputSpan, dm.widthPixels)
+                    ?: validSpan(prompt.resolvedWindowBounds, dm.widthPixels)
             }
+            val span = computeDockedSpan(bounds, hostLoc[0], hostW, minCardW)
+            if (lp.width != span.width || lp.leftMargin != span.left) {
+                lp.width = span.width
+                lp.leftMargin = span.left
+                sheetRoot.layoutParams = lp
+            }
+        }
+
+        host.addView(sheetRoot, lp)
+        host.setOnApplyWindowInsetsListener { _, insets ->
+            val navBottom = readNavBottom(insets)
             val nextNavH = maxOf(navBottom, minNavBandPx)
             if (navBandLp.height != nextNavH) {
                 navBandLp.height = nextNavH
                 navBand.layoutParams = navBandLp
             }
+            applyGeometry()
             insets
         }
-        host.post { host.requestApplyInsets() }
+        host.post {
+            host.requestApplyInsets()
+            applyGeometry()
+        }
         return sheetRoot
     }
 
-    /** Swaps to `MediaImeService` (API 30+) to show the full-width docked confirmation sheet. */
+    @SuppressLint("RtlHardcoded")
+    private fun buildFloatingPanel(
+        context: Context,
+        host: FrameLayout,
+        spec: PromptStyle.PromptSpec,
+        inputSpan: SnapshotBounds?,
+        windowBounds: SnapshotBounds?,
+        hostW0: Int,
+        hostLoc0: IntArray,
+        sideMargin: Int,
+        minCardW: Int,
+        minNavBandPx: Int,
+        onChoice: (String?) -> Unit
+    ): View {
+        val dm = context.resources.displayMetrics
+        val anchorSpan = inputSpan ?: windowBounds
+        val span0 = PromptStyle.computeAnchorSpan(
+            anchor = anchorSpan,
+            windowLeftPx = hostLoc0[0],
+            windowWidthPx = hostW0,
+            sideMarginPx = sideMargin,
+            minWidthPx = minCardW,
+            fallbackMaxWidthPx = context.dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
+        )
+        val scale = PromptStyle.computeVisualScale(span0.width / dm.density.coerceAtLeast(0.5f))
+        val stackButtons = spec.buttons.size >= 3 && span0.width < context.dp(PromptStyle.MIN_CHIP_ROW_WIDTH_DP)
+        val chromePx = PromptCardBuilder.estimateChromeHeightPx(context, spec, stackButtons, scale)
+        val defaultCap = PromptCardBuilder.defaultBodyCapPx(context, scale)
+        val minBody = context.dp(PromptStyle.MIN_BODY_HEIGHT_DP)
+
+        val built = PromptCardBuilder.build(
+            context = context,
+            spec = spec,
+            overlayMode = false,
+            allowInlineEdit = false,
+            maxBodyHeightCapPx = defaultCap,
+            stackButtonsVertically = stackButtons,
+            dockedSheetMode = false,
+            drawableWidthPx = span0.width,
+            onChoice = { id -> onChoice(id) }
+        )
+        val card = built.root
+        val bodyScroll = built.bodyScroll
+        val lp = FrameLayout.LayoutParams(
+            span0.width,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.LEFT
+        ).apply {
+            leftMargin = span0.left
+            topMargin = context.dp(40)
+        }
+
+        var lastSafeTop = context.dp(32)
+        var lastNavBottom = 0
+
+        fun applyFloatingGeometry() {
+            val hostW = host.width.takeIf { it > 0 } ?: dm.widthPixels
+            val hostH = host.height.takeIf { it > 0 } ?: dm.heightPixels
+            val hostLoc = IntArray(2)
+            host.getLocationOnScreen(hostLoc)
+            val span = PromptStyle.computeAnchorSpan(
+                anchor = anchorSpan,
+                windowLeftPx = hostLoc[0],
+                windowWidthPx = hostW,
+                sideMarginPx = sideMargin,
+                minWidthPx = minCardW,
+                fallbackMaxWidthPx = context.dp(PromptStyle.FALLBACK_MAX_WIDTH_DP)
+            )
+            val localAnchor = inputSpan?.let {
+                SnapshotBounds(
+                    left = it.left - hostLoc[0],
+                    top = it.top - hostLoc[1],
+                    right = it.right - hostLoc[0],
+                    bottom = it.bottom - hostLoc[1]
+                )
+            }
+            val safeTop = (lastSafeTop - hostLoc[1]).coerceAtLeast(0) + context.dp(8)
+            val safeBottom = (hostH - maxOf(lastNavBottom, minNavBandPx)).coerceAtLeast(safeTop + 1)
+            val nextCap = if (localAnchor != null && localAnchor.top > 0) {
+                val roomAbove = (localAnchor.top - safeTop).coerceAtLeast(chromePx + minBody)
+                (roomAbove - chromePx).coerceIn(minBody, defaultCap)
+            } else {
+                (safeBottom - safeTop - chromePx).coerceIn(minBody, defaultCap)
+            }
+            bodyScroll?.maxHeightPx = nextCap
+            val cardH = card.height.takeIf { it > 0 } ?: (chromePx + minBody)
+            val topY = PromptStyle.computeFloatingCardY(
+                anchor = localAnchor,
+                cardHeightPx = cardH,
+                safeTopPx = safeTop,
+                safeBottomPx = safeBottom,
+                gapPx = 0
+            )
+            if (lp.width != span.width || lp.leftMargin != span.left || lp.topMargin != topY) {
+                lp.width = span.width
+                lp.leftMargin = span.left
+                lp.topMargin = topY
+                card.layoutParams = lp
+            }
+        }
+
+        host.addView(card, lp)
+        card.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+            if ((b - t) != (ob - ot)) applyFloatingGeometry()
+        }
+        host.setOnApplyWindowInsetsListener { _, insets ->
+            lastSafeTop = readSysTop(insets)
+            lastNavBottom = readNavBottom(insets)
+            applyFloatingGeometry()
+            insets
+        }
+        host.post {
+            host.requestApplyInsets()
+            applyFloatingGeometry()
+        }
+        return card
+    }
+
+    /** Swaps to `MediaImeService` (API 30+) using Kotlin-resolved chat/window bounds. */
     fun showPrompt(
         service: AccessibilityService,
-        @Suppress("UNUSED_PARAMETER") screenBridge: ScreenBridge?,
+        screenBridge: ScreenBridge?,
         handler: Handler,
         swapLock: Any,
         onActiveImeChanged: (String?) -> Unit,
@@ -168,6 +333,19 @@ internal object Dialog {
             triggerPrefixes = CommandManager.peekCachedPrefixes()
         ) ?: return false to null
 
+        val resolvedAnchor = if (screenBridge != null) {
+            PromptAnchorResolver.resolveForIme(service, screenBridge, specJson)
+        } else {
+            val entries = PromptStyle.parseRawDumpEntries(specJson)
+            val input = PromptStyle.findInputAnchorInSnapshot(
+                entries = entries,
+                windowBounds = null,
+                maxRowHeightPx = service.dp(PromptStyle.MAX_COMPOSER_ROW_HEIGHT_DP),
+                maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
+            )
+            PromptStyle.PromptAnchor(input = input, window = null, isFloating = false)
+        }
+
         val resultRef = AtomicReference<String?>(null)
         val started = ImeCommon.runGuardedSwap(
             service = service,
@@ -180,7 +358,9 @@ internal object Dialog {
                 pendingPrompt = PendingPrompt(
                     specJson = specJson,
                     previousImeId = prev,
-                    resolvedInputSpan = null
+                    resolvedInputSpan = resolvedAnchor.input,
+                    resolvedWindowBounds = resolvedAnchor.window,
+                    isFloating = resolvedAnchor.isFloating
                 ) { choice ->
                     resultRef.compareAndSet(null, choice)
                     latch.countDown()
@@ -190,4 +370,41 @@ internal object Dialog {
         )
         return if (!started) false to null else true to if (isPaused()) null else resultRef.get()
     }
+
+    private fun computeDockedSpan(
+        bounds: SnapshotBounds?,
+        hostLeftPx: Int,
+        hostWidthPx: Int,
+        minCardWidthPx: Int
+    ): PromptStyle.AnchorSpan {
+        if (bounds == null) return PromptStyle.AnchorSpan(left = 0, width = hostWidthPx.coerceAtLeast(1))
+        val span = PromptStyle.computeAnchorSpan(
+            anchor = bounds,
+            windowLeftPx = hostLeftPx,
+            windowWidthPx = hostWidthPx,
+            sideMarginPx = 0,
+            minWidthPx = minCardWidthPx,
+            fallbackMaxWidthPx = hostWidthPx
+        )
+        return PromptStyle.snapSpanIfNearFullWidth(span, hostWidthPx)
+    }
+
+    private fun validSpan(bounds: SnapshotBounds?, screenWidthPx: Int): SnapshotBounds? =
+        bounds?.takeIf { it.right > it.left && it.left >= -8 && it.right <= screenWidthPx + 8 }
+
+    private fun readNavBottom(insets: WindowInsets): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+        } else {
+            @Suppress("DEPRECATION")
+            insets.systemWindowInsetBottom
+        }
+
+    private fun readSysTop(insets: WindowInsets): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top
+        } else {
+            @Suppress("DEPRECATION")
+            insets.systemWindowInsetTop
+        }
 }

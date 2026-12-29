@@ -292,6 +292,58 @@ class PromptStyleTest {
     }
 
     @Test
+    fun expandComposerRowWithSiblings_ignoresLeftPaneOnTwoPaneTablet() {
+        val tabletWin = SnapshotBounds(0, 0, 2560, 1600)
+        val nodes = listOf(
+            entry(ref = 1, parentRef = null, bounds = tabletWin, editable = false, focused = false),
+            // Left pane row overlapping composer midY (different parentRef and far gap).
+            entry(ref = 2, parentRef = 1, bounds = SnapshotBounds(0, 1480, 780, 1580), editable = false, focused = false),
+            // Right pane composer container + flattened siblings (same parentRef = 10).
+            entry(ref = 10, parentRef = 1, bounds = SnapshotBounds(900, 190, 2560, 1590), editable = false, focused = false),
+            entry(ref = 11, parentRef = 10, bounds = SnapshotBounds(916, 1482, 1012, 1578), editable = false, focused = false),
+            entry(ref = 12, parentRef = 10, bounds = SnapshotBounds(1012, 1501, 2333, 1559), editable = true, focused = true),
+            entry(ref = 13, parentRef = 10, bounds = SnapshotBounds(2333, 1482, 2429, 1578), editable = false, focused = false),
+            entry(ref = 14, parentRef = 10, bounds = SnapshotBounds(2445, 1480, 2541, 1576), editable = false, focused = false)
+        )
+        assertEquals(
+            SnapshotBounds(916, 1480, 2541, 1578),
+            PromptStyle.findInputAnchorInSnapshot(nodes, windowBounds = tabletWin, maxRowHeightPx = 180, maxGapPx = 48)
+        )
+
+        // Even with flat null parentRef, gap guard stops before left pane.
+        val flatNodes = listOf(
+            entry(ref = 2, parentRef = null, bounds = SnapshotBounds(0, 1480, 780, 1580), editable = false, focused = false),
+            entry(ref = 11, parentRef = null, bounds = SnapshotBounds(916, 1482, 1012, 1578), editable = false, focused = false),
+            entry(ref = 12, parentRef = null, bounds = SnapshotBounds(1012, 1501, 2333, 1559), editable = true, focused = true),
+            entry(ref = 14, parentRef = null, bounds = SnapshotBounds(2445, 1480, 2541, 1576), editable = false, focused = false)
+        )
+        assertEquals(
+            SnapshotBounds(916, 1482, 2333, 1578),
+            PromptStyle.findInputAnchorInSnapshot(flatNodes, windowBounds = tabletWin, maxRowHeightPx = 180, maxGapPx = 48)
+        )
+    }
+
+    @Test
+    fun snapSpanIfNearFullWidth_snapsSinglePaneAndPreservesTwoPane() {
+        assertEquals(
+            PromptStyle.AnchorSpan(left = 0, width = 1600),
+            PromptStyle.snapSpanIfNearFullWidth(PromptStyle.AnchorSpan(left = 16, width = 1565), 1600)
+        )
+        assertEquals(
+            PromptStyle.AnchorSpan(left = 916, width = 1625),
+            PromptStyle.snapSpanIfNearFullWidth(PromptStyle.AnchorSpan(left = 916, width = 1625), 2560)
+        )
+    }
+
+    @Test
+    fun parseSpec_parsesViaMode() {
+        assertEquals("auto", PromptStyle.parseSpec("""{"title":".py","body":"1"}""", 60_000L, 1_000L, 120_000L)!!.via)
+        assertEquals("ime", PromptStyle.parseSpec("""{"title":".py","body":"1","via":"ime"}""", 60_000L, 1_000L, 120_000L)!!.via)
+        assertEquals("overlay", PromptStyle.parseSpec("""{"title":".py","body":"1","via":"OVERLAY"}""", 60_000L, 1_000L, 120_000L)!!.via)
+        assertEquals("auto", PromptStyle.parseSpec("""{"title":".py","body":"1","via":"bogus"}""", 60_000L, 1_000L, 120_000L)!!.via)
+    }
+
+    @Test
     fun palettes_areStrictlyMonochrome() {
         listOf(false, true).forEach { dark ->
             val p = PromptStyle.palette(dark)

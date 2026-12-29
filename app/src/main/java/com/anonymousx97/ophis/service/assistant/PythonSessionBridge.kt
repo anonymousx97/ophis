@@ -176,24 +176,45 @@ internal fun buildPythonSessionActions(
             } else {
                 PromptStyle.PromptAnchor(input = null, window = null, isFloating = false)
             }
-        // In floating/freeform windows, skip the screen-bottom IME and use the app-bounded overlay.
-        // Fullscreen/split IME receives strictly form data (specJson) — never external bounds.
-        val (handledByIme, imeChoice) = if (promptAnchor.isFloating) {
-            false to null
-        } else {
-            imeCommiter.showPrompt(specJson, pausedCheck)
+        val requestedVia = try {
+            org.json.JSONObject(specJson).optString("via", "auto").trim().lowercase()
+        } catch (_: Exception) {
+            "auto"
         }
-        val choice = if (handledByIme) {
-            imeChoice
-        } else {
-            ctx.promptOverlay.setNextPromptAnchor(promptAnchor)
-            try {
-                ctx.promptOverlay.showDialog(specJson, pausedCheck)
-            } finally {
-                ctx.promptOverlay.setNextPromptAnchor(null)
+        val choice = when (requestedVia) {
+            "overlay" -> showViaOverlay(specJson, promptAnchor, pausedCheck)
+            "ime" -> showViaIme(specJson, promptAnchor, pausedCheck)
+            else -> if (promptAnchor.isFloating) {
+                showViaOverlay(specJson, promptAnchor, pausedCheck)
+            } else {
+                showViaIme(specJson, promptAnchor, pausedCheck)
             }
         }
         return HostBridge.okJson(choice)
+    }
+
+    /** Shows confirmation inside `MediaImeService`, falling back to [showViaOverlay] if unavailable. */
+    private fun showViaIme(
+        specJson: String,
+        promptAnchor: PromptStyle.PromptAnchor,
+        pausedCheck: () -> Boolean
+    ): String? {
+        val (handledByIme, imeChoice) = imeCommiter.showPrompt(specJson, pausedCheck)
+        return if (handledByIme) imeChoice else showViaOverlay(specJson, promptAnchor, pausedCheck)
+    }
+
+    /** Shows confirmation inside the app-bounded [com.anonymousx97.ophis.service.PromptOverlay]. */
+    private fun showViaOverlay(
+        specJson: String,
+        promptAnchor: PromptStyle.PromptAnchor,
+        pausedCheck: () -> Boolean
+    ): String? {
+        ctx.promptOverlay.setNextPromptAnchor(promptAnchor)
+        return try {
+            ctx.promptOverlay.showDialog(specJson, pausedCheck)
+        } finally {
+            ctx.promptOverlay.setNextPromptAnchor(null)
+        }
     }
 
     override fun jobSchedule(moduleId: String?, specJson: String): String = ctx.app.scheduleJobFromJson(specJson)

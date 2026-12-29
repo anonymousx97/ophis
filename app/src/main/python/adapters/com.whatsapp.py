@@ -544,7 +544,8 @@ class WhatsAppContext(sdk.Context):
             subtitle=chat_label or "WhatsApp",
             body=text,
             details=details,
-            editable=True,
+            via="ime",
+            editable=False,
             timeout_ms=60_000,
             buttons=[
                 sdk.DialogButton("Reject", id="reject"),

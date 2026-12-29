@@ -78,10 +78,11 @@ class MediaImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         configureTransparentWindow()
         promptContainer?.removeOnLayoutChangeListener(hostLayoutListener)
+        val floating = Dialog.pendingPrompt?.isFloating == true
         val host = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                if (floating) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
             )
             setBackgroundColor(Color.TRANSPARENT)
             PromptStyle.disableForceDarkIfSupported(this)
@@ -129,8 +130,15 @@ class MediaImeService : InputMethodService() {
         if (card != null && host != null && host.visibility == View.VISIBLE && card.width > 0 && card.height > 0) {
             val loc = IntArray(2)
             card.getLocationInWindow(loc)
-            outInsets.contentTopInsets = loc[1]
-            outInsets.visibleTopInsets = loc[1]
+            if (renderedPrompt?.isFloating == true) {
+                // Report full window height so the host floating app does not resize or pan.
+                val totalH = window?.window?.decorView?.height?.takeIf { it > 0 } ?: host.height
+                outInsets.contentTopInsets = totalH
+                outInsets.visibleTopInsets = totalH
+            } else {
+                outInsets.contentTopInsets = loc[1]
+                outInsets.visibleTopInsets = loc[1]
+            }
             outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
             outInsets.touchableRegion.set(loc[0], loc[1], loc[0] + card.width, loc[1] + card.height)
             return
@@ -196,6 +204,9 @@ class MediaImeService : InputMethodService() {
                     @Suppress("DEPRECATION")
                     w.isStatusBarContrastEnforced = false
                 }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    w.setDecorFitsSystemWindows(false)
+                }
                 clearSystemBackgrounds(w.decorView, promptContainer)
             }
             // Clear OEM Material You backgrounds on inputArea / SoftInputWindow ancestor chain.
@@ -249,6 +260,11 @@ class MediaImeService : InputMethodService() {
         renderedPrompt = null
         host.removeAllViews()
         host.setOnApplyWindowInsetsListener(null)
+        val targetH = if (prompt.isFloating) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+        host.layoutParams = (host.layoutParams ?: ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, targetH)).apply {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = targetH
+        }
         host.visibility = View.VISIBLE
         val card = Dialog.buildPanel(this, host, prompt, ignoreSpan = ignoreSpan) { choice ->
             activeCard = null
