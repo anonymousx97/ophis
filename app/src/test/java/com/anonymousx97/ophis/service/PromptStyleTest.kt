@@ -252,8 +252,9 @@ class PromptStyleTest {
         listOf(false, true).forEach { dark ->
             val p = PromptStyle.palette(dark)
             val colors = listOf(
-                p.cardBg, p.overlayCardBg, p.surface, p.surfaceVariant,
-                p.outline, p.onSurface, p.onSurfaceVariant, p.secondary, p.primary, p.onPrimary
+                p.cardBg, p.overlayCardBg, p.headerBg, p.surface, p.surfaceVariant,
+                p.rejectBg, p.outline, p.insertOutline, p.onSurface, p.onSurfaceVariant,
+                p.secondary, p.primary, p.onPrimary
             )
             colors.forEach { argb ->
                 val r = (argb ushr 16) and 0xFF

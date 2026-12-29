@@ -147,6 +147,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             }
 
             val dm = context.resources.displayMetrics
+            val initialOrientation = context.resources.configuration.orientation
             val initialScreenW = dm.widthPixels
             val initialScreenH = dm.heightPixels
             val gap = dp(ANCHOR_GAP_DP)
@@ -230,8 +231,9 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
             fun reposition() {
                 if (activeView !== container) return
+                val curCfg = context.resources.configuration
                 val curDm = context.resources.displayMetrics
-                if (curDm.widthPixels != initialScreenW || curDm.heightPixels != initialScreenH) {
+                if (curCfg.orientation != initialOrientation || curDm.widthPixels != initialScreenW) {
                     finish(null)
                     return
                 }
@@ -311,7 +313,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                     lastBottomInset = insets.systemWindowInsetBottom
                 }
                 reposition()
-                if (prevBottom - lastBottomInset > dp(100)) scheduleReanchor()
+                if (prevBottom != lastBottomInset) scheduleReanchor()
                 insets
             }
 

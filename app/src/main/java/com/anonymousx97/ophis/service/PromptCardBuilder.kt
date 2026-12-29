@@ -38,6 +38,7 @@ internal object PromptCardBuilder {
         val dark = PromptStyle.isDarkMode(context)
         fun dp(v: Int): Int = context.dp(v)
 
+        val strokePx = PromptStyle.dpPx(context, PromptStyle.BORDER_WIDTH_DP)
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -49,7 +50,7 @@ internal object PromptCardBuilder {
             background = PromptStyle.roundedRect(
                 fill = if (overlayMode) pal.overlayCardBg else pal.cardBg,
                 radiusPx = dp(PromptStyle.CARD_RADIUS_DP).toFloat(),
-                strokePx = dp(1),
+                strokePx = strokePx,
                 strokeColor = pal.outline
             )
             elevation = dp(if (overlayMode) 6 else 3).toFloat()
@@ -77,11 +78,11 @@ internal object PromptCardBuilder {
                     strokePx = 0,
                     strokeColor = Color.TRANSPARENT
                 )
-                // Draw border on foreground so inner quote strip & dividers never paint over it.
+                // Draw border on foreground so inner header/quote strips & dividers never paint over it.
                 foreground = PromptStyle.roundedRect(
                     fill = Color.TRANSPARENT,
                     radiusPx = boxRadius,
-                    strokePx = dp(1),
+                    strokePx = strokePx,
                     strokeColor = pal.outline
                 )
                 outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -197,6 +198,7 @@ internal object PromptCardBuilder {
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(pal.headerBg)
             setPadding(
                 dp(PromptStyle.HEAD_PAD_H_DP),
                 dp(PromptStyle.HEAD_PAD_V_DP),
@@ -286,11 +288,12 @@ internal object PromptCardBuilder {
         val isReject = PromptStyle.isRejectButton(btn)
         val (bg, border, fg, bold) = when {
             btn.primary -> Quad(pal.primary, pal.primary, pal.onPrimary, true)
-            isReject -> Quad(pal.surface, pal.outline, pal.secondary, false)
-            else -> Quad(pal.surfaceVariant, pal.outline, pal.onSurface, true)
+            isReject -> Quad(pal.rejectBg, pal.outline, pal.secondary, false)
+            else -> Quad(pal.surfaceVariant, pal.insertOutline, pal.onSurface, true)
         }
         val radius = dp(PromptStyle.BTN_RADIUS_DP).toFloat()
-        val base = PromptStyle.roundedRect(bg, radius, dp(1), border)
+        val strokePx = PromptStyle.dpPx(context, PromptStyle.BORDER_WIDTH_DP)
+        val base = PromptStyle.roundedRect(bg, radius, strokePx, border)
         val mask = PromptStyle.roundedRect(Color.WHITE, radius, 0, Color.TRANSPARENT)
         return TextView(context).apply {
             text = btn.label
@@ -310,7 +313,7 @@ internal object PromptCardBuilder {
         View(context).apply { setBackgroundColor(pal.outline) }.also {
             it.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                context.dp(1).coerceAtLeast(1)
+                PromptStyle.dpPx(context, PromptStyle.BORDER_WIDTH_DP)
             )
         }
 

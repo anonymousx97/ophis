@@ -397,12 +397,14 @@ class AssistantService : AccessibilityService() {
                 try {
                     appRef.backendExecutor.execute {
                         if (isDestroyed) return@execute
+                        taskEventBridge.warmImePackageCache()
                         val fresh = PromptAnchorResolver.resolve(this, screenBridge, null, pkg)
                         deliver(fresh)
                     }
                 } catch (_: java.util.concurrent.RejectedExecutionException) {
                 }
             }
+            app.backendExecutor.execute { if (!isDestroyed) taskEventBridge.warmImePackageCache() }
             sessionManager.attachInsertHandler(sessionInsertHandler)
             sessionManager.attachSendHandler(sessionSendHandler)
             app.serviceBridge.attach(serviceBridgeBackend)
@@ -851,16 +853,18 @@ class AssistantService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val rotated = lastConfigOrientation != Configuration.ORIENTATION_UNDEFINED &&
+            newConfig.orientation != lastConfigOrientation
         val sizeChanged = lastConfigOrientation != Configuration.ORIENTATION_UNDEFINED && (
-            newConfig.orientation != lastConfigOrientation ||
-                newConfig.screenWidthDp != lastConfigWidthDp ||
+            newConfig.screenWidthDp != lastConfigWidthDp ||
                 newConfig.screenHeightDp != lastConfigHeightDp
             )
         lastConfigOrientation = newConfig.orientation
         lastConfigWidthDp = newConfig.screenWidthDp
         lastConfigHeightDp = newConfig.screenHeightDp
-        if (sizeChanged && promptOverlay.isActive()) {
-            promptOverlay.dismiss()
+        if (promptOverlay.isActive()) {
+            // Only dismiss on real orientation rotation; keyboard/height resizes re-anchor instead.
+            if (rotated) promptOverlay.dismiss() else if (sizeChanged) promptOverlay.requestReanchor()
         }
     }
 

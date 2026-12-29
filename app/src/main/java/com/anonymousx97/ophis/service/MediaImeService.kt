@@ -148,6 +148,7 @@ class MediaImeService : InputMethodService() {
             promptContainer?.let { renderPromptInto(it, prompt) }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    @Suppress("DEPRECATION")
                     requestShowSelf(InputMethodManager.SHOW_IMPLICIT)
                 } else {
                     @Suppress("DEPRECATION")
@@ -191,6 +192,7 @@ class MediaImeService : InputMethodService() {
                 w.navigationBarColor = Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     w.isNavigationBarContrastEnforced = false
+                    @Suppress("DEPRECATION")
                     w.isStatusBarContrastEnforced = false
                 }
                 w.decorView.setBackgroundColor(Color.TRANSPARENT)

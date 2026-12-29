@@ -19,6 +19,7 @@ internal object PromptStyle {
     const val CARD_RADIUS_DP = 16
     const val BOX_RADIUS_DP = 10
     const val BTN_RADIUS_DP = 10
+    const val BORDER_WIDTH_DP = 1.5f
     const val CARD_PAD_H_DP = 16
     const val CARD_PAD_V_DP = 14
     const val SECTION_GAP_DP = 12
@@ -51,9 +52,12 @@ internal object PromptStyle {
     data class Palette(
         val cardBg: Int,
         val overlayCardBg: Int,
+        val headerBg: Int,
         val surface: Int,
         val surfaceVariant: Int,
+        val rejectBg: Int,
         val outline: Int,
+        val insertOutline: Int,
         val onSurface: Int,
         val onSurfaceVariant: Int,
         val secondary: Int,
@@ -94,32 +98,41 @@ internal object PromptStyle {
     fun palette(dark: Boolean): Palette = if (dark) {
         Palette(
             cardBg = 0xFF000000.toInt(),
-            overlayCardBg = 0xEB0D0D0D.toInt(),
+            overlayCardBg = 0xEE0A0A0C.toInt(),
+            headerBg = 0xFF161618.toInt(),
             surface = 0xFF0D0D0D.toInt(),
-            surfaceVariant = 0xFF1A1A1A.toInt(),
-            outline = 0xFF2A2A2E.toInt(),
-            onSurface = 0xFFE0E2E6.toInt(),
-            onSurfaceVariant = 0xFF8A8A90.toInt(),
-            secondary = 0xFFB0B3B8.toInt(),
-            primary = 0xFFE0E2E6.toInt(),
+            surfaceVariant = 0xFF1F1F23.toInt(),
+            rejectBg = 0xFF101012.toInt(),
+            outline = 0xFF34343A.toInt(),
+            insertOutline = 0xFF3E3E46.toInt(),
+            onSurface = 0xFFE6E8EC.toInt(),
+            onSurfaceVariant = 0xFF94949C.toInt(),
+            secondary = 0xFFB8B9BE.toInt(),
+            primary = 0xFFE6E8EC.toInt(),
             onPrimary = 0xFF000000.toInt(),
             ripple = 0x24FFFFFF
         )
     } else {
         Palette(
-            cardBg = 0xFFFCFCFC.toInt(),
-            overlayCardBg = 0xF0FCFCFC.toInt(),
-            surface = 0xFFF2F2F4.toInt(),
-            surfaceVariant = 0xFFE8E8EA.toInt(),
-            outline = 0xFFD5D5DA.toInt(),
-            onSurface = 0xFF1A1A1E.toInt(),
-            onSurfaceVariant = 0xFF6E6E73.toInt(),
-            secondary = 0xFF4A4A4F.toInt(),
-            primary = 0xFF1A1A1E.toInt(),
-            onPrimary = 0xFFFCFCFC.toInt(),
+            cardBg = 0xFFFFFFFF.toInt(),
+            overlayCardBg = 0xF5FFFFFF.toInt(),
+            headerBg = 0xFFE4E4E9.toInt(),
+            surface = 0xFFF3F3F6.toInt(),
+            surfaceVariant = 0xFFDCDCE2.toInt(),
+            rejectBg = 0xFFECECF0.toInt(),
+            outline = 0xFFC6C6CE.toInt(),
+            insertOutline = 0xFFBCBCC4.toInt(),
+            onSurface = 0xFF141418.toInt(),
+            onSurfaceVariant = 0xFF5A5A60.toInt(),
+            secondary = 0xFF3A3A40.toInt(),
+            primary = 0xFF141418.toInt(),
+            onPrimary = 0xFFFFFFFF.toInt(),
             ripple = 0x1A000000
         )
     }
+
+    fun dpPx(context: Context, dp: Float): Int =
+        (context.resources.displayMetrics.density * dp + 0.5f).toInt().coerceAtLeast(1)
 
     fun parseSpec(
         specJson: String,
@@ -206,6 +219,7 @@ internal object PromptStyle {
         val root = try { JSONObject(specJson) } catch (_: Exception) { return null }
         if (!root.has("dump") || root.isNull("dump")) return null
         val nodesArr = when (val raw = root.opt("dump")) {
+            null -> null
             is org.json.JSONArray -> raw
             is JSONObject -> raw.optJSONArray("nodes")
             is String -> {
@@ -455,7 +469,7 @@ internal object PromptStyle {
             when {
                 anchor.top - gapPx - cardHeightPx >= safeTopPx -> anchor.top - gapPx - cardHeightPx
                 anchor.bottom + gapPx + cardHeightPx <= safeBottomPx -> anchor.bottom + gapPx
-                else -> maxY
+                else -> safeTopPx
             }
         } else {
             maxY

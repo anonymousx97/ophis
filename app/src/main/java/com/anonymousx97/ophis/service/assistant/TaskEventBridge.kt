@@ -58,6 +58,19 @@ internal class TaskEventBridge(
 
     fun peekCachedImePackage(): String? = cachedImePkg?.takeIf { it.isNotBlank() }
 
+    /** Populates [cachedImePkg] off-thread so overlay dismissal never kills keyboard switches. */
+    fun warmImePackageCache() {
+        try {
+            val ime = Settings.Secure.getString(
+                service.contentResolver,
+                Settings.Secure.DEFAULT_INPUT_METHOD
+            )
+            cachedImePkg = ime?.substringBefore('/').orEmpty()
+            cachedImeReadAtMs = SystemClock.elapsedRealtime()
+        } catch (_: Exception) {
+        }
+    }
+
     @Volatile
     private var receiverMode = RX_NONE
 

@@ -81,7 +81,7 @@ class ScreenBridgeTest {
 
         assertEquals(1, snap.count)
         assertEquals(1, snap.nodes!!.size)
-        assertEquals("Alice", snap.nodes!![0].text)
+        assertEquals("Alice", snap.nodes[0].text)
         assertTrue(root.recycled)
         assertTrue(emptyChild.recycled)
         assertFalse(label.recycled)
@@ -126,7 +126,7 @@ class ScreenBridgeTest {
         assertNotNull(snap.root)
         assertEquals(2, snap.count)
         assertEquals(1, snap.root!!.children.size)
-        assertEquals("com.example.chat:id/send", snap.root!!.children[0].viewId)
+        assertEquals("com.example.chat:id/send", snap.root.children[0].viewId)
         assertFalse(root.recycled)
         assertTrue(wrapper.recycled)
         assertFalse(btn.recycled)
@@ -157,7 +157,7 @@ class ScreenBridgeTest {
         val snap = bridge.snapshot(SnapshotOptions())!!
 
         assertEquals(1, snap.nodes!!.size)
-        val entry = snap.nodes!![0]
+        val entry = snap.nodes[0]
         assertTrue(entry.isPassword)
         assertNull(entry.ref)
         assertEquals(ScreenBridge.REDACTED_TEXT, entry.text)
@@ -213,8 +213,8 @@ class ScreenBridgeTest {
         )
         val snap = bridge.snapshot()!!
         val normalRef = snap.nodes!![0].ref!!
-        val flippedRef = snap.nodes!![1].ref!!
-        val staleRef = snap.nodes!![2].ref!!
+        val flippedRef = snap.nodes[1].ref!!
+        val staleRef = snap.nodes[2].ref!!
 
         val args = mapOf("ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE" to "hello")
         assertTrue(bridge.nodeAction(normalRef, 2097152, args))
