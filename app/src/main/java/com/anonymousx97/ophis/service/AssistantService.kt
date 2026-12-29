@@ -359,7 +359,7 @@ class AssistantService : AccessibilityService() {
                 sessionManager = sessionManager,
                 appAdapterHost = appAdapterHost,
                 statsManager = statsManager,
-                screenBridge = screenBridge,
+                screenBridge = app.serviceBridge.screenBridge,
                 handler = handler,
                 serviceScope = serviceScope,
                 uiWriteMutex = uiWriteMutex,

@@ -164,8 +164,10 @@ def test_whatsapp_click_send_waits_for_mic_to_send_flip_and_commits(fake_bridge,
 
 def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Path):
     shutil.copy2(ADAPTER_SRC, tmp_path / "adapters" / "com.whatsapp.py")
-    fake_bridge.next_responses["showDialog"] = fake_bridge._ok("insert")
-    choice = loader.call_adapter(
+    fake_bridge.next_responses["showDialog"] = fake_bridge._ok(
+        json.dumps({"choice": "insert", "text": "edited text"})
+    )
+    raw = loader.call_adapter(
         "com.whatsapp",
         "confirm_send",
         ".reply",
@@ -173,8 +175,9 @@ def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Pat
         "Alice",
         json.dumps({"sender": "Alice", "snippet": "hey"}),
     )
-    assert choice == "insert"
+    assert json.loads(raw) == {"choice": "insert", "text": "edited text"}
     spec = next(c[1][1] for c in fake_bridge.calls if c[0] == "showDialog")
+    assert spec["editable"] is True
     assert [b["id"] for b in spec["buttons"]] == ["reject", "insert", "allow"]
     assert "Alice" in spec["subtitle"]
     assert "hey" in spec["details"]

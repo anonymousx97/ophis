@@ -539,18 +539,22 @@ class WhatsAppContext(sdk.Context):
             if snippet:
                 details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
 
-        choice = sdk.show_dialog(
-            title=f"{trigger} wants to send a message",
+        raw = sdk.show_dialog(
+            title=f"{trigger} wants to send",
             subtitle=f"Chat: {chat_label}" if chat_label else "WhatsApp",
             body=text,
             details=details,
+            editable=True,
+            timeout_ms=60_000,
             buttons=[
                 sdk.DialogButton("Reject", id="reject"),
-                sdk.DialogButton("Insert only", id="insert"),
-                sdk.DialogButton("Allow", id="allow", primary=True),
+                sdk.DialogButton("Insert", id="insert"),
+                sdk.DialogButton("Send", id="allow", primary=True),
             ],
         )
-        return choice if choice in ("allow", "insert", "reject") else "reject"
+        from sdk.dialog import parse_confirm_choice
+
+        return parse_confirm_choice(raw, text)
 
     @staticmethod
     def before_send() -> dict[str, Any] | None:
@@ -841,12 +845,13 @@ class WhatsAppContext(sdk.Context):
         text: str,
         clear_input: bool = False,
         mark_done: bool = False,
+        confirm: bool = True,
     ) -> Any:
         if not message.text:
             raise ActionFailed(action="reply", cmd=self.cmd, chat=self.chat, reason="invalid_reply")
-        # Delegates through HostBridge.ctxSend so SEND opt-in, Pause, Allowlist, STRONG chat match,
-        # and before_insert() swipe-to-reply + preview verification are all enforced in Kotlin.
-        return self.send(text, clear_input=clear_input, mark_done=mark_done, reply=message)
+        # Delegates through HostBridge.ctxSend so Pause, Allowlist, STRONG chat match,
+        # optional confirmation dialog, and before_insert() swipe-to-reply are enforced in Kotlin.
+        return self.send(text, clear_input=clear_input, mark_done=mark_done, reply=message, confirm=confirm)
 
 
 CONTEXT_CLASS = WhatsAppContext

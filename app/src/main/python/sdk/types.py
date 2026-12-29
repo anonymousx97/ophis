@@ -234,10 +234,10 @@ class Message:
         next_idx = idx + 1
         return tokens[next_idx] if next_idx < len(tokens) else None
 
-    def reply(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
+    def reply(self, text: str, clear_input: bool = False, mark_done: bool = False, confirm: bool = True) -> Any:
         if self._ctx is None:
             raise AdapterError(action="reply", reason="message_not_bound")
-        return self._ctx.reply_to(self, text, clear_input=clear_input, mark_done=mark_done)
+        return self._ctx.reply_to(self, text, clear_input=clear_input, mark_done=mark_done, confirm=confirm)
 
     def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
         if self._ctx is None:

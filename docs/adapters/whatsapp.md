@@ -47,7 +47,7 @@ Kotlin (`ChatFingerprintParser`) immediately SHA-256-hashes `tail_items` and dis
 
 #### `confirm_send(trigger, text, chat_label, reply=None) -> str`
 
-Uses Kotlin's generic `sdk.show_dialog()` skeleton to show WhatsApp-formatted send details (`Chat`, optional `Replying to`, preview text) with 3 options: `Reject` (`"reject"`), `Insert only` (`"insert"`), and `Allow` (`"allow"`).
+Uses Kotlin's generic Material 3 `sdk.show_dialog(..., editable=True)` skeleton to show WhatsApp-formatted send details (`Chat`, optional `Replying to`, editable message preview) with 3 options: `Reject` (`"reject"`), `Insert` (`"insert"`), and `Send` (`"allow"`). Returns normalized JSON `{"choice": "<id>", "text": "<edited>"}` via `sdk.dialog.parse_confirm_choice()`.
 
 #### `before_send() -> dict[str, Any] | None`
 
@@ -80,7 +80,7 @@ Called by the host before inserting/sending a reply-scoped message. Accepts nati
 - `ctx.scroll(steps=3, direction="backward") -> Iterator[sdk.Snapshot]` — scrolls `android:id/list` directly via `self.snapshot(include_ref=True)` and `node.scroll()`, using pause-aware `sdk.sleep_ms()`.
 - `ctx.find_messages(query=None, *, limit=None, search_limit=50, scroll=True, regex=False, budget_ms=None) -> Iterator[sdk.Message]` — yields deduplicated `sdk.Message` objects (each tagged with `msg.index`), using one snapshot per scroll step.
 - `ctx.find_message(query=None, **kwargs) -> sdk.Message | None` — convenience wrapper returning the first match or `None`.
-- `ctx.reply_to(message, text, clear_input=False, mark_done=False)` / `msg.reply(text, ...)` — delegates to `self.send(..., reply=message)`, triggering `before_insert()` swipe-to-reply + preview verification before sending.
+- `ctx.reply_to(message, text, clear_input=False, mark_done=False, confirm=True)` / `msg.reply(text, ..., confirm=True)` — delegates to `self.send(..., reply=message, confirm=confirm)`, triggering `before_insert()` swipe-to-reply + preview verification before sending.
 
 ---
 

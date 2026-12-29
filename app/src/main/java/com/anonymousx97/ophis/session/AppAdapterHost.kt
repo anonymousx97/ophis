@@ -37,11 +37,12 @@ internal class AppAdapterHost(
 
     /**
      * Prompts the user via the adapter's `confirm_send()` (or `sdk.dialog.default_confirm_send()`
-     * when no adapter hook exists). Returns `"allow"`, `"insert"`, or `"reject"` (fail-closed).
+     * when no adapter hook exists). Returns `choice to finalText` where `choice` is `"allow"`,
+     * `"insert"`, or `"reject"` (fail-closed).
      */
-    fun confirmSend(session: BotSession, text: String): String {
+    fun confirmSend(session: BotSession, text: String): Pair<String, String> {
         val pkg = session.originPackage
-        if (isHostBlocked() || !ModuleLimits.isValidPackageName(pkg)) return "reject"
+        if (isHostBlocked() || !ModuleLimits.isValidPackageName(pkg)) return "reject" to text
         val chatLabel = session.fingerprint.key ?: pkg
         val adapterChoice = pythonHost.callAdapter(
             pkg,
@@ -51,17 +52,32 @@ internal class AppAdapterHost(
             chatLabel,
             session.replyMetaJson
         )
-        val choice = adapterChoice ?: pythonHost.callSdk(
+        val raw = adapterChoice ?: pythonHost.callSdk(
             "sdk.dialog",
             "default_confirm_send",
             session.trigger,
             text,
             chatLabel,
             session.replyMetaJson
-        )
-        return when (choice) {
-            "allow", "insert" -> choice
-            else -> "reject"
+        ) ?: return "reject" to text
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("{")) {
+            return try {
+                val obj = org.json.JSONObject(trimmed)
+                val choice = obj.optString("choice", "reject")
+                val edited = if (obj.has("text") && !obj.isNull("text")) obj.optString("text", text) else text
+                val safeChoice = when (choice) {
+                    "allow", "insert" -> choice
+                    else -> "reject"
+                }
+                safeChoice to edited
+            } catch (_: Exception) {
+                "reject" to text
+            }
+        }
+        return when (trimmed) {
+            "allow", "insert" -> trimmed to text
+            else -> "reject" to text
         }
     }
 

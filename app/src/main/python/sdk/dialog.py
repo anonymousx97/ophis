@@ -26,8 +26,9 @@ def show_dialog(
     buttons: list[DialogButton | tuple[str, str] | str] | None = None,
     timeout_ms: int = 30_000,
     cancelable: bool = True,
+    editable: bool = False,
 ) -> str | None:
-    """Show a generic overlay dialog and return the chosen button id (or None if cancelled)."""
+    """Show a generic overlay dialog and return the chosen button id (or JSON with edited text)."""
     btn_specs: list[dict[str, Any]] = []
     if buttons:
         for idx, raw_btn in enumerate(buttons[:MAX_BUTTONS]):
@@ -59,6 +60,7 @@ def show_dialog(
         "buttons": btn_specs,
         "timeout_ms": int(timeout_ms),
         "cancelable": bool(cancelable),
+        "editable": bool(editable),
     }
     scope = _state.get_scope()
     choice = _state.invoke(
@@ -69,6 +71,28 @@ def show_dialog(
         check_paused=True,
     )
     return str(choice) if choice else None
+
+
+def parse_confirm_choice(raw: str | None, fallback_text: str) -> str:
+    """Normalize an editable confirm dialog result to JSON `{"choice": ..., "text": ...}`."""
+    choice = "reject"
+    text = fallback_text
+    if isinstance(raw, str) and raw:
+        stripped = raw.strip()
+        if stripped.startswith("{"):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, dict):
+                    choice = str(parsed.get("choice") or "reject")
+                    if "text" in parsed and parsed["text"] is not None:
+                        text = str(parsed["text"])
+            except Exception:
+                choice = "reject"
+        else:
+            choice = stripped
+    if choice not in ("allow", "insert", "reject"):
+        choice = "reject"
+    return json.dumps({"choice": choice, "text": text}, ensure_ascii=False)
 
 
 def default_confirm_send(
@@ -89,15 +113,16 @@ def default_confirm_send(
                     details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
         except Exception:
             pass
-    choice = show_dialog(
+    raw = show_dialog(
         title=f"{trigger} wants to send",
         subtitle=f"In: {chat_label}" if chat_label else None,
         body=text,
         details=details,
+        editable=True,
         buttons=[
             DialogButton("Reject", id="reject"),
-            DialogButton("Insert only", id="insert"),
-            DialogButton("Allow", id="allow", primary=True),
+            DialogButton("Insert", id="insert"),
+            DialogButton("Send", id="allow", primary=True),
         ],
     )
-    return choice if choice in ("allow", "insert", "reject") else "reject"
+    return parse_confirm_choice(raw, text)

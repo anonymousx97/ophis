@@ -158,7 +158,8 @@ internal class SessionSendOps(
         output: String,
         clearInput: Boolean,
         markDone: Boolean,
-        replyOverrideJson: String? = null
+        replyOverrideJson: String? = null,
+        confirm: Boolean = true
     ): Pair<Boolean, String?> {
         if (ctx.isDestroyed() || ctx.securityGuard.isPaused()) {
             LogBuffer.log("Session", "send_fail id=${sessionId.take(8)} reason=paused")
@@ -187,14 +188,19 @@ internal class SessionSendOps(
         }
 
         // Prompt BEFORE acquiring uiWriteMutex so ignoring it never deadlocks other commands.
-        when (ctx.appAdapterHost.confirmSend(preEffective, output)) {
-            "insert" -> return insertOps.performCtxInsert(sessionId, moduleId, output, clearInput, markDone)
-            "allow" -> Unit
-            else -> {
-                LogBuffer.log("Session", "send_fail id=${preSession.id.take(8)} reason=send_rejected")
-                ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "send_rejected"))
-                return false to "send_rejected"
+        val finalOutput = if (confirm) {
+            val (confirmChoice, edited) = ctx.appAdapterHost.confirmSend(preEffective, output)
+            when (confirmChoice) {
+                "insert" -> return insertOps.performCtxInsert(sessionId, moduleId, edited, clearInput, markDone)
+                "allow" -> edited
+                else -> {
+                    LogBuffer.log("Session", "send_fail id=${preSession.id.take(8)} reason=send_rejected")
+                    ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "send_rejected"))
+                    return false to "send_rejected"
+                }
             }
+        } else {
+            output
         }
 
         return ctx.uiWriteMutex.withLock {
@@ -230,7 +236,7 @@ internal class SessionSendOps(
             live?.contextChanged?.set(matchRes.match != ContextMatch.STRONG)
             if (matchRes.match != ContextMatch.STRONG) {
                 LogBuffer.log("Session", "send_fail id=${session.id.take(8)} reason=context_mismatch:${matchRes.reason}")
-                ctx.deferSendNotification(effectiveSession, output, "context_mismatch")
+                ctx.deferSendNotification(effectiveSession, finalOutput, "context_mismatch")
                 ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "context_mismatch"))
                 if (markDone) ctx.markLiveSessionDone(sessionId, live)
                 return@withLock false to "context_mismatch"
@@ -253,7 +259,7 @@ internal class SessionSendOps(
             }
             if (preWriteCheck != null) {
                 LogBuffer.log("Session", "send_fail id=${session.id.take(8)} reason=$preWriteCheck")
-                ctx.deferSendNotification(effectiveSession, output, preWriteCheck)
+                ctx.deferSendNotification(effectiveSession, finalOutput, preWriteCheck)
                 ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, preWriteCheck))
                 if (markDone) ctx.markLiveSessionDone(sessionId, live)
                 return@withLock false to preWriteCheck
@@ -268,19 +274,19 @@ internal class SessionSendOps(
                 }
                 if (tag != "attached" && tag != "already_attached") {
                     LogBuffer.log("Session", "send_fail id=${effectiveSession.id.take(8)} reason=reply_attach_failed:$tag")
-                    ctx.deferSendNotification(effectiveSession, output, "reply_attach_failed")
+                    ctx.deferSendNotification(effectiveSession, finalOutput, "reply_attach_failed")
                     ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "reply_attach_failed"))
                     if (markDone) ctx.markLiveSessionDone(sessionId, live)
                     return@withLock false to "reply_attach_failed"
                 }
             }
-            val (ok, reason) = writeAndClickSend(effectiveSession, moduleId, live, curData.inputViewId, output)
+            val (ok, reason) = writeAndClickSend(effectiveSession, moduleId, live, curData.inputViewId, finalOutput)
             if (ok) {
                 if (markDone) ctx.markLiveSessionDone(sessionId, live)
                 true to null
             } else {
                 val failReason = reason ?: "send_click_failed"
-                ctx.deferSendNotification(effectiveSession, output, failReason)
+                ctx.deferSendNotification(effectiveSession, finalOutput, failReason)
                 if (markDone) ctx.markLiveSessionDone(sessionId, live)
                 ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, failReason))
                 false to failReason

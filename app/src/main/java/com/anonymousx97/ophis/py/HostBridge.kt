@@ -78,7 +78,8 @@ internal interface SessionBridgeActions {
         text: String,
         clearInput: Boolean,
         markDone: Boolean,
-        replyOverrideJson: String?
+        replyOverrideJson: String?,
+        confirm: Boolean = true
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
     fun ctxNotify(
@@ -487,11 +488,12 @@ class HostBridge internal constructor(
         text: String,
         clearInput: Boolean,
         markDone: Boolean,
-        replyOverrideJson: String?
+        replyOverrideJson: String?,
+        confirm: Boolean = true
     ): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
-        return sessionActionsProvider().ctxSend(moduleId, sessionId, text, clearInput, markDone, replyOverrideJson)
+        return sessionActionsProvider().ctxSend(moduleId, sessionId, text, clearInput, markDone, replyOverrideJson, confirm)
     }
 
     fun ctxNotify(

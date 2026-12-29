@@ -203,7 +203,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 | --- | --- | --- |
 | `ctx.invoke(method_name, *args, action="", mutates=False, check_paused=True, check_context=False)` | `Any` | Centralized bridge call helper; enforces pause/context checks, marks `ctx.acted`, and raises `SdkError`. |
 | `ctx.insert(text, clear_input=False, mark_done=False)` | `Any` | Inserts text into the active composer field (does not send). |
-| `ctx.send(text, clear_input=False, mark_done=False, reply=None)` | `Any` | Prompts the user per-action via the adapter's `confirm_send()` (`Reject` / `Insert only` / `Allow`) before writing and clicking Send. Enforces Global Pause, Allowlist, `!isPassword`, `STRONG` chat match, and unchanged input in Kotlin. `reply` accepts a `Message` or dict. |
+| `ctx.send(text, clear_input=False, mark_done=False, reply=None, confirm=True)` | `Any` | When `confirm=True` (default), prompts the user per-action via the adapter's editable `confirm_send()` dialog (`Reject` / `Insert` / `Send`) before writing and clicking Send. Pass `confirm=False` to auto-send directly. Always enforces Global Pause, Allowlist, `!isPassword`, `STRONG` chat match, and unchanged input in Kotlin. `reply` accepts a `Message` or dict. |
 | `ctx.notify(text, clear_input=False, mark_done=False, edit_id=None)` | `NotifyHandle` | Posts a notification (or updates an existing one if `edit_id` is passed). Call `handle.edit("new text", clear_input=False, mark_done=False)` to update it in place. |
 | `ctx.clear_input()` | `bool` | Clears the current input field. |
 | `ctx.set_text(text, undo_text=None)` | `bool` | Replaces the input field text and optionally records `undo_text`. |
@@ -230,7 +230,7 @@ App adapters under `adapters/<package>.py` subclass `sdk.Context` (e.g. `WhatsAp
 | `ctx.scroll(steps=3, direction="backward")` | `Iterator[Snapshot]` | Yields snapshots while scrolling the chat list (`steps=-1` scrolls until end/stop). |
 | `ctx.find_messages(query=None, *, limit=None, search_limit=50, scroll=True, regex=False, budget_ms=None)` | `Iterator[Message]` | Yields deduplicated `Message` objects (tagged with `msg.index`). |
 | `ctx.find_message(query=None, **kwargs)` | `Message \| None` | Convenience wrapper that returns the first match or `None`. |
-| `ctx.reply_to(message, text, clear_input=False, mark_done=False)` | `Any` | Adapter reply hook (on WhatsApp, swipes/selects `message` and sends via `ctx.send`; opt-in `SEND` required). Also available as `msg.reply(text)`. |
+| `ctx.reply_to(message, text, clear_input=False, mark_done=False, confirm=True)` | `Any` | Adapter reply hook (on WhatsApp, swipes/selects `message` and sends via `ctx.send(..., confirm=confirm)`). Also available as `msg.reply(text, confirm=True)`. |
 
 ---
 
@@ -344,7 +344,7 @@ handle.cancel()
 
 ### `sdk.show_dialog` (Generic Overlay Prompt)
 
-Show a generic, non-focus-stealing `TYPE_ACCESSIBILITY_OVERLAY` dialog (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Returns the selected button `id` or `None`.
+Show a generic Material 3 `TYPE_ACCESSIBILITY_OVERLAY` dialog (matching Ophis's dark/light theme, up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Returns the selected button `id` or `None`. Pass `editable=True` to show a multiline `EditText` (resizing for the IME) and return JSON `{"choice":"<id>","text":"<edited>"}`.
 
 ```python
 choice = sdk.show_dialog(

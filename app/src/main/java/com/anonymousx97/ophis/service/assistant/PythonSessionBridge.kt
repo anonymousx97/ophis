@@ -103,9 +103,9 @@ internal fun buildPythonSessionActions(
         return if (ok) HostBridge.okJson(true) else HostBridge.errJson(mapSessionErrCode(reason), reason ?: "insert_failed")
     }
 
-    override fun ctxSend(moduleId: String?, sessionId: String, text: String, clearInput: Boolean, markDone: Boolean, replyOverrideJson: String?): String {
+    override fun ctxSend(moduleId: String?, sessionId: String, text: String, clearInput: Boolean, markDone: Boolean, replyOverrideJson: String?, confirm: Boolean): String {
         val (ok, reason) = runBlocking {
-            sendOps.performCtxSend(sessionId, moduleId.orEmpty(), text, clearInput, markDone, replyOverrideJson)
+            sendOps.performCtxSend(sessionId, moduleId.orEmpty(), text, clearInput, markDone, replyOverrideJson, confirm)
         }
         return if (ok) HostBridge.okJson(true) else HostBridge.errJson(mapSessionErrCode(reason), reason ?: "send_failed")
     }

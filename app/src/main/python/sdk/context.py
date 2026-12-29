@@ -200,6 +200,7 @@ class Context:
         clear_input: bool = False,
         mark_done: bool = False,
         reply: Message | dict[str, Any] | None = None,
+        confirm: bool = True,
     ) -> Any:
         reply_json = _encode_reply(reply)
         return self.invoke(
@@ -210,6 +211,7 @@ class Context:
             bool(clear_input),
             bool(mark_done),
             reply_json,
+            bool(confirm),
             action="send",
             mutates=True,
         )
@@ -361,5 +363,6 @@ class Context:
         text: str,
         clear_input: bool = False,
         mark_done: bool = False,
+        confirm: bool = True,
     ) -> Any:
         raise self._no_adapter("reply_to")

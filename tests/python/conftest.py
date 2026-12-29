@@ -134,8 +134,17 @@ class FakeHostBridge:
         self.calls.append(("ctxInsert", (session_id, text, clear_input, mark_done)))
         return self._pop_or("ctxInsert", self._ok(True))
 
-    def ctxSend(self, module_id: Any, session_id: str, text: str, clear_input: bool, mark_done: bool, reply_json: Any) -> str:
-        self.calls.append(("ctxSend", (session_id, text, clear_input, mark_done, reply_json)))
+    def ctxSend(
+        self,
+        module_id: Any,
+        session_id: str,
+        text: str,
+        clear_input: bool,
+        mark_done: bool,
+        reply_json: Any,
+        confirm: bool = True,
+    ) -> str:
+        self.calls.append(("ctxSend", (session_id, text, clear_input, mark_done, reply_json, confirm)))
         return self._pop_or("ctxSend", self._ok(True))
 
     def ctxNotify(self, module_id: Any, session_id: str, text: str, clear_input: bool, mark_done: bool, edit_id: Any) -> str:
