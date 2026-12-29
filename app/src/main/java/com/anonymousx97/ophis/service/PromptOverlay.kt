@@ -30,14 +30,14 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Generic `TYPE_ACCESSIBILITY_OVERLAY` Material 3 prompt skeleton driven by Python JSON specs.
+ * Minimal, non-intrusive floating `TYPE_ACCESSIBILITY_OVERLAY` prompt bar anchored above the
+ * active input box (no full-screen dim scrim), styled with Ophis's monochrome AMOLED dark/light
+ * palette from `ui/theme/Theme.kt`.
  *
- * Matches Ophis's monochrome AMOLED dark / light theme (`ui/theme/Theme.kt`) and standard Android
- * dialog spacing/hierarchy while remaining free of app-specific or Send-specific copy.
- * - Uses `TYPE_ACCESSIBILITY_OVERLAY` (never `SYSTEM_ALERT_WINDOW`).
- * - Non-editable dialogs stay `FLAG_NOT_FOCUSABLE` so they never steal focus from the composer.
- * - Editable dialogs (`"editable": true`) allow typing with `SOFT_INPUT_ADJUST_RESIZE`, handle Back,
- *   hide the IME on dismiss, and return `{"choice":"...","text":"..."}`.
+ * - Non-editable prompts stay `FLAG_NOT_FOCUSABLE`.
+ * - Editable prompts (`"editable": true`) render a compact inline `EditText` with
+ *   `SOFT_INPUT_ADJUST_RESIZE`, handle Back, hide the IME on dismiss, and return
+ *   `{"choice":"<id>","text":"<edited>"}`.
  * - Enforces a hard timeout watchdog and never logs title, subtitle, body, or details text.
  */
 class PromptOverlay(private val context: Context, private val handler: Handler) {
@@ -47,31 +47,22 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         val cardBorder: Int,
         val fieldBg: Int,
         val fieldBorder: Int,
-        val quoteBg: Int,
-        val quoteAccent: Int,
         val title: Int,
         val subtitle: Int,
-        val details: Int,
         val body: Int,
         val primaryBg: Int,
         val primaryText: Int,
-        val secondaryText: Int,
+        val chipBg: Int,
+        val chipText: Int,
         val ripple: Int
     )
 
     private data class BtnSpec(val id: String, val label: String, val primary: Boolean)
 
-    @Volatile
-    private var activeView: View? = null
-
-    @Volatile
-    private var activeLatch: CountDownLatch? = null
-
-    @Volatile
-    private var watchdogRunnable: Runnable? = null
-
-    @Volatile
-    private var dialogToken: Long = 0L
+    @Volatile private var activeView: View? = null
+    @Volatile private var activeLatch: CountDownLatch? = null
+    @Volatile private var watchdogRunnable: Runnable? = null
+    @Volatile private var dialogToken: Long = 0L
 
     private fun dp(value: Int): Int = context.dp(value)
 
@@ -80,57 +71,46 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             Configuration.UI_MODE_NIGHT_YES
         return if (night) {
             Palette(
-                cardBg = 0xFF161618.toInt(),
+                cardBg = 0xF5161618.toInt(),
                 cardBorder = 0xFF2A2A2E.toInt(),
                 fieldBg = 0xFF0D0D0D.toInt(),
-                fieldBorder = 0xFF2A2A2E.toInt(),
-                quoteBg = 0xFF222222.toInt(),
-                quoteAccent = 0xFF8A8A90.toInt(),
+                fieldBorder = 0xFF242428.toInt(),
                 title = 0xFFE0E2E6.toInt(),
                 subtitle = 0xFF8A8A90.toInt(),
-                details = 0xFFB0B3B8.toInt(),
                 body = 0xFFE0E2E6.toInt(),
                 primaryBg = 0xFFE0E2E6.toInt(),
                 primaryText = 0xFF000000.toInt(),
-                secondaryText = 0xFFB0B3B8.toInt(),
+                chipBg = 0xFF222222.toInt(),
+                chipText = 0xFFB0B3B8.toInt(),
                 ripple = 0x26FFFFFF
             )
         } else {
             Palette(
-                cardBg = 0xFFF2F2F4.toInt(),
+                cardBg = 0xF7F2F2F4.toInt(),
                 cardBorder = 0xFFD5D5DA.toInt(),
                 fieldBg = 0xFFFFFFFF.toInt(),
-                fieldBorder = 0xFFD5D5DA.toInt(),
-                quoteBg = 0xFFE8E8EA.toInt(),
-                quoteAccent = 0xFF6E6E73.toInt(),
+                fieldBorder = 0xFFDCDBE0.toInt(),
                 title = 0xFF1A1A1E.toInt(),
                 subtitle = 0xFF6E6E73.toInt(),
-                details = 0xFF4A4A4F.toInt(),
                 body = 0xFF1A1A1E.toInt(),
                 primaryBg = 0xFF1A1A1E.toInt(),
                 primaryText = 0xFFFCFCFC.toInt(),
-                secondaryText = 0xFF4A4A4F.toInt(),
+                chipBg = 0xFFE8E8EA.toInt(),
+                chipText = 0xFF4A4A4F.toInt(),
                 ripple = 0x1F000000
             )
         }
     }
 
     /**
-     * Shows the dialog specified by [specJson] and blocks the calling background thread until a
-     * button is tapped, dismissed, paused, or timed out.
-     * - Non-editable: returns selected button `id`, or null.
-     * - Editable (`"editable": true`): returns JSON `{"choice":"<id>","text":"<edited>"}`, or null.
+     * Shows the floating prompt bar specified by [specJson] and blocks the calling background
+     * thread until a chip is tapped, dismissed, paused, or timed out.
      */
     fun showDialog(specJson: String, isPaused: () -> Boolean = { false }): String? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         if (isPaused()) return null
 
-        val spec = try {
-            JSONObject(specJson)
-        } catch (_: Exception) {
-            return null
-        }
-
+        val spec = try { JSONObject(specJson) } catch (_: Exception) { return null }
         val title = spec.optString("title", "").take(MAX_TITLE_CHARS)
         val subtitle = spec.optNonBlank("subtitle", MAX_SUBTITLE_CHARS)
         val body = spec.optString("body", "").take(MAX_BODY_CHARS)
@@ -142,8 +122,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
 
         val buttons = ArrayList<BtnSpec>()
         spec.optJSONArray("buttons")?.let { arr ->
-            val count = arr.length().coerceAtMost(MAX_BUTTONS)
-            for (i in 0 until count) {
+            for (i in 0 until arr.length().coerceAtMost(MAX_BUTTONS)) {
                 val b = arr.optJSONObject(i) ?: continue
                 val id = b.optString("id", "").trim()
                 val label = b.optString("label", "").trim().take(MAX_BUTTON_LABEL_CHARS)
@@ -152,9 +131,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 }
             }
         }
-        if (buttons.isEmpty()) {
-            buttons.add(BtnSpec("ok", "OK", true))
-        }
+        if (buttons.isEmpty()) buttons.add(BtnSpec("ok", "OK", true))
 
         val latch = CountDownLatch(1)
         val result = AtomicReference<String?>(null)
@@ -194,42 +171,51 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 latch.countDown()
             }
 
-            val cardWidth = (context.resources.displayMetrics.widthPixels * CARD_WIDTH_FRACTION)
-                .toInt()
-                .coerceAtMost(dp(MAX_CARD_WIDTH_DP))
-
-            val card = LinearLayout(context).apply {
+            val bar = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(24), dp(22), dp(24), dp(18))
-                background = roundedRect(pal.cardBg, dp(CARD_CORNER_DP).toFloat(), dp(1), pal.cardBorder)
-                elevation = dp(8).toFloat()
-                isClickable = true
-                isFocusable = false
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = roundedRect(pal.cardBg, dp(18).toFloat(), dp(1), pal.cardBorder)
+                elevation = dp(6).toFloat()
             }
 
-            if (title.isNotEmpty()) {
-                card.addView(TextView(context).apply {
-                    text = title
-                    setTextColor(pal.title)
-                    textSize = 20f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                })
-            }
-
-            if (subtitle != null) {
-                card.addView(TextView(context).apply {
-                    text = subtitle
-                    setTextColor(pal.subtitle)
-                    textSize = 13f
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                }, topMarginParams(dp(4)))
+            if (title.isNotEmpty() || subtitle != null) {
+                val header = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                if (title.isNotEmpty()) {
+                    header.addView(TextView(context).apply {
+                        text = title
+                        setTextColor(pal.title)
+                        textSize = 13f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                }
+                if (subtitle != null) {
+                    header.addView(TextView(context).apply {
+                        text = subtitle
+                        setTextColor(pal.subtitle)
+                        textSize = 11.5f
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { if (title.isNotEmpty()) marginStart = dp(8) })
+                }
+                bar.addView(header)
             }
 
             if (details != null) {
-                card.addView(buildQuoteChip(details, pal), topMarginParams(dp(12)))
+                bar.addView(TextView(context).apply {
+                    text = details
+                    setTextColor(pal.subtitle)
+                    textSize = 11f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }, topMarginParams(dp(2)))
             }
 
             if (editable || body.isNotEmpty()) {
@@ -239,34 +225,32 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                         setSelection(text?.length ?: 0)
                         setTextColor(pal.body)
                         setHintTextColor(pal.subtitle)
-                        textSize = 15f
+                        textSize = 13.5f
                         inputType = InputType.TYPE_CLASS_TEXT or
                             InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                         gravity = Gravity.TOP or Gravity.START
-                        minLines = 2
-                        maxLines = 8
+                        minLines = 1
+                        maxLines = 4
                         isVerticalScrollBarEnabled = true
                         movementMethod = ScrollingMovementMethod.getInstance()
-                        background = roundedRect(pal.fieldBg, dp(14).toFloat(), dp(1), pal.fieldBorder)
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
-                        setLineSpacing(0f, 1.15f)
+                        background = roundedRect(pal.fieldBg, dp(10).toFloat(), dp(1), pal.fieldBorder)
+                        setPadding(dp(10), dp(7), dp(10), dp(7))
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             textCursorDrawable?.setTint(pal.body)
                         }
                         editView = this
                     }
                 } else {
-                    val bodyText = TextView(context).apply {
+                    val tv = TextView(context).apply {
                         text = body
                         setTextColor(pal.body)
-                        textSize = 15f
-                        setLineSpacing(0f, 1.15f)
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        textSize = 13.5f
+                        setPadding(dp(10), dp(7), dp(10), dp(7))
                     }
                     ScrollView(context).apply {
-                        background = roundedRect(pal.fieldBg, dp(14).toFloat(), dp(1), pal.fieldBorder)
-                        addView(bodyText)
+                        background = roundedRect(pal.fieldBg, dp(10).toFloat(), dp(1), pal.fieldBorder)
+                        addView(tv)
                         post {
                             val maxH = dp(MAX_BODY_HEIGHT_DP)
                             if (height > maxH) {
@@ -275,25 +259,22 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                         }
                     }
                 }
-                card.addView(contentView, topMarginParams(dp(14)))
+                bar.addView(contentView, topMarginParams(dp(7)))
             }
 
-            val btnRow = LinearLayout(context).apply {
+            val chipRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
             }
             for ((idx, btnSpec) in buttons.withIndex()) {
-                val btn = buildDialogButton(btnSpec, pal) { finish(btnSpec.id) }
-                btnRow.addView(btn, LinearLayout.LayoutParams(
+                chipRow.addView(buildChip(btnSpec, pal) { finish(btnSpec.id) }, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    if (idx > 0) marginStart = dp(8)
-                })
+                ).apply { if (idx > 0) marginStart = dp(6) })
             }
-            card.addView(btnRow, topMarginParams(dp(18)))
+            bar.addView(chipRow, topMarginParams(dp(8)))
 
-            val scrim = object : FrameLayout(context) {
+            val container = object : FrameLayout(context) {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                     if (cancelable && event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                         finish(null)
@@ -302,26 +283,29 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                     return super.dispatchKeyEvent(event)
                 }
             }.apply {
-                setBackgroundColor(SCRIM_ARGB)
-                if (cancelable) {
-                    setOnClickListener { finish(null) }
-                }
-                addView(
-                    card,
-                    FrameLayout.LayoutParams(cardWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
-                )
+                addView(bar, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(10)
+                    marginEnd = dp(10)
+                })
             }
 
             val baseFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 if (editable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            val maxCardW = dp(MAX_CARD_WIDTH_DP)
+            val screenW = context.resources.displayMetrics.widthPixels
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
+                screenW.coerceAtMost(maxCardW),
+                WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 baseFlags,
                 PixelFormat.TRANSLUCENT
             ).apply {
-                gravity = Gravity.CENTER
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                y = dp(BOTTOM_OFFSET_DP)
                 windowAnimations = 0
                 if (editable) {
                     @Suppress("DEPRECATION")
@@ -330,8 +314,8 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             }
 
             try {
-                wm.addView(scrim, params)
-                activeView = scrim
+                wm.addView(container, params)
+                activeView = container
                 activeLatch = latch
                 val watchdog = Runnable { finish(null) }
                 watchdogRunnable = watchdog
@@ -390,42 +374,18 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         activeLatch = null
     }
 
-    private fun buildQuoteChip(details: String, pal: Palette): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = roundedRect(pal.quoteBg, dp(10).toFloat(), 0, Color.TRANSPARENT)
-            setPadding(dp(10), dp(8), dp(12), dp(8))
-            addView(View(context).apply {
-                background = roundedRect(pal.quoteAccent, dp(2).toFloat(), 0, Color.TRANSPARENT)
-            }, LinearLayout.LayoutParams(dp(3), LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                marginEnd = dp(10)
-            })
-            addView(TextView(context).apply {
-                text = details
-                setTextColor(pal.details)
-                textSize = 12.5f
-                maxLines = 3
-                ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-
-    private fun buildDialogButton(btn: BtnSpec, pal: Palette, onClick: () -> Unit): View {
+    private fun buildChip(btn: BtnSpec, pal: Palette, onClick: () -> Unit): View {
         val radius = dp(999).toFloat()
-        val base = if (btn.primary) {
-            roundedRect(pal.primaryBg, radius, 0, Color.TRANSPARENT)
-        } else {
-            roundedRect(Color.TRANSPARENT, radius, 0, Color.TRANSPARENT)
-        }
+        val base = roundedRect(if (btn.primary) pal.primaryBg else pal.chipBg, radius, 0, Color.TRANSPARENT)
         val mask = roundedRect(Color.WHITE, radius, 0, Color.TRANSPARENT)
         return TextView(context).apply {
             text = btn.label
-            textSize = 14f
+            textSize = 12.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(if (btn.primary) pal.primaryText else pal.secondaryText)
+            setTextColor(if (btn.primary) pal.primaryText else pal.chipText)
             gravity = Gravity.CENTER
-            minHeight = dp(40)
-            setPadding(dp(if (btn.primary) 20 else 12), dp(8), dp(if (btn.primary) 20 else 12), dp(8))
+            minHeight = dp(32)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
             background = RippleDrawable(ColorStateList.valueOf(pal.ripple), base, mask)
             isClickable = true
             isFocusable = true
@@ -452,17 +412,15 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     }
 
     companion object {
-        private const val SCRIM_ARGB = 0x88000000.toInt()
-        private const val CARD_CORNER_DP = 28
-        private const val CARD_WIDTH_FRACTION = 0.90f
-        private const val MAX_CARD_WIDTH_DP = 420
-        private const val MAX_BODY_HEIGHT_DP = 220
+        private const val BOTTOM_OFFSET_DP = 72
+        private const val MAX_CARD_WIDTH_DP = 460
+        private const val MAX_BODY_HEIGHT_DP = 110
         private const val MAX_BUTTONS = 3
-        private const val MAX_TITLE_CHARS = 120
-        private const val MAX_SUBTITLE_CHARS = 140
-        private const val MAX_DETAILS_CHARS = 240
+        private const val MAX_TITLE_CHARS = 100
+        private const val MAX_SUBTITLE_CHARS = 80
+        private const val MAX_DETAILS_CHARS = 180
         private const val MAX_BODY_CHARS = 2000
-        private const val MAX_BUTTON_LABEL_CHARS = 32
+        private const val MAX_BUTTON_LABEL_CHARS = 24
         private const val DEFAULT_TIMEOUT_MS = 60_000L
         private const val MIN_TIMEOUT_MS = 1_000L
         private const val MAX_TIMEOUT_MS = 120_000L

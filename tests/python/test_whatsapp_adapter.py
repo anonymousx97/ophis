@@ -159,7 +159,7 @@ def test_whatsapp_click_send_waits_for_mic_to_send_flip_and_commits(fake_bridge,
     fake_bridge.snapshot_data = send_snap
     res = loader.call_adapter("com.whatsapp", "click_send", "sess-send", "m1", "hello", pre_raw)
     assert res == "sent"
-    assert ("ctxCommitSend", ("adapter:com.whatsapp", "m1", "sess-send", 11, "hello")) in fake_bridge.calls
+    assert ("ctxCommitSend", ("adapter:com.whatsapp:click_send", "m1", "sess-send", 11, "hello")) in fake_bridge.calls
 
 
 def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Path):

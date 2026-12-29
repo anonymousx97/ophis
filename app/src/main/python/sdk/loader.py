@@ -419,7 +419,7 @@ def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
 
     parent_scope = _state.get_scope()
     scope = _state.CallScope(
-        owner_id=f"adapter:{package_name}",
+        owner_id=f"adapter:{package_name}:{func_name}",
         module_id=parent_scope.module_id,
         session_id=parent_scope.session_id,
         cmd=func_name,

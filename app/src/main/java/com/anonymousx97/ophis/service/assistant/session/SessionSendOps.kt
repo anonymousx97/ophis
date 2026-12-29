@@ -190,6 +190,14 @@ internal class SessionSendOps(
         // Prompt BEFORE acquiring uiWriteMutex so ignoring it never deadlocks other commands.
         val finalOutput = if (confirm) {
             val (confirmChoice, edited) = ctx.appAdapterHost.confirmSend(preEffective, output)
+            // Allow window focus to return from the overlay/IME to the target app.
+            if (confirmChoice == "allow" || confirmChoice == "insert") {
+                repeat(5) {
+                    if (ctx.isDestroyed() || ctx.securityGuard.isPaused()) return@repeat
+                    if (ctx.nodes.readActiveWindowPackage() == preSession.originPackage) return@repeat
+                    delay(80L)
+                }
+            }
             when (confirmChoice) {
                 "insert" -> return insertOps.performCtxInsert(sessionId, moduleId, edited, clearInput, markDone)
                 "allow" -> edited
