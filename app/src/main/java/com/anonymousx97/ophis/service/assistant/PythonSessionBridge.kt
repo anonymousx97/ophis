@@ -7,6 +7,7 @@ import com.anonymousx97.ophis.py.SessionBridgeActions
 import com.anonymousx97.ophis.service.OverlayToast
 import com.anonymousx97.ophis.service.PromptStyle
 import com.anonymousx97.ophis.service.ScreenshotCaptureResult
+import com.anonymousx97.ophis.service.SnapshotBounds
 import com.anonymousx97.ophis.service.assistant.session.SessionComposerOps
 import com.anonymousx97.ophis.service.assistant.session.SessionContextOps
 import com.anonymousx97.ophis.service.assistant.session.SessionInsertOps
