@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis-assistent</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei-assistent</string>
     <string name="accessibility_service_desc">Giver systemdækkende AI-teksterstatninger, når udløserkommandoer indtastes.</string>
 
     <!-- Dashboard -->
@@ -46,7 +46,7 @@
     <!-- Updates -->
 
     <!-- Command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis blev afbrudt</string>
+    <string name="dashboard_service_killed_title">Rei blev afbrudt</string>
     <string name="dashboard_service_killed_message">Baggrundstjenesten stoppede uventet. Aktivér den igen i tilgængelighedsindstillingerne for at fortsætte med at bruge kommandoer.</string>
     <string name="dashboard_service_killed_dismiss">Afvis</string>
 </resources>

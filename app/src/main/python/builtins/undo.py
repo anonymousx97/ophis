@@ -1,7 +1,7 @@
 ID = "undo"
 NAME = "Undo"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Undo the last replacement and restore the original text."
 ENABLED = True
 COMMANDS = ["undo"]

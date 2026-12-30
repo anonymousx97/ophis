@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Ophis ouroboros serpent -->
+    <!-- Rei ouroboros serpent -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"

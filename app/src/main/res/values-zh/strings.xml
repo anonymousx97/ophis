@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis 助手</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei 助手</string>
     <string name="accessibility_service_desc">在输入触发命令时，提供系统级 AI 文本替换功能。</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">剪贴板操作失败</string>
 
     <!-- Updates &amp; command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis 已中断</string>
+    <string name="dashboard_service_killed_title">Rei 已中断</string>
     <string name="dashboard_service_killed_message">后台服务意外停止。请在无障碍设置中重新启用它，以继续使用命令。</string>
     <string name="dashboard_service_killed_dismiss">忽略</string>
 </resources>

@@ -6,7 +6,7 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
-    <style name="Theme.Ophis.Ime" parent="android:Theme.DeviceDefault.InputMethod">
+    <style name="Theme.Rei.Ime" parent="android:Theme.DeviceDefault.InputMethod">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackground">@android:color/transparent</item>

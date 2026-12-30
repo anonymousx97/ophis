@@ -1,7 +1,7 @@
 ID = "replace"
 NAME = "Replace"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Replace field text with clipboard content."
 ENABLED = True
 COMMANDS = ["replace"]

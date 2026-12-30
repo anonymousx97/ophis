@@ -1,7 +1,7 @@
 ID = "cut"
 NAME = "Cut"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Cut the preceding text to clipboard."
 ENABLED = True
 COMMANDS = ["cut"]

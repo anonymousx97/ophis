@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis アシスタント</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei アシスタント</string>
     <string name="accessibility_service_desc">トリガーコマンドを入力すると、システム全体で AI によるテキスト置換を提供します。</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">クリップボード操作に失敗しました</string>
 
     <!-- Updates -->
-    <string name="dashboard_service_killed_title">Ophis が中断されました</string>
+    <string name="dashboard_service_killed_title">Rei が中断されました</string>
     <string name="dashboard_service_killed_message">バックグラウンド サービスが予期せず停止しました。コマンドを使い続けるには、アクセシビリティ設定で再度有効にしてください。</string>
     <string name="dashboard_service_killed_dismiss">閉じる</string>
 </resources>

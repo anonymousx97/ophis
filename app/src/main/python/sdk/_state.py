@@ -25,7 +25,7 @@ class CallScope:
 
 _bridge: Any = None
 _root_dir: str = ""
-_current_scope: ContextVar[CallScope] = ContextVar("ophis_scope", default=CallScope())
+_current_scope: ContextVar[CallScope] = ContextVar("rei_scope", default=CallScope())
 
 
 def configure(bridge: Any, root_dir: str) -> None:

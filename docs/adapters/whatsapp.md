@@ -1,10 +1,10 @@
 # WhatsApp Adapter (`com.whatsapp.py`)
 
-Adapters teach Ophis how to read chat context, locate the composer/send button, scroll messages, and reply inside a specific app. This adapter is bundled and editable on device:
+Adapters teach Rei how to read chat context, locate the composer/send button, scroll messages, and reply inside a specific app. This adapter is bundled and editable on device:
 
 - **Repo source:** [`app/src/main/python/adapters/com.whatsapp.py`](../../app/src/main/python/adapters/com.whatsapp.py)
 - **On-device path:** `filesDir/python/adapters/com.whatsapp.py`
-- **Kotlin caller:** [`AppAdapterHost.kt`](../../app/src/main/java/com/anonymousx97/ophis/session/AppAdapterHost.kt)
+- **Kotlin caller:** [`AppAdapterHost.kt`](../../app/src/main/java/com/anonymousx97/rei/session/AppAdapterHost.kt)
 
 `com.whatsapp.py` subclasses `sdk.Context` via `WhatsAppContext` (`CONTEXT_CLASS = WhatsAppContext`). When a command triggers in WhatsApp, `sdk.dispatcher` instantiates `WhatsAppContext` so plugins automatically get `ctx.read_messages()`, `ctx.scroll()`, `ctx.find_messages()`, `ctx.find_message()`, and `msg.reply()` without extra Kotlin adapter bounces.
 

@@ -1,7 +1,7 @@
 ID = "copy"
 NAME = "Copy"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Copy the preceding text to clipboard."
 ENABLED = True
 COMMANDS = ["copy"]

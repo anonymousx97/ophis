@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis asszisztens</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei asszisztens</string>
     <string name="accessibility_service_desc">Rendszerszintű AI-alapú szöveghelyettesítéseket biztosít, amikor triggerparancsokat gépel be.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">A vágólapművelet sikertelen</string>
 
     <!-- Updates -->
-    <string name="dashboard_service_killed_title">A Ophis megszakadt</string>
+    <string name="dashboard_service_killed_title">A Rei megszakadt</string>
     <string name="dashboard_service_killed_message">A háttérszolgáltatás váratlanul leállt. Engedélyezze újra a kisegítő lehetőségek beállításaiban a parancsok további használatához.</string>
     <string name="dashboard_service_killed_dismiss">Elvetés</string>
 </resources>

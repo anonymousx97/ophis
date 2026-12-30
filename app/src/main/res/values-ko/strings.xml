@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis 어시스턴트</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei 어시스턴트</string>
     <string name="accessibility_service_desc">트리거 명령어를 입력하면 시스템 전체에서 AI 기반 텍스트 대체를 제공합니다.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">클립보드 작업 실패</string>
 
     <!-- Updates -->
-    <string name="dashboard_service_killed_title">Ophis이(가) 중단되었습니다</string>
+    <string name="dashboard_service_killed_title">Rei이(가) 중단되었습니다</string>
     <string name="dashboard_service_killed_message">백그라운드 서비스가 예기치 않게 중지되었습니다. 명령을 계속 사용하려면 접근성 설정에서 다시 활성화하세요.</string>
     <string name="dashboard_service_killed_dismiss">닫기</string>
 </resources>

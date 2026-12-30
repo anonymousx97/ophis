@@ -300,7 +300,7 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${BUILD_TOOLS}apksigner" verify --print-certs "$SRC_APK"
 
-          APK_NAME="Ophis-${TAG}.apk"
+          APK_NAME="Rei-${TAG}.apk"
           mv "$SRC_APK" "${OUT_DIR}/${APK_NAME}"
           (cd "$OUT_DIR" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE / 1048576}")
@@ -314,15 +314,15 @@ jobs:
         if: github.event.repository.private == false
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: app/build/outputs/apk/release/Ophis-${{ needs.version.outputs.tag }}.apk
+          subject-path: app/build/outputs/apk/release/Rei-${{ needs.version.outputs.tag }}.apk
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Ophis-${{ needs.version.outputs.tag }}
+          name: Rei-${{ needs.version.outputs.tag }}
           path: |
-            app/build/outputs/apk/release/Ophis-*.apk
-            app/build/outputs/apk/release/Ophis-*.apk.sha256
+            app/build/outputs/apk/release/Rei-*.apk
+            app/build/outputs/apk/release/Rei-*.apk.sha256
           retention-days: 90
 
   release:
@@ -336,7 +336,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: Ophis-${{ needs.version.outputs.tag }}
+          name: Rei-${{ needs.version.outputs.tag }}
           path: artifacts/
 
       - name: Publish GitHub Release
@@ -349,15 +349,15 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/Ophis-*.apk artifacts/Ophis-*.apk.sha256 --clobber
+            gh release upload "$TAG" artifacts/Rei-*.apk artifacts/Rei-*.apk.sha256 --clobber
           else
-            gh release create "$TAG" artifacts/Ophis-*.apk artifacts/Ophis-*.apk.sha256 \
+            gh release create "$TAG" artifacts/Rei-*.apk artifacts/Rei-*.apk.sha256 \
               --target "$TARGET" \
-              --title "Ophis $TAG" \
+              --title "Rei $TAG" \
               --generate-notes
           fi
 
-  # Side-by-side preview APK (com.anonymousx97.ophis.preview), always debug-signed (never uses release keys).
+  # Side-by-side preview APK (com.anonymousx97.rei.preview), always debug-signed (never uses release keys).
   preview-apk:
     name: Preview APK
     needs: [target]
@@ -417,22 +417,22 @@ jobs:
           GRADLE_ARGS=(-PversionCode="$VERSION_CODE")
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_NUMBER" ]]; then
             VERSION_NAME="pr${PR_NUMBER}-${SHORT_SHA}"
-            ARTIFACT_NAME="Ophis-preview-pr${PR_NUMBER}"
-            APP_LABEL="Ophis PR #${PR_NUMBER}"
-            PKG_NOTE="com.anonymousx97.ophis.pr${PR_NUMBER} (debug-signed, side-by-side)"
+            ARTIFACT_NAME="Rei-preview-pr${PR_NUMBER}"
+            APP_LABEL="Rei PR #${PR_NUMBER}"
+            PKG_NOTE="com.anonymousx97.rei.pr${PR_NUMBER} (debug-signed, side-by-side)"
             GRADLE_ARGS+=(-PpreviewAppIdSuffix=".pr${PR_NUMBER}" -PpreviewAppName="$APP_LABEL")
           else
             VERSION_NAME="preview-${SHORT_SHA}"
-            ARTIFACT_NAME="Ophis-preview-${SHORT_SHA}"
-            APP_LABEL="Ophis Preview"
-            PKG_NOTE="com.anonymousx97.ophis (release-signed, updates in-place)"
+            ARTIFACT_NAME="Rei-preview-${SHORT_SHA}"
+            APP_LABEL="Rei Preview"
+            PKG_NOTE="com.anonymousx97.rei (release-signed, updates in-place)"
             GRADLE_ARGS+=(-PpreviewAppName="$APP_LABEL")
           fi
           ./gradlew assemblePreview --no-daemon \
             -PversionName="$VERSION_NAME" \
             "${GRADLE_ARGS[@]}"
           mv app/build/outputs/apk/preview/app-preview.apk \
-             "app/build/outputs/apk/preview/Ophis-preview-${VERSION_NAME}.apk"
+             "app/build/outputs/apk/preview/Rei-preview-${VERSION_NAME}.apk"
           echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
           echo "### Preview APK ready — \`${APP_LABEL}\` (\`${VERSION_NAME}\`, \`${PKG_NOTE}\`)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -444,5 +444,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.build_preview.outputs.artifact_name }}
-          path: app/build/outputs/apk/preview/Ophis-preview-*.apk
+          path: app/build/outputs/apk/preview/Rei-preview-*.apk
           retention-days: 14

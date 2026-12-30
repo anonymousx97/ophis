@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis Assistant</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei Assistant</string>
     <string name="accessibility_service_desc">Runs typed commands, text replacements, and Python plugins in allowed apps.</string>
 
     <!-- Dashboard -->
@@ -47,7 +47,7 @@
     <string name="toast_copied">Copied to clipboard</string>
     <string name="toast_clipboard_failed">Clipboard operation failed</string>
 
-    <string name="dashboard_service_killed_title">Ophis was interrupted</string>
+    <string name="dashboard_service_killed_title">Rei was interrupted</string>
     <string name="dashboard_service_killed_message">The background service stopped unexpectedly. Re-enable it in accessibility settings to keep using commands.</string>
     <string name="dashboard_service_killed_dismiss">Dismiss</string>
 
@@ -59,11 +59,11 @@
 
     <!-- Global Pause & Quick Settings tile -->
     <string name="service_status_paused" translatable="false">Paused</string>
-    <string name="qs_tile_label" translatable="false">Ophis</string>
+    <string name="qs_tile_label" translatable="false">Rei</string>
     <string name="qs_tile_status_active" translatable="false">Active</string>
     <string name="qs_tile_status_paused" translatable="false">Paused</string>
-    <string name="qs_tile_label_active" translatable="false">Ophis: Active</string>
-    <string name="qs_tile_label_paused" translatable="false">Ophis: Paused</string>
+    <string name="qs_tile_label_active" translatable="false">Rei: Active</string>
+    <string name="qs_tile_label_paused" translatable="false">Rei: Paused</string>
 
     <!-- App Allowlist (Settings) -->
     <string name="allowlist_title" translatable="false">App Allowlist</string>
@@ -196,8 +196,8 @@
     <string name="settings_dnd_access_desc" translatable="false">Lets plugins change silent mode and Do Not Disturb.</string>
     <string name="settings_notif_access_title" translatable="false">Notification Access</string>
     <string name="settings_notif_access_desc" translatable="false">Needed for .now and plugins that read what\'s currently playing.</string>
-    <string name="media_listener_label" translatable="false">Ophis Media Reader</string>
-    <string name="media_ime_label" translatable="false">Ophis Media Sender</string>
+    <string name="media_listener_label" translatable="false">Rei Media Reader</string>
+    <string name="media_ime_label" translatable="false">Rei Media Sender</string>
     <string name="settings_media_ime_title" translatable="false">Media Keyboard (Stickers)</string>
     <string name="settings_media_ime_desc" translatable="false">Optional keyboard used only to send stickers and media.</string>
     <string name="settings_perm_granted" translatable="false">Granted</string>
@@ -211,7 +211,7 @@
     <string name="session_action_copy" translatable="false">Copy</string>
     <string name="toast_session_deferred" translatable="false">Result saved — check notification</string>
     <string name="toast_session_expired" translatable="false">Result is no longer available</string>
-    <string name="toast_session_paused" translatable="false">Ophis is paused</string>
+    <string name="toast_session_paused" translatable="false">Rei is paused</string>
     <string name="toast_session_open_original" translatable="false">Open the original chat and try again</string>
     <string name="toast_session_context_mismatch" translatable="false">Wrong chat — result kept in notification</string>
     <string name="overlay_finding_context" translatable="false">Finding chat…</string>
@@ -252,7 +252,7 @@
     <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
     <string name="console_clear" translatable="false">Clear</string>
     <string name="console_paused_note" translatable="false">Global Pause is ON — screen actions are blocked.</string>
-    <string name="dump_notif_title" translatable="false">Ophis Screen Capture</string>
+    <string name="dump_notif_title" translatable="false">Rei Screen Capture</string>
     <string name="dump_notif_body" translatable="false">Tap to capture the current app\'s screen</string>
     <string name="dump_notif_action" translatable="false">Dump Screen</string>
     <string name="dump_notif_toggle_title" translatable="false">Dump Screen Notification</string>

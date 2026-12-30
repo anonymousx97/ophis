@@ -3,7 +3,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ophis ouroboros serpent (monochrome with eye cutout) -->
+    <!-- Rei ouroboros serpent (monochrome with eye cutout) -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"

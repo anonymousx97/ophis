@@ -11,11 +11,11 @@ val appVersion = rootProject.file("version.txt").readText().trim().also { v ->
 }
 
 android {
-    namespace = "com.anonymousx97.ophis"
+    namespace = "com.anonymousx97.rei"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.anonymousx97.ophis"
+        applicationId = "com.anonymousx97.rei"
         minSdk = 24
         targetSdk = 36
         ndk {
@@ -99,7 +99,7 @@ android {
             val previewLabel = (project.findProperty("previewAppName") as String?)
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
-                ?: "Ophis Preview"
+                ?: "Rei Preview"
             resValue("string", "app_name", previewLabel)
             resValue("string", "accessibility_service_label", previewLabel)
             versionNameSuffix = "-preview"

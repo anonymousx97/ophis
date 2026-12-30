@@ -1,8 +1,8 @@
-# Contributing to Ophis
+# Contributing to Rei
 
-Thanks for contributing to **Ophis**!
+Thanks for contributing to **Rei**!
 
-Ophis is an offline-first, sandboxed **Python 3.13** Accessibility bot for Android (fork of [SwiftSlate](https://github.com/Musheer360/SwiftSlate) by Musheer Alam, rebuilt around Chaquopy `17.2.0` for `arm64-v8a`).
+Rei is an offline-first, sandboxed **Python 3.13** Accessibility bot for Android (fork of [SwiftSlate](https://github.com/Musheer360/SwiftSlate) by Musheer Alam, rebuilt around Chaquopy `17.2.0` for `arm64-v8a`).
 
 ## Project Philosophy
 
@@ -26,7 +26,7 @@ python -m pytest tests/python -v
 
 GitHub Actions automatically runs:
 - **`lint`**, **`test`** (JUnit/Robolectric), and **`python-test`** (`pytest tests/python -v`) on pull requests, `version.txt` updates on `main`, and `v*` tags
-- **`preview-apk`** — uploads a debug-signed, side-by-side `Ophis Preview` APK artifact (`com.anonymousx97.ophis.preview`) on pull requests so you can test changes without overwriting a stable install
+- **`preview-apk`** — uploads a debug-signed, side-by-side `Rei Preview` APK artifact (`com.anonymousx97.rei.preview`) on pull requests so you can test changes without overwriting a stable install
 - **`build` / `release`** — when `version.txt` is updated on `main` or a `v*` tag is pushed, builds the signed release APK with a `.sha256` checksum, build provenance attestation, and GitHub Release
 
 A real Android device is recommended for testing Accessibility, Quick Settings tiles, Media IME stickers, and app adapters.
@@ -45,7 +45,7 @@ A real Android device is recommended for testing Accessibility, Quick Settings t
 ## Architecture Overview
 
 ```text
-app/src/main/java/com/anonymousx97/ophis/
+app/src/main/java/com/anonymousx97/rei/
   py/         → PythonHost (CPython 3.13 lifecycle, SDK bootstrap/fallback, REPL)
                 & HostBridge (Kotlin guardrail gateway)
   module/     → Plugin/adapter/task metadata parsing, SAF provider, runtime state

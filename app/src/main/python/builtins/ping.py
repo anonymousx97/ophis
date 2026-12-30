@@ -1,7 +1,7 @@
 ID = "ping"
 NAME = "Ping"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Replace with pong! (test trigger routing)."
 ENABLED = True
 COMMANDS = ["ping"]

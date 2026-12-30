@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis асистент</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei асистент</string>
     <string name="accessibility_service_desc">Омогућава системске замене текста помоћу вештачке интелигенције када се укуцају окидачке наредбе.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Операција са привременом меморијом није успела</string>
 
     <!-- Updates & command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis је прекинут</string>
+    <string name="dashboard_service_killed_title">Rei је прекинут</string>
     <string name="dashboard_service_killed_message">Позадинска услуга се неочекивано зауставила. Поново је омогућите у подешавањима приступачности да бисте наставили да користите команде.</string>
     <string name="dashboard_service_killed_dismiss">Одбаци</string>
 </resources>

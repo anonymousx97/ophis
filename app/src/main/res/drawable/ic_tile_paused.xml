@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Ophis logo clipped to leave a clean transparent gap along the diagonal slash -->
+    <!-- Rei logo clipped to leave a clean transparent gap along the diagonal slash -->
     <group>
         <clip-path android:pathData="M2.2,0L24,0L24,21.8Z M0,2.2L21.8,24L0,24Z" />
         <path

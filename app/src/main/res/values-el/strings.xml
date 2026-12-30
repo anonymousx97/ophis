@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Βοηθός Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Βοηθός Rei</string>
     <string name="accessibility_service_desc">Παρέχει αντικαταστάσεις κειμένου με AI σε όλο το σύστημα όταν πληκτρολογούνται εντολές ενεργοποίησης.</string>
 
     <!-- Dashboard -->
@@ -46,7 +46,7 @@
     <!-- Updates -->
 
     <!-- Command descriptions -->
-    <string name="dashboard_service_killed_title">Το Ophis διακόπηκε</string>
+    <string name="dashboard_service_killed_title">Το Rei διακόπηκε</string>
     <string name="dashboard_service_killed_message">Η υπηρεσία παρασκηνίου σταμάτησε απροσδόκητα. Ενεργοποιήστε την ξανά στις ρυθμίσεις προσβασιμότητας για να συνεχίσετε να χρησιμοποιείτε εντολές.</string>
     <string name="dashboard_service_killed_dismiss">Απόρριψη</string>
 </resources>

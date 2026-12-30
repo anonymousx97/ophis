@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Asistent Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Asistent Rei</string>
     <string name="accessibility_service_desc">Poskytuje systémové náhrady textu pomocou AI, keď zadáte spúšťacie príkazy.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Operácia so schránkou zlyhala</string>
 
     <!-- Updates & command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis bol prerušený</string>
+    <string name="dashboard_service_killed_title">Rei bol prerušený</string>
     <string name="dashboard_service_killed_message">Služba na pozadí sa nečakane zastavila. Znova ju povoľte v nastaveniach dostupnosti, aby ste mohli naďalej používať príkazy.</string>
     <string name="dashboard_service_killed_dismiss">Zavrieť</string>
 </resources>

@@ -102,13 +102,13 @@ def _extract_wheel_safe(wheel_bytes: bytes, dest_dir: str) -> list[str]:
 
 
 def _fetch_json(url: str, timeout_s: float) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"User-Agent": "Ophis/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Rei/1.0"})
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
 def _fetch_bytes(url: str, max_bytes: int, timeout_s: float) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "Ophis/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Rei/1.0"})
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         data = resp.read(max_bytes + 1)
     if len(data) > max_bytes:

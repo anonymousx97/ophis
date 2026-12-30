@@ -42,7 +42,7 @@ jobs:
             const { data: artData } = await github.rest.actions.listWorkflowRunArtifacts({
               owner, repo, run_id: run.id,
             });
-            const preview = artData.artifacts.find(a => a.name.startsWith('Ophis-preview-pr') && !a.expired);
+            const preview = artData.artifacts.find(a => a.name.startsWith('Rei-preview-pr') && !a.expired);
             if (!preview) {
               core.info('No active preview APK artifact found — skipping.');
               return;
@@ -58,7 +58,7 @@ jobs:
               '',
               `[Download](${artifactUrl}) · [Run](${runUrl}) · \`${preview.name}.zip\` (expires in 14d)`,
               '',
-              'Debug-signed, installs separately as **Ophis Preview** (`com.anonymousx97.ophis.preview`).',
+              'Debug-signed, installs separately as **Rei Preview** (`com.anonymousx97.rei.preview`).',
               '',
               marker,
             ].join('\n');

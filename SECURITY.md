@@ -8,7 +8,7 @@ Do **not** include personal messages, real tokens, bearer secrets, or sensitive 
 
 ## Scope
 
-Security issues relevant to Ophis include:
+Security issues relevant to Rei include:
 
 | Area | Examples |
 | --- | --- |

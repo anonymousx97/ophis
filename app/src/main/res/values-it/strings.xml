@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Assistente Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Assistente Rei</string>
     <string name="accessibility_service_desc">Fornisce sostituzioni di testo basate su IA a livello di sistema quando vengono digitati comandi trigger.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Operazione degli appunti non riuscita</string>
 
     <!-- Updates -->
-    <string name="dashboard_service_killed_title">Ophis è stato interrotto</string>
+    <string name="dashboard_service_killed_title">Rei è stato interrotto</string>
     <string name="dashboard_service_killed_message">Il servizio in background si è arrestato in modo imprevisto. Riattivalo nelle impostazioni di accessibilità per continuare a usare i comandi.</string>
     <string name="dashboard_service_killed_dismiss">Ignora</string>
 </resources>

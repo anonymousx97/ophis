@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis-assistent</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei-assistent</string>
     <string name="accessibility_service_desc">Biedt systeembrede AI-tekstvervangingen wanneer triggeropdrachten worden getypt.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Klembordbewerking mislukt</string>
 
     <!-- Update notifications -->
-    <string name="dashboard_service_killed_title">Ophis is onderbroken</string>
+    <string name="dashboard_service_killed_title">Rei is onderbroken</string>
     <string name="dashboard_service_killed_message">De achtergrondservice is onverwacht gestopt. Schakel deze opnieuw in bij de toegankelijkheidsinstellingen om opdrachten te blijven gebruiken.</string>
     <string name="dashboard_service_killed_dismiss">Sluiten</string>
 </resources>

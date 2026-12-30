@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Pembantu Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Pembantu Rei</string>
     <string name="accessibility_service_desc">Menyediakan penggantian teks berasaskan AI di seluruh sistem apabila arahan pencetus ditaip.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Operasi papan keratan gagal</string>
 
     <!-- Update notifications -->
-    <string name="dashboard_service_killed_title">Ophis terganggu</string>
+    <string name="dashboard_service_killed_title">Rei terganggu</string>
     <string name="dashboard_service_killed_message">Perkhidmatan latar belakang berhenti tanpa diduga. Dayakan semula dalam tetapan kebolehaksesan untuk terus menggunakan arahan.</string>
     <string name="dashboard_service_killed_dismiss">Abaikan</string>
 </resources>

@@ -1,10 +1,10 @@
-# Ophis ProGuard Rules
+# Rei ProGuard Rules
 
 # Keep the accessibility service (instantiated by Android framework via reflection)
--keep class com.anonymousx97.ophis.service.AssistantService { <init>(); }
+-keep class com.anonymousx97.rei.service.AssistantService { <init>(); }
 
 # Keep enum values used in JSON serialization via CommandType.valueOf()
--keepclassmembers enum com.anonymousx97.ophis.model.CommandType {
+-keepclassmembers enum com.anonymousx97.rei.model.CommandType {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
@@ -16,7 +16,7 @@
 # Chaquopy JNI bridge & HostBridge public methods called from Python
 -keep class com.chaquo.python.** { *; }
 -dontwarn com.chaquo.python.**
--keep class com.anonymousx97.ophis.py.HostBridge { public *; }
+-keep class com.anonymousx97.rei.py.HostBridge { public *; }
 
 # Remove debug logging in release
 -assumenosideeffects class android.util.Log {

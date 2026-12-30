@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Assistant Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Assistant Rei</string>
     <string name="accessibility_service_desc">Fournit des remplacements de texte par IA à l\'échelle du système lorsque des commandes de déclenchement sont saisies.</string>
 
     <!-- Dashboard -->
@@ -43,7 +43,7 @@
     <string name="toast_clipboard_failed">Échec de l\'opération du presse-papiers</string>
 
     <!-- Updates and command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis a été interrompu</string>
+    <string name="dashboard_service_killed_title">Rei a été interrompu</string>
     <string name="dashboard_service_killed_message">Le service en arrière-plan s\'est arrêté de manière inattendue. Réactivez-le dans les paramètres d\'accessibilité pour continuer à utiliser les commandes.</string>
     <string name="dashboard_service_killed_dismiss">Ignorer</string>
 </resources>

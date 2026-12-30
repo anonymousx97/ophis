@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ophis"
+rootProject.name = "Rei"
 include(":app")
 

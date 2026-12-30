@@ -1,7 +1,7 @@
 ID = "paste"
 NAME = "Paste"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Paste from clipboard after preceding text."
 ENABLED = True
 COMMANDS = ["paste"]

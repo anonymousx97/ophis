@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Trợ lý Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Trợ lý Rei</string>
     <string name="accessibility_service_desc">Cung cấp thay thế văn bản bằng AI trên toàn hệ thống khi nhập lệnh kích hoạt.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Thao tác khay nhớ tạm thất bại</string>
 
     <!-- Updates &amp; command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis đã bị gián đoạn</string>
+    <string name="dashboard_service_killed_title">Rei đã bị gián đoạn</string>
     <string name="dashboard_service_killed_message">Dịch vụ nền đã dừng bất ngờ. Hãy bật lại trong cài đặt trợ năng để tiếp tục sử dụng lệnh.</string>
     <string name="dashboard_service_killed_dismiss">Bỏ qua</string>
 </resources>

@@ -1,4 +1,4 @@
-Ophis is an offline-first, sandboxed Python 3.13 Accessibility bot for Android powered by Chaquopy 17.2.0 (arm64-v8a).
+Rei is an offline-first, sandboxed Python 3.13 Accessibility bot for Android powered by Chaquopy 17.2.0 (arm64-v8a).
 
 It runs hot-loadable flat .py plugins, standalone scheduled/event-driven tasks, editable per-app adapters, and an in-app Python REPL console — with no AI SDKs, API keys, or cloud telemetry.
 

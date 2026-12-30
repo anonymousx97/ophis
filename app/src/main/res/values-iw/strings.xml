@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">העוזר של Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">העוזר של Rei</string>
     <string name="accessibility_service_desc">מספק החלפות טקסט מבוססות בינה מלאכותית ברמת המערכת בעת הקלדת פקודות הפעלה.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">פעולת הלוח נכשלה</string>
 
     <!-- Updates -->
-    <string name="dashboard_service_killed_title">Ophis הופסק</string>
+    <string name="dashboard_service_killed_title">Rei הופסק</string>
     <string name="dashboard_service_killed_message">שירות הרקע נעצר באופן בלתי צפוי. הפעילו אותו שוב בהגדרות הנגישות כדי להמשיך להשתמש בפקודות.</string>
     <string name="dashboard_service_killed_dismiss">ביטול</string>
 </resources>

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="playstore-icon.png" alt="Ophis icon" width="96" />
+<img src="playstore-icon.png" alt="Rei icon" width="96" />
 
-# Ophis
+# Rei
 
 ### Offline-first, sandboxed Python 3.13 Accessibility bot for Android with Magisk-style hot-loadable plugins
 
@@ -79,9 +79,9 @@ See [**docs/plugins.md**](docs/plugins.md) for the full guide covering:
 
 ## Releases & Building
 
-- **CI & releases:** GitHub Actions runs `lint`, `test`, and `pytest` automatically. Updating `version.txt` on `main` or pushing a `v*` tag signs and publishes a release APK with a `.sha256` checksum and SLSA attestation. Pull requests upload a debug-signed side-by-side `Ophis Preview` APK.
+- **CI & releases:** GitHub Actions runs `lint`, `test`, and `pytest` automatically. Updating `version.txt` on `main` or pushing a `v*` tag signs and publishes a release APK with a `.sha256` checksum and SLSA attestation. Pull requests upload a debug-signed side-by-side `Rei Preview` APK.
 - **Requirements:** `minSdk = 24` (Android 7.0+), `arm64-v8a`. Accessibility screenshots and `MANAGE_EXTERNAL_STORAGE` require API 30+ (window capture API 34+); shade dismissal requires API 31+.
-- **Known OS behavior:** Android 13+ requires **App info → ⋮ → Allow restricted settings** for sideloaded accessibility services. Some banking apps restrict access while any accessibility service is enabled. Exempt Ophis from battery optimization on aggressive OEM ROMs.
+- **Known OS behavior:** Android 13+ requires **App info → ⋮ → Allow restricted settings** for sideloaded accessibility services. Some banking apps restrict access while any accessibility service is enabled. Exempt Rei from battery optimization on aggressive OEM ROMs.
 
 ### Tech Stack
 

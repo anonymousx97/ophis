@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Ophis Asistanı</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Rei Asistanı</string>
     <string name="accessibility_service_desc">Tetikleyici komutlar yazıldığında sistem genelinde AI tabanlı metin değiştirmeleri sağlar.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Pano işlemi başarısız oldu</string>
 
     <!-- Updates &amp; command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis kesintiye uğradı</string>
+    <string name="dashboard_service_killed_title">Rei kesintiye uğradı</string>
     <string name="dashboard_service_killed_message">Arka plan hizmeti beklenmedik şekilde durdu. Komutları kullanmaya devam etmek için erişilebilirlik ayarlarından yeniden etkinleştirin.</string>
     <string name="dashboard_service_killed_dismiss">Kapat</string>
 </resources>

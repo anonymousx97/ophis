@@ -51,7 +51,7 @@ _lock = threading.RLock()
 _commands: dict[str, CommandEntry] = {}
 _events: list[EventEntry] = []
 _seq = 0
-_reg_target: ContextVar[tuple[str, bool]] = ContextVar("ophis_reg_target", default=("__repl__", False))
+_reg_target: ContextVar[tuple[str, bool]] = ContextVar("rei_reg_target", default=("__repl__", False))
 
 
 @contextmanager

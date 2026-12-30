@@ -1,7 +1,7 @@
 ID = "now"
 NAME = "Now Playing"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Insert track info (.now$), share card (.now -img$), or send sticker (.now -stk$ / .now -stk2$)."
 ENABLED = True
 COMMANDS = ["now"]

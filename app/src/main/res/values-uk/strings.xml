@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Помічник Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Помічник Rei</string>
     <string name="accessibility_service_desc">Забезпечує загальносистемну заміну тексту за допомогою ШІ при введенні команд-тригерів.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Операція з буфером обміну не вдалася</string>
 
     <!-- Updates &amp; command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis було перервано</string>
+    <string name="dashboard_service_killed_title">Rei було перервано</string>
     <string name="dashboard_service_killed_message">Фонова служба неочікувано зупинилася. Увімкніть її знову в налаштуваннях доступності, щоб продовжувати використовувати команди.</string>
     <string name="dashboard_service_killed_dismiss">Закрити</string>
 </resources>

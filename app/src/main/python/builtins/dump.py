@@ -1,7 +1,7 @@
 ID = "dump"
 NAME = "Dump"
 VERSION = "1.0.0"
-AUTHOR = "Ophis"
+AUTHOR = "Rei"
 DESCRIPTION = "Capture current screen node tree JSON to RAM buffer."
 ENABLED = True
 COMMANDS = ["dump"]

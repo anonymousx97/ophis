@@ -1,6 +1,6 @@
-# Ophis Plugin & Python SDK Guide
+# Rei Plugin & Python SDK Guide
 
-Ophis runs an embedded **Python 3.13** engine (Chaquopy `17.2.0`, `arm64-v8a`) inside an Android Accessibility Service. Plugins are plain `.py` files that can be edited in-app or through any SAF file manager.
+Rei runs an embedded **Python 3.13** engine (Chaquopy `17.2.0`, `arm64-v8a`) inside an Android Accessibility Service. Plugins are plain `.py` files that can be edited in-app or through any SAF file manager.
 
 ---
 
@@ -723,14 +723,14 @@ All safety checks are enforced **in Kotlin (`HostBridge.kt`)**, never inside Pyt
 - **Global Pause** immediately halts commands, active sleeps, gestures, screenshots, and writes.
 - **App Allowlist** defaults to empty; plugin `APPS` can only narrow it further.
 - **`isPassword` blocking & redaction** strips password subtrees/text (`"[REDACTED]"`, no `ref`) and blocks gestures/writes on password fields.
-- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert` / `Send`) on Ophis's shared monochrome read-only prompt (`MediaImeService` docked/two-pane/floating host or `PromptOverlay` fallback), then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
+- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert` / `Send`) on Rei's shared monochrome read-only prompt (`MediaImeService` docked/two-pane/floating host or `PromptOverlay` fallback), then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
 - **RAM-only temporary state** for media, dumps, logs, and pending payloads (never `cacheDir`).
 
 ---
 
 ## Low-Level Kotlin ↔ Python Bridge (Contributors)
 
-Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/ophis/py/HostBridge.kt) and [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/ophis/py/PythonHost.kt).
+Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridge.kt) and [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonHost.kt).
 
 All `HostBridge` methods returning `String` emit JSON:
 - Success: `{"ok": true, "data": <value|null>}`

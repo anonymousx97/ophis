@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ophis</string>
-    <string name="accessibility_service_label">Asistent Ophis</string>
+    <string name="app_name">Rei</string>
+    <string name="accessibility_service_label">Asistent Rei</string>
     <string name="accessibility_service_desc">Oferă înlocuiri de text bazate pe IA la nivel de sistem atunci când sunt tastate comenzi de declanșare.</string>
 
     <!-- Dashboard -->
@@ -44,7 +44,7 @@
     <string name="toast_clipboard_failed">Operațiunea din clipboard a eșuat</string>
 
     <!-- Updates & command descriptions -->
-    <string name="dashboard_service_killed_title">Ophis a fost întrerupt</string>
+    <string name="dashboard_service_killed_title">Rei a fost întrerupt</string>
     <string name="dashboard_service_killed_message">Serviciul din fundal s-a oprit în mod neașteptat. Reactivați-l în setările de accesibilitate pentru a continua să folosiți comenzile.</string>
     <string name="dashboard_service_killed_dismiss">Închide</string>
 </resources>

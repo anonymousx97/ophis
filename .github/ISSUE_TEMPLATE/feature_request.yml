@@ -1,11 +1,11 @@
 name: Feature Request
-description: Suggest a new feature, SDK API, adapter, or improvement for Ophis
+description: Suggest a new feature, SDK API, adapter, or improvement for Rei
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Have an idea to make Ophis better? Describe it below.
+        Have an idea to make Rei better? Describe it below.
 
   - type: dropdown
     id: category
