@@ -72,16 +72,16 @@ class JobsClient:
         clean_task = str(task_id or "").strip()
         if not clean_task:
             raise ValueError("task_id must be a non-empty string")
-        modes = [
-            ("every", str(int(every_s))) if every_s is not None else None,
-            ("after", str(int(after_s))) if after_s is not None else None,
-            ("at", str(float(at))) if at is not None else None,
-            ("cron", str(cron).strip()) if cron is not None else None,
-            ("event", str(event).strip()) if event is not None else None,
-            ("on_launch", str(on_launch).strip()) if on_launch is not None else None,
-            ("on_leave", str(on_leave).strip()) if on_leave is not None else None,
-        ]
-        chosen = [m for m in modes if m is not None]
+        raw_modes = {
+            "every": str(int(every_s)) if every_s is not None else None,
+            "after": str(int(after_s)) if after_s is not None else None,
+            "at": str(float(at)) if at is not None else None,
+            "cron": str(cron).strip() if cron is not None else None,
+            "event": str(event).strip() if event is not None else None,
+            "on_launch": str(on_launch).strip() if on_launch is not None else None,
+            "on_leave": str(on_leave).strip() if on_leave is not None else None,
+        }
+        chosen = [(k, v) for k, v in raw_modes.items() if v is not None]
         if len(chosen) != 1 or not chosen[0][1]:
             raise ValueError("Provide exactly one of every_s, after_s, at, cron, event, on_launch, or on_leave")
         kind, value = chosen[0]

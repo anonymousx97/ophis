@@ -16,6 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 import zipfile
+from collections import deque
 from typing import Any
 
 from . import _state
@@ -55,18 +56,17 @@ def _should_skip_marker(raw_req: str) -> bool:
     if ";" not in raw_req:
         return False
     marker = raw_req.split(";", 1)[1].lower()
-    if "extra ==" in marker or "extra==" in marker:
+    if re.search(r'\bextra\s*==', marker):
         return True
-    if "sys_platform" in marker and ("win32" in marker or "darwin" in marker or "cygwin" in marker):
+    if re.search(r'\bsys_platform\s*==\s*["\'](win32|darwin|cygwin)["\']', marker):
         return True
-    if "os_name" in marker and "nt" in marker:
+    if re.search(r'\bos_name\s*==\s*["\']nt["\']', marker):
         return True
-    if "platform_system" in marker and ("windows" in marker or "darwin" in marker):
+    if re.search(r'\bplatform_system\s*==\s*["\'](windows|darwin)["\']', marker):
         return True
     m_py = re.search(r'python_version\s*<\s*["\'](\d+)\.(\d+)["\']', marker)
-    if m_py:
-        if sys.version_info[:2] >= (int(m_py.group(1)), int(m_py.group(2))):
-            return True
+    if m_py and sys.version_info[:2] >= (int(m_py.group(1)), int(m_py.group(2))):
+        return True
     return False
 
 
@@ -125,119 +125,50 @@ def _resolve_packages_dir(packages_dir: str | None) -> str:
     raise DependencyError(action="deps.resolve", reason="packages_dir not configured")
 
 
-def _extract_sub_reqs(meta: dict[str, Any]) -> list[str]:
+def _extract_sub_reqs(meta: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return `(raw_spec, normalized_pkg_name)` pairs for non-skipped transitive deps."""
     info = meta.get("info")
     raw_list = info.get("requires_dist") if isinstance(info, dict) else None
     if not isinstance(raw_list, list):
         return []
-    out: list[str] = []
+    out: list[tuple[str, str]] = []
     for item in raw_list:
         if not isinstance(item, str) or _should_skip_marker(item):
             continue
         head = item.split(";", 1)[0].strip()
-        # Keep simple package / == / >= specs; for compound constraints like ">=1,<2", take first token name.
-        m = re.match(
-            r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?(?:\s*(==|>=)\s*([A-Za-z0-9][A-Za-z0-9._+-]*))?", head
-        )
+        m = _REQ_RE.match(head.split(",", 1)[0].strip())
         if not m:
             continue
         pkg = m.group(1)
-        if m.group(2) and m.group(3):
-            out.append(f"{pkg}{m.group(2)}{m.group(3)}")
-        else:
-            out.append(pkg)
+        spec = f"{pkg}{m.group(2)}{m.group(3)}" if (m.group(2) and m.group(3)) else pkg
+        out.append((spec, _normalize_pkg(pkg)))
     return out
 
 
-def install_reqs(
+def _resolve_reqs(
     reqs: list[str],
-    packages_dir: str | None = None,
+    *,
+    download_to: str | None = None,
     timeout_s: float = 20.0,
 ) -> dict[str, Any]:
-    """Install pure-Python wheels and transitive `Requires-Dist` deps into `packages_dir`."""
-    dest = _resolve_packages_dir(packages_dir)
-    installed: list[str] = []
+    """Shared BFS wheel resolver for both `install_reqs()` and `preview_reqs()`."""
     errors: list[str] = []
-    visited: set[str] = set()
-    queue: list[str] = list(reqs)
-
-    while queue:
-        raw = queue.pop(0)
-        if len(visited) >= MAX_PACKAGES:
-            errors.append(f"stopped after {MAX_PACKAGES} packages limit")
-            break
-        try:
-            name, op, version = _parse_req(raw)
-            if name in visited:
-                continue
-            visited.add(name)
-
-            api_url = (
-                f"https://pypi.org/pypi/{name}/{version}/json"
-                if op == "==" and version
-                else f"https://pypi.org/pypi/{name}/json"
-            )
-            meta = _fetch_json(api_url, timeout_s)
-            if op == ">=" and version:
-                found_ver = str((meta.get("info") or {}).get("version") or "")
-                if _parse_version_tuple(found_ver) < _parse_version_tuple(version):
-                    errors.append(f"{raw}: latest {found_ver} is older than required {version}")
-                    continue
-
-            wheel = _pick_pure_python_wheel(meta.get("urls") or [])
-            if wheel is None:
-                errors.append(f"{raw}: no pure-Python wheel found. {_NATIVE_GUIDANCE}")
-                continue
-            wheel_url = str(wheel.get("url") or "")
-            if not wheel_url.startswith("https://"):
-                errors.append(f"{raw}: refusing non-HTTPS wheel URL")
-                continue
-            wheel_bytes = _fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s)
-            _extract_wheel_safe(wheel_bytes, dest)
-            installed.append(str(wheel.get("filename") or raw))
-
-            for sub in _extract_sub_reqs(meta):
-                try:
-                    sub_name, _, _ = _parse_req(sub)
-                except ValueError:
-                    continue
-                if sub_name not in visited:
-                    queue.append(sub)
-        except (urllib.error.URLError, TimeoutError, ValueError, zipfile.BadZipFile, OSError, DependencyError) as exc:
-            errors.append(f"{raw}: {exc}")
-
-    if installed and dest not in sys.path:
-        sys.path.insert(0, dest)
-
-    return {
-        "ok": len(errors) == 0,
-        "installed": installed,
-        "errors": errors,
-    }
-
-
-def preview_reqs(
-    reqs: list[str],
-    timeout_s: float = 20.0,
-) -> dict[str, Any]:
-    """Resolve pure-Python wheels and transitive deps without downloading them."""
+    installed: list[str] = []
     requested: list[dict[str, Any]] = []
     deps: list[dict[str, Any]] = []
-    errors: list[str] = []
     total_bytes = 0
     visited: set[str] = set()
     root_names: set[str] = set()
-    queue: list[tuple[str, bool]] = []
+    queue: deque[tuple[str, bool]] = deque()
     for raw in reqs:
         try:
-            rname, _, _ = _parse_req(raw)
-            root_names.add(rname)
+            root_names.add(_parse_req(raw)[0])
         except ValueError:
             pass
         queue.append((raw, True))
 
     while queue:
-        raw, is_root = queue.pop(0)
+        raw, is_root = queue.popleft()
         if len(visited) >= MAX_PACKAGES:
             errors.append(f"stopped after {MAX_PACKAGES} packages limit")
             break
@@ -262,36 +193,60 @@ def preview_reqs(
             if wheel is None:
                 errors.append(f"{raw}: no pure-Python wheel found. {_NATIVE_GUIDANCE}")
                 continue
-            size = int(wheel.get("size") or 0)
-            total_bytes += size
-            item = {
-                "name": str((meta.get("info") or {}).get("name") or name),
-                "version": found_ver,
-                "filename": str(wheel.get("filename") or raw),
-                "size_bytes": size,
-            }
-            if is_root or name in root_names:
-                requested.append(item)
-            else:
-                deps.append(item)
 
-            for sub in _extract_sub_reqs(meta):
-                try:
-                    sub_name, _, _ = _parse_req(sub)
-                except ValueError:
+            filename = str(wheel.get("filename") or raw)
+            if download_to is not None:
+                wheel_url = str(wheel.get("url") or "")
+                if not wheel_url.startswith("https://"):
+                    errors.append(f"{raw}: refusing non-HTTPS wheel URL")
                     continue
+                _extract_wheel_safe(_fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s), download_to)
+                installed.append(filename)
+            else:
+                size = int(wheel.get("size") or 0)
+                total_bytes += size
+                item = {
+                    "name": str((meta.get("info") or {}).get("name") or name),
+                    "version": found_ver,
+                    "filename": filename,
+                    "size_bytes": size,
+                }
+                (requested if (is_root or name in root_names) else deps).append(item)
+
+            for sub_spec, sub_name in _extract_sub_reqs(meta):
                 if sub_name not in visited:
-                    queue.append((sub, False))
-        except (urllib.error.URLError, TimeoutError, ValueError, OSError, DependencyError) as exc:
+                    queue.append((sub_spec, False))
+        except (urllib.error.URLError, TimeoutError, ValueError, zipfile.BadZipFile, OSError, DependencyError) as exc:
             errors.append(f"{raw}: {exc}")
 
+    if download_to is not None:
+        if installed and download_to not in sys.path:
+            sys.path.insert(0, download_to)
+        return {"ok": not errors, "installed": installed, "errors": errors}
     return {
-        "ok": len(errors) == 0 and len(requested) > 0,
+        "ok": not errors and bool(requested),
         "requested": requested,
         "deps": deps,
         "total_bytes": total_bytes,
         "errors": errors,
     }
+
+
+def install_reqs(
+    reqs: list[str],
+    packages_dir: str | None = None,
+    timeout_s: float = 20.0,
+) -> dict[str, Any]:
+    """Install pure-Python wheels and transitive `Requires-Dist` deps into `packages_dir`."""
+    return _resolve_reqs(reqs, download_to=_resolve_packages_dir(packages_dir), timeout_s=timeout_s)
+
+
+def preview_reqs(
+    reqs: list[str],
+    timeout_s: float = 20.0,
+) -> dict[str, Any]:
+    """Resolve pure-Python wheels and transitive deps without downloading them."""
+    return _resolve_reqs(reqs, download_to=None, timeout_s=timeout_s)
 
 
 def preview_reqs_json(reqs_json: str) -> str:

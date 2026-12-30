@@ -160,10 +160,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 | --- | --- | --- |
 | `ctx.id` | `str` | Unique session ID. |
 | `ctx.package` | `str` | Android package name where the command triggered. |
-| `ctx.cmd` | `str` | Command name (without prefix). |
-| `ctx.prefix` | `str` | Matched prefix string (e.g. `"."`). |
-| `ctx.suffix` | `str \| None` | Matched closing suffix, if configured. |
-| `ctx.trigger` | `str` | Full matched trigger (`prefix + cmd`). |
+| `ctx.cmd` | `Command` (`str`) | Bare command name (without prefix/suffix). Carries `.prefix` (`str`), `.suffix` (`str \| None`), and `.with_trigger(suffix: bool = False) -> str` (e.g. `".py"` / `".py$"`). |
 | `ctx.message` | `Message` | Trigger message object (`text` = raw with cmd, `input` = args without cmd, `filtered` = args without flags, `text_list` = `text.split()`). |
 | `ctx.chat` | `Chat` | Typed chat object (`key`/`id`, `package`, `kind`, `subtitle`, `subtitle_is_list`, `structured`, `has_pfp`, `photo_bounds: Bounds \| None`, `.is_same()`, `.screenshot_photo()`). |
 | `ctx.is_reply` | `bool` | `True` if a reply preview was attached when triggered. |
@@ -205,7 +202,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 | `ctx.invoke(method_name, *args, action="", mutates=False, check_paused=True, check_context=False)` | `Any` | Centralized bridge call helper; enforces pause/context checks, marks `ctx.acted`, and raises `SdkError`. |
 | `ctx.insert(text, clear_input=False, mark_done=False)` | `Any` | Inserts text into the active composer field (does not send). |
 | `ctx.send(text, clear_input=False, mark_done=False, reply=None, confirm=True)` | `Any` | When `confirm=True` (default), prompts the user per-action via the adapter's `confirm_send()` read-only scrollable dialog (`Reject` / `Insert` / `Send`, routed via `MediaImeService`) before writing and clicking Send. Pass `confirm=False` to auto-send directly. Always enforces Global Pause, Allowlist, `!isPassword`, `STRONG` chat match, and unchanged input in Kotlin. `reply` accepts a `Message` or dict. |
-| `ctx.notify(body, *, sub_text=None, big_text=None, progress=None, ongoing=False, auto_cancel=True, silent=True, buttons=None, on_tap=None, on_dismiss=None, notif_id=None)` | `NotificationHandle` | Wrapper around `sdk.show_notification()` that auto-fills `title` from the active trigger/cmd, app name, and window/chat title, and displays `body`. |
+| `ctx.notify(body, *, sub_text=None, big_text=None, progress=None, ongoing=False, auto_cancel=True, silent=True, buttons=None, on_tap=None, on_dismiss=None, notif_id=None)` | `NotificationHandle` | Wrapper around `sdk.show_notification()` that auto-fills `title` from the bare `ctx.cmd`, app name, and window/chat title, and displays `body`. |
 | `ctx.notify_context_changed(text, clear_input=False, mark_done=False, edit_id=None)` | `NotifyHandle` | Saves RAM-only `text` to a deferred Insert/Copy notification marked as chat changed (or updates an existing one if `edit_id` is passed). Call `handle.edit("new text", clear_input=False, mark_done=False)` to update it in place. |
 | `ctx.clear_input()` | `bool` | Clears the current input field. |
 | `ctx.set_text(text, undo_text=None)` | `bool` | Replaces the input field text and optionally records `undo_text`. |

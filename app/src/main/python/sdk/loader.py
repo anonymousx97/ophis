@@ -33,15 +33,13 @@ CONFIG_KEYS = (
     "ALLOW_MULTIPLE",
 )
 
-ALLOWED_ADAPTER_HOOKS = frozenset(
-    {
-        "extract_context",
-        "before_insert",
-        "before_send",
-        "click_send",
-        "confirm_send",
-    }
-)
+ADAPTER_HOOK_READ_ONLY: dict[str, bool] = {
+    "extract_context": True,
+    "before_send": True,
+    "confirm_send": True,
+    "before_insert": False,
+    "click_send": False,
+}
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _PKG_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$")
@@ -204,6 +202,50 @@ def _discover_context_class(module: ModuleType) -> type[Context] | None:
     return None
 
 
+def _load_bucket(
+    folder: Path,
+    kind: str,
+    is_builtin: bool,
+    global_prefix: str = ".",
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for path in _iter_py_files(folder):
+        err_key = f"{kind}:{path.stem}"
+        try:
+            meta = read_meta(path)
+        except Exception:
+            _record_error(err_key, traceback.format_exc())
+            continue
+        meta["is_builtin"] = is_builtin
+        meta["loaded"] = False
+        if not meta["enabled"]:
+            out.append(meta)
+            continue
+        try:
+            with dispatcher.registration_scope(meta["id"], is_builtin):
+                _exec_file(path, f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}")
+            meta["loaded"] = True
+        except Exception:
+            dispatcher.clear_module(meta["id"])
+            _record_error(err_key, traceback.format_exc())
+        out.append(meta)
+    return out
+
+
+def _scan_tasks(root: Path) -> list[dict[str, Any]]:
+    tasks_out: list[dict[str, Any]] = []
+    for path in _iter_py_files(root / "tasks"):
+        err_key = f"task:{path.stem}"
+        try:
+            meta = read_meta(path)
+        except Exception:
+            _record_error(err_key, traceback.format_exc())
+            continue
+        _task_paths[meta["id"]] = path
+        tasks_out.append(meta)
+    return tasks_out
+
+
 def reload_scope(scope: str, global_prefix: str = ".") -> str:
     """Reload only one tab scope: `plugins`, `builtins`, `adapters`, `tasks`, or `all`."""
     norm = str(scope or "all").strip().lower()
@@ -215,7 +257,8 @@ def reload_scope(scope: str, global_prefix: str = ".") -> str:
         if norm == "adapters":
             _adapter_cache.clear()
             _toasted_adapter_errors.clear()
-            _errors.pop("adapter", None)
+            for k in [k for k in _errors if k == "adapter" or k.startswith("adapter:")]:
+                _errors.pop(k, None)
             adapters_out = [p.stem for p in _iter_py_files(root / "adapters") if _PKG_RE.match(p.stem)]
             return json.dumps(
                 {"ok": True, "scope": norm, "adapters": adapters_out, "errors": dict(_errors)}, ensure_ascii=False
@@ -226,18 +269,8 @@ def reload_scope(scope: str, global_prefix: str = ".") -> str:
             _task_paths.clear()
             for k in [k for k in _errors if k.startswith("task:")]:
                 _errors.pop(k, None)
-            tasks_out: list[dict[str, Any]] = []
-            for path in _iter_py_files(root / "tasks"):
-                err_key = f"task:{path.stem}"
-                try:
-                    meta = read_meta(path)
-                except Exception:
-                    _record_error(err_key, traceback.format_exc())
-                    continue
-                _task_paths[meta["id"]] = path
-                tasks_out.append(meta)
             return json.dumps(
-                {"ok": True, "scope": norm, "tasks": tasks_out, "errors": dict(_errors)}, ensure_ascii=False
+                {"ok": True, "scope": norm, "tasks": _scan_tasks(root), "errors": dict(_errors)}, ensure_ascii=False
             )
 
         if norm in ("plugins", "builtins"):
@@ -249,30 +282,11 @@ def reload_scope(scope: str, global_prefix: str = ".") -> str:
                 entry.module_id for entry in list(dispatcher._commands.values()) if entry.is_builtin == is_builtin
             }
             for mid in stale_ids:
+                notifications.clear_module_callbacks(mid)
                 dispatcher.clear_module(mid)
             for k in [k for k in _errors if k.startswith(f"{kind}:")]:
                 _errors.pop(k, None)
-            out_list: list[dict[str, Any]] = []
-            for path in _iter_py_files(folder):
-                err_key = f"{kind}:{path.stem}"
-                try:
-                    meta = read_meta(path)
-                except Exception:
-                    _record_error(err_key, traceback.format_exc())
-                    continue
-                meta["is_builtin"] = is_builtin
-                meta["loaded"] = False
-                if not meta["enabled"]:
-                    out_list.append(meta)
-                    continue
-                try:
-                    with dispatcher.registration_scope(meta["id"], is_builtin):
-                        _exec_file(path, f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}")
-                    meta["loaded"] = True
-                except Exception:
-                    dispatcher.clear_module(meta["id"])
-                    _record_error(err_key, traceback.format_exc())
-                out_list.append(meta)
+            out_list = _load_bucket(folder, kind, is_builtin, global_prefix)
             index = dispatcher.build_index(global_prefix)
             key_name = "builtins" if is_builtin else "plugins"
             return json.dumps(
@@ -292,10 +306,6 @@ def reload_scope(scope: str, global_prefix: str = ".") -> str:
 
 def reload_all(global_prefix: str = ".") -> str:
     root = Path(_state.get_root_dir())
-    builtins_out: list[dict[str, Any]] = []
-    plugins_out: list[dict[str, Any]] = []
-    adapters_out: list[str] = []
-    tasks_out: list[dict[str, Any]] = []
 
     with _lock:
         _errors.clear()
@@ -306,44 +316,10 @@ def reload_all(global_prefix: str = ".") -> str:
         notifications.clear_callbacks()
         dispatcher.clear_all()
 
-        for kind, folder, is_builtin, bucket in (
-            ("builtin", root / "builtins", True, builtins_out),
-            ("plugin", root / "plugins", False, plugins_out),
-        ):
-            for path in _iter_py_files(folder):
-                err_key = f"{kind}:{path.stem}"
-                try:
-                    meta = read_meta(path)
-                except Exception:
-                    _record_error(err_key, traceback.format_exc())
-                    continue
-                meta["is_builtin"] = is_builtin
-                meta["loaded"] = False
-                if not meta["enabled"]:
-                    bucket.append(meta)
-                    continue
-                try:
-                    with dispatcher.registration_scope(meta["id"], is_builtin):
-                        _exec_file(path, f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}")
-                    meta["loaded"] = True
-                except Exception:
-                    dispatcher.clear_module(meta["id"])
-                    _record_error(meta["id"], traceback.format_exc())
-                bucket.append(meta)
-
-        for path in _iter_py_files(root / "adapters"):
-            if _PKG_RE.match(path.stem):
-                adapters_out.append(path.stem)
-
-        for path in _iter_py_files(root / "tasks"):
-            err_key = f"task:{path.stem}"
-            try:
-                meta = read_meta(path)
-            except Exception:
-                _record_error(err_key, traceback.format_exc())
-                continue
-            _task_paths[meta["id"]] = path
-            tasks_out.append(meta)
+        builtins_out = _load_bucket(root / "builtins", "builtin", True, global_prefix)
+        plugins_out = _load_bucket(root / "plugins", "plugin", False, global_prefix)
+        adapters_out = [p.stem for p in _iter_py_files(root / "adapters") if _PKG_RE.match(p.stem)]
+        tasks_out = _scan_tasks(root)
 
         index = dispatcher.build_index(global_prefix)
         return json.dumps(
@@ -364,6 +340,14 @@ def reload_all(global_prefix: str = ".") -> str:
 def get_error_trace(module_id: str) -> str | None:
     with _lock:
         return _errors.get(module_id)
+
+
+def get_adapter_error(package_name: str) -> str | None:
+    """Return the last non-blank line of an adapter's load/runtime error trace, if any."""
+    trace = get_error_trace(f"adapter:{package_name}")
+    if not trace:
+        return None
+    return next((ln.strip() for ln in reversed(trace.splitlines()) if ln.strip()), None)
 
 
 def _load_adapter_entry(package_name: str) -> tuple[ModuleType, type[Context] | None] | None:
@@ -400,7 +384,8 @@ def get_context_class(package_name: str) -> type[Context]:
 
 
 def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
-    if func_name not in ALLOWED_ADAPTER_HOOKS:
+    read_only = ADAPTER_HOOK_READ_ONLY.get(func_name)
+    if read_only is None:
         return None
     try:
         loaded = _load_adapter_entry(package_name)
@@ -411,9 +396,9 @@ def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
     if loaded is None:
         return None
     adapter_mod, ctx_cls = loaded
-    fn = getattr(ctx_cls, func_name, None) if ctx_cls is not None else None
-    if not callable(fn):
-        fn = getattr(adapter_mod, func_name, None)
+    fn = getattr(adapter_mod, func_name, None)
+    if not callable(fn) and ctx_cls is not None:
+        fn = getattr(ctx_cls, func_name, None)
     if not callable(fn):
         return None
 
@@ -425,7 +410,7 @@ def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
         cmd=func_name,
         expected_package=package_name,
         adapter_mode=True,
-        read_only=(func_name in ("extract_context", "before_send", "confirm_send")),
+        read_only=read_only,
     )
     try:
         with _state.use_scope(scope, clear_refs=True):

@@ -14,6 +14,12 @@ from . import _state
 from .types import Event
 
 
+def _entry_str(entry: Any) -> str:
+    info = dict(entry.__dict__)
+    info["handler"] = getattr(entry.handler, "__name__", repr(entry.handler))
+    return json.dumps(info, indent=2, ensure_ascii=False, default=str)
+
+
 @dataclass(frozen=True)
 class CommandEntry:
     cmd_id: str
@@ -29,9 +35,7 @@ class CommandEntry:
     doc: str = ""
 
     def __str__(self) -> str:
-        info = dict(self.__dict__)
-        info["handler"] = getattr(self.handler, "__name__", repr(self.handler))
-        return json.dumps(info, indent=2, ensure_ascii=False, default=str)
+        return _entry_str(self)
 
 
 @dataclass(frozen=True)
@@ -42,9 +46,7 @@ class EventEntry:
     handler: Callable[..., Any]
 
     def __str__(self) -> str:
-        info = dict(self.__dict__)
-        info["handler"] = getattr(self.handler, "__name__", repr(self.handler))
-        return json.dumps(info, indent=2, ensure_ascii=False, default=str)
+        return _entry_str(self)
 
 
 _lock = threading.RLock()

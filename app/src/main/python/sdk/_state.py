@@ -115,17 +115,3 @@ def invoke(
         reason=str(payload.get("reason") or payload.get("code") or "failed"),
     )
     return None
-
-
-def call_json(
-    method_name: str,
-    *args: Any,
-    action: str = "",
-    raise_on_error: bool = True,
-) -> Any:
-    if raise_on_error:
-        return invoke(method_name, *args, action=action)
-    payload = call_raw(method_name, *args, action=action)
-    if payload.get("ok"):
-        return payload.get("data")
-    return payload

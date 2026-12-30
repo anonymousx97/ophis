@@ -191,7 +191,11 @@ internal class ModuleRuntime(
         reloadAll(prefixes)
     }
 
-    fun reloadAll(globalPrefixes: List<String>, closingTrigger: String? = null) {
+    fun reloadAll(
+        globalPrefixes: List<String>,
+        closingTrigger: String? = null,
+        divergedFiles: List<String> = emptyList()
+    ) {
         val cleanedPrefixes = normalizeGlobalPrefixes(globalPrefixes)
         val cleanedClosing = if (closingTrigger != null) normalizeClosingTrigger(closingTrigger) else cachedGlobalClosingTrigger
         val globalPrefix = cleanedPrefixes.first()
@@ -238,9 +242,10 @@ internal class ModuleRuntime(
         }
 
         // Persist error flags and scan disk outside stateLock so onAccessibilityEvent never stalls.
-        for ((errId, _) in newErrors) {
+        for ((errId, trace) in newErrors) {
             val modId = errId.substringAfter(':', errId)
-            LogBuffer.log("Modules", "load failed id=$modId")
+            val reason = trace.lineSequence().lastOrNull { it.isNotBlank() }?.take(160) ?: "unknown"
+            LogBuffer.log("Modules", "load REJECTED id=$modId reason=$reason")
             if (ModuleLimits.isValidModuleId(modId)) {
                 overrides.setPersistedErrorState(
                     modId,
@@ -250,6 +255,21 @@ internal class ModuleRuntime(
                         reason = REASON_LOAD_ERROR
                     )
                 )
+            }
+        }
+        val divergedBuiltins = divergedFiles.filter { it.startsWith("${ModuleStore.BUILTINS_DIR}/") }
+        if (divergedBuiltins.isNotEmpty()) {
+            val failedKeys = newErrors.keys.map { it.substringAfter(':', it) }.toSet()
+            val fileToId = ModuleStore.DEFAULT_BUILTINS.entries.associate { (id, fn) -> "${ModuleStore.BUILTINS_DIR}/$fn" to id }
+            for (rel in divergedBuiltins) {
+                val id = fileToId[rel]
+                val stem = rel.substringAfterLast('/').removeSuffix(".py")
+                val status = when {
+                    (id != null && id in failedKeys) || stem in failedKeys -> "REJECTED"
+                    id != null && id in loadedIds -> "loaded"
+                    else -> "skipped/disabled"
+                }
+                LogBuffer.log("Modules", "diverged builtin $rel -> $status")
             }
         }
         val snapshots = buildSnapshots(globalPrefix, loadedIds, traceOverride = newErrors)

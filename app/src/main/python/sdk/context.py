@@ -5,8 +5,8 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from . import _state, notifications, screen
-from .errors import ActionFailed, AdapterError, ContextMismatch, ServicePaused
-from .types import Chat, ContextMatch, Message
+from .errors import ActionFailed, AdapterError, ContextMismatch
+from .types import Chat, Command, ContextMatch, Message
 
 
 class _WorkingGuard:
@@ -64,10 +64,11 @@ class Context:
         self.id: str = str(meta["id"])
         self.package: str = str(meta["package"])
         self.app_name: str = str(meta.get("app_name") or self.package)
-        self.cmd: str = str(meta["cmd"])
-        self.prefix: str = str(meta.get("prefix") or "")
-        self.suffix: str | None = meta.get("suffix")
-        self.trigger: str = str(meta.get("trigger") or (self.prefix + self.cmd))
+        self.cmd: Command = Command(
+            str(meta["cmd"]),
+            prefix=str(meta.get("prefix") or ""),
+            suffix=meta.get("suffix"),
+        )
         self.before: str = str(meta.get("before") or "")
         self.after: str = str(meta.get("after") or "")
         self.chat: Chat = Chat.from_dict(meta.get("chat"), package=self.package, ctx=self)
@@ -154,23 +155,21 @@ class Context:
     ) -> Any:
         """Centralized bridge invocation for Context methods; always raises SdkError on failure."""
         act = action or method_name
-        if check_paused and self.paused:
-            raise ServicePaused(action=act, cmd=self.cmd, chat=self.chat)
         if check_context and self.context_changed:
             raise ContextMismatch(action=act, cmd=self.cmd, chat=self.chat, reason="context_changed")
+        result = _state.invoke(method_name, *args, action=act, check_paused=check_paused)
         if mutates:
             self._acted = True
-        return _state.invoke(method_name, *args, action=act)
+        return result
 
     def __str__(self) -> str:
         data = {
             "id": self.id,
             "package": self.package,
             "app_name": self.app_name,
-            "cmd": self.cmd,
-            "prefix": self.prefix,
-            "suffix": self.suffix,
-            "trigger": self.trigger,
+            "cmd": str(self.cmd),
+            "prefix": self.cmd.prefix,
+            "suffix": self.cmd.suffix,
             "text": self.text,
             "input": self.input,
             "before": self.before,
@@ -219,12 +218,9 @@ class Context:
         )
 
     def _build_notify_title(self) -> str:
-        parts: list[str] = []
-        for raw in (self.trigger or self.cmd, self.app_name, self.chat.key):
-            cleaned = str(raw or "").strip()
-            if cleaned and cleaned not in parts:
-                parts.append(cleaned)
-        return " · ".join(parts)
+        return " · ".join(
+            dict.fromkeys(p for raw in (self.cmd, self.app_name, self.chat.key) if (p := str(raw or "").strip()))
+        )
 
     def notify(
         self,
@@ -375,11 +371,15 @@ class Context:
     # ---- App-specific hooks (overridden by adapters/<package>.py) ----
 
     def _no_adapter(self, hook: str) -> AdapterError:
+        from . import loader
+
+        err = loader.get_adapter_error(self.package)
+        reason = f"adapter_load_failed: {err}" if err else f"not_implemented_for_{self.package}"
         return AdapterError(
             action=hook,
             cmd=self.cmd,
             chat=self.chat,
-            reason=f"not_implemented_for_{self.package}",
+            reason=reason,
         )
 
     def read_messages(self, snap: screen.Snapshot | None = None) -> list[Message]:

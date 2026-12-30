@@ -54,8 +54,8 @@ SCROLL_SETTLE_MS = 300
 VERIFY_DELAY_MS = 350
 SWIPE_DURATION_MS = 220
 MAX_GESTURE_COORD = 16384
-SEND_INITIAL_DELAY_MS = 120
-SEND_POLL_MS = 80
+SEND_INITIAL_DELAY_MS = 250
+SEND_POLL_MS = 200
 SEND_UNCHANGED_SETTLE_MS = 300
 SEND_WAIT_MS = 800
 
@@ -101,18 +101,30 @@ def _take(raw: str | None, max_chars: int) -> str | None:
     return text[:max_chars]
 
 
-def _is_descendant(node: sdk.Node, ancestor_ref: int | None, by_ref: dict[int, sdk.Node]) -> bool:
-    if ancestor_ref is None:
-        return False
+def _as_dict(raw: dict[str, Any] | str | None) -> dict[str, Any] | None:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw:
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _walk_ancestors(node: sdk.Node, by_ref: dict[int, sdk.Node], max_steps: int = 64) -> Iterator[int]:
     cur = node.parent
-    steps = 0
-    while cur is not None and steps < 64:
-        if cur == ancestor_ref:
-            return True
+    for _ in range(max_steps):
+        if cur is None:
+            return
+        yield cur
         parent = by_ref.get(cur)
         cur = parent.parent if parent is not None else None
-        steps += 1
-    return False
+
+
+def _is_descendant(node: sdk.Node, ancestor_ref: int | None, by_ref: dict[int, sdk.Node]) -> bool:
+    return ancestor_ref is not None and any(ref == ancestor_ref for ref in _walk_ancestors(node, by_ref))
 
 
 def _find_owning_row(
@@ -120,16 +132,7 @@ def _find_owning_row(
     by_ref: dict[int, sdk.Node],
     row_ref_to_idx: dict[int, int],
 ) -> int | None:
-    cur = node.parent
-    steps = 0
-    while cur is not None and steps < 64:
-        idx = row_ref_to_idx.get(cur)
-        if idx is not None:
-            return idx
-        parent = by_ref.get(cur)
-        cur = parent.parent if parent is not None else None
-        steps += 1
-    return None
+    return next((row_ref_to_idx[ref] for ref in _walk_ancestors(node, by_ref) if ref in row_ref_to_idx), None)
 
 
 def _parse_rows(
@@ -481,271 +484,230 @@ def _rows_to_messages(
     return out
 
 
-class WhatsAppContext(sdk.Context):
-    """WhatsApp-specific Context subclass with direct single-hop reads & scrolling."""
-
-    @staticmethod
-    def extract_context() -> dict[str, Any] | None:
-        state = _capture_state()
-        if state is None:
-            return None
-        reply_json = json.dumps(state.reply_meta, ensure_ascii=False) if state.reply_meta is not None else None
-        photo_bounds = state.chat.photo_bounds
-        return {
-            "structured": state.chat.structured,
-            "key": state.chat.key,
-            "kind": state.chat.kind,
-            "subtitle": state.chat.subtitle,
-            "subtitle_is_list": state.chat.subtitle_is_list,
-            "tail_items": state.tail_items,
-            "region_bounds": photo_bounds.to_dict() if photo_bounds is not None else None,
-            "input_view_id": state.input_view_id,
-            "reply_json": reply_json,
-            "reply_key": reply_json,
-        }
-
-    @staticmethod
-    def _find_send_node() -> sdk.Node | None:
-        try:
-            snap = sdk.snapshot(raw=False, tree=False, max_nodes=1500)
-        except SdkError:
-            return None
-        if snap.package != PKG or not snap.nodes:
-            return None
-        for n in snap.nodes:
-            if n.id == ID_SEND and n.visible and n.clickable and n.enabled and not n.password:
-                return n
+def _find_send_node() -> sdk.Node | None:
+    try:
+        snap = sdk.snapshot(raw=False, tree=False, max_nodes=1500)
+    except SdkError:
         return None
+    if snap.package != PKG or not snap.nodes:
+        return None
+    return next(
+        (n for n in snap.nodes if n.id == ID_SEND and n.visible and n.clickable and n.enabled and not n.password),
+        None,
+    )
 
-    @staticmethod
-    def confirm_send(
-        trigger: str,
-        text: str,
-        chat_label: str,
-        reply: dict[str, Any] | str | None = None,
-    ) -> str:
-        """Show WhatsApp-formatted send confirmation via Kotlin's generic PromptOverlay."""
-        details = None
-        if isinstance(reply, str) and reply:
-            try:
-                reply_obj = json.loads(reply)
-            except Exception:
-                reply_obj = None
-        else:
-            reply_obj = reply if isinstance(reply, dict) else None
-        if isinstance(reply_obj, dict):
-            snippet = _norm(reply_obj.get("snippet") or reply_obj.get("text"))
-            sender = _norm(reply_obj.get("sender") or reply_obj.get("from_user"))
-            if snippet:
-                details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
 
-        raw = sdk.show_dialog(
-            title=trigger,
-            subtitle=chat_label or "WhatsApp",
-            body=text,
-            details=details,
-            via="ime",
-            editable=False,
-            timeout_ms=60_000,
-            buttons=[
-                sdk.DialogButton("Reject", id="reject"),
-                sdk.DialogButton("Insert", id="insert"),
-                sdk.DialogButton("Send", id="allow", primary=True),
-            ],
-        )
-        from sdk.dialog import parse_confirm_choice
+def extract_context(snap_json: str | None = None) -> dict[str, Any] | None:
+    """Host hook: extract chat fingerprint, photo bounds, and reply preview.
 
-        return parse_confirm_choice(raw, text)
-
-    @staticmethod
-    def before_send() -> dict[str, Any] | None:
-        """Capture pre-write action button state (e.g. Mic vs Send) before Kotlin writes text."""
-        node = WhatsAppContext._find_send_node()
-        if node is None:
-            return None
-        return {"view_id": node.id, "desc": node.desc, "bounds": node.bounds.to_dict()}
-
-    @staticmethod
-    def click_send(
-        session_id: str,
-        module_id: str,
-        expected_text: str,
-        pre_state: dict[str, Any] | str | None = None,
-    ) -> str:
-        """Wait for WhatsApp's Mic -> Send transition and commit click through HostBridge.ctxCommitSend."""
-        if isinstance(pre_state, str):
-            try:
-                pre_hint = json.loads(pre_state) if pre_state else None
-            except Exception:
-                pre_hint = None
-        else:
-            pre_hint = pre_state if isinstance(pre_state, dict) else None
-
-        start_ms = time.monotonic() * 1000.0
-        unchanged_deadline = start_ms + SEND_UNCHANGED_SETTLE_MS
-        wait_deadline = start_ms + SEND_WAIT_MS
-        first_attempt = True
-        last_reason = "no_send_button"
-        scope = _state.get_scope()
-
-        while True:
-            try:
-                sdk.sleep_ms(SEND_INITIAL_DELAY_MS if first_attempt else SEND_POLL_MS)
-            except ServicePaused:
-                return "paused"
-            first_attempt = False
-
-            node = WhatsAppContext._find_send_node()
-            if node is None or node.ref is None:
-                last_reason = "no_send_button"
-            else:
-                now_ms = time.monotonic() * 1000.0
-                unchanged_from_empty = (
-                    bool(expected_text)
-                    and pre_hint is not None
-                    and pre_hint.get("desc") is not None
-                    and node.id == pre_hint.get("view_id")
-                    and node.desc == pre_hint.get("desc")
-                    and now_ms < unchanged_deadline
-                )
-                if unchanged_from_empty:
-                    last_reason = "send_button_unchanged"
-                else:
-                    try:
-                        _state.invoke(
-                            "ctxCommitSend",
-                            scope.owner_id,
-                            module_id,
-                            session_id,
-                            int(node.ref),
-                            expected_text,
-                            action="click_send",
-                        )
-                        return "sent"
-                    except SdkError as exc:
-                        if exc.code in (
-                            "paused",
-                            "app_not_allowed",
-                            "send_not_enabled",
-                            "context_mismatch",
-                            "input_changed",
-                            "service_disconnected",
-                        ):
-                            return exc.reason or exc.code
-                        last_reason = exc.reason or exc.code
-
-            if (time.monotonic() * 1000.0) >= wait_deadline:
-                return last_reason
-
-    @staticmethod
-    def before_insert(
-        origin_key: str,
-        origin_kind: str,
-        origin_subtitle: str,
-        origin_sub_is_list: bool | str,
-        reply: dict[str, Any] | str | None,
-        budget_ms: int | str = 2500,
-    ) -> str:
-        if isinstance(reply, str):
-            try:
-                reply_obj = json.loads(reply) if reply else None
-            except Exception:
-                return "attached"
-        else:
-            reply_obj = reply
-        if not isinstance(reply_obj, dict):
-            return "attached"
-
-        r_sender = _norm(reply_obj.get("sender"))
-        r_snippet = _norm(reply_obj.get("snippet"))
-        r_time = _norm(reply_obj.get("time"))
-        ok_key = _norm(origin_key)
-        ok_kind = _norm(origin_kind)
-        try:
-            budget = int(budget_ms)
-        except (TypeError, ValueError):
-            budget = 2500
-        budget = max(0, min(MAX_SCROLL_BUDGET_MS, budget))
-
+    Reuses `snap_json` when Kotlin already captured the screen snapshot for this command.
+    """
+    if snap_json:
+        parsed = _as_dict(snap_json)
+        state = _parse_state(sdk.screen.parse_snapshot(parsed)) if parsed is not None else None
+    else:
         state = _capture_state()
+    if state is None:
+        return None
+    reply_json = json.dumps(state.reply_meta, ensure_ascii=False) if state.reply_meta is not None else None
+    photo_bounds = state.chat.photo_bounds
+    return {
+        "structured": state.chat.structured,
+        "key": state.chat.key,
+        "kind": state.chat.kind,
+        "subtitle": state.chat.subtitle,
+        "subtitle_is_list": state.chat.subtitle_is_list,
+        "tail_items": state.tail_items,
+        "region_bounds": photo_bounds.to_dict() if photo_bounds is not None else None,
+        "input_view_id": state.input_view_id,
+        "reply_json": reply_json,
+    }
+
+
+def confirm_send(
+    trigger: str,
+    text: str,
+    chat_label: str,
+    reply: dict[str, Any] | str | None = None,
+) -> str:
+    """Host hook: delegate WhatsApp confirmation prompt to shared `default_confirm_send`."""
+    return sdk.dialog.default_confirm_send(
+        trigger,
+        text,
+        chat_label,
+        reply,
+        default_subtitle="WhatsApp",
+        timeout_ms=60_000,
+    )
+
+
+def before_send() -> dict[str, Any] | None:
+    """Host hook: capture pre-write action button state (e.g. Mic vs Send) before Kotlin writes text."""
+    node = _find_send_node()
+    if node is None:
+        return None
+    return {"view_id": node.id, "desc": node.desc, "bounds": node.bounds.to_dict()}
+
+
+def click_send(
+    session_id: str,
+    module_id: str,
+    expected_text: str,
+    pre_state: dict[str, Any] | str | None = None,
+) -> str:
+    """Host hook: wait for Mic -> Send transition and commit click through HostBridge.ctxCommitSend."""
+    pre_hint = _as_dict(pre_state)
+    start_ms = time.monotonic() * 1000.0
+    unchanged_deadline = start_ms + SEND_UNCHANGED_SETTLE_MS
+    wait_deadline = start_ms + SEND_WAIT_MS
+    first_attempt = True
+    last_reason = "no_send_button"
+    scope = _state.get_scope()
+
+    while True:
+        try:
+            sdk.sleep_ms(SEND_INITIAL_DELAY_MS if first_attempt else SEND_POLL_MS)
+        except ServicePaused:
+            return "paused"
+        first_attempt = False
+
+        node = _find_send_node()
+        if node is None or node.ref is None:
+            last_reason = "no_send_button"
+        else:
+            now_ms = time.monotonic() * 1000.0
+            unchanged_from_empty = (
+                bool(expected_text)
+                and pre_hint is not None
+                and pre_hint.get("desc") is not None
+                and node.id == pre_hint.get("view_id")
+                and node.desc == pre_hint.get("desc")
+                and now_ms < unchanged_deadline
+            )
+            if unchanged_from_empty:
+                last_reason = "send_button_unchanged"
+            else:
+                try:
+                    _state.invoke(
+                        "ctxCommitSend",
+                        scope.owner_id,
+                        module_id,
+                        session_id,
+                        int(node.ref),
+                        expected_text,
+                        action="click_send",
+                    )
+                    return "sent"
+                except SdkError as exc:
+                    if exc.code in (
+                        "paused",
+                        "app_not_allowed",
+                        "send_not_enabled",
+                        "context_mismatch",
+                        "input_changed",
+                        "service_disconnected",
+                    ):
+                        return exc.reason or exc.code
+                    last_reason = exc.reason or exc.code
+
+        if (time.monotonic() * 1000.0) >= wait_deadline:
+            return last_reason
+
+
+def before_insert(
+    origin_key: str,
+    origin_kind: str,
+    reply: dict[str, Any] | str | None,
+    budget_ms: int = 2500,
+) -> str:
+    """Host hook: scroll to and swipe-to-reply to the target message before inserting."""
+    reply_obj = _as_dict(reply)
+    if reply_obj is None:
+        return "attached"
+
+    r_sender = _norm(reply_obj.get("sender"))
+    r_snippet = _norm(reply_obj.get("snippet"))
+    r_time = _norm(reply_obj.get("time"))
+    ok_key = _norm(origin_key)
+    ok_kind = _norm(origin_kind)
+    budget = max(0, min(MAX_SCROLL_BUDGET_MS, int(budget_ms)))
+
+    state = _capture_state()
+    if not r_snippet:
         if not _same_chat(ok_key, state):
             return "context_lost"
         if state.reply_meta is not None:
             return "already_attached" if _matches_preview(r_sender, r_snippet, state.reply_meta) else "warn:conflict"
-        if not r_snippet:
-            return "warn:no_snippet"
+        return "warn:no_snippet"
 
-        elapsed_ms = 0
-        scrolls = 0
-        prev_top = _top_key(state.rows)
+    elapsed_ms = 0
+    scrolls = 0
+    prev_top = _top_key(state.rows) if state is not None else None
 
-        while True:
-            if not _same_chat(ok_key, state):
-                return "context_lost"
-            if state.reply_meta is not None:
-                return (
-                    "already_attached" if _matches_preview(r_sender, r_snippet, state.reply_meta) else "warn:conflict"
-                )
+    while True:
+        if not _same_chat(ok_key, state):
+            return "context_lost"
+        if state.reply_meta is not None:
+            return "already_attached" if _matches_preview(r_sender, r_snippet, state.reply_meta) else "warn:conflict"
 
-            status, matched_row = _find_unique_row(state.rows, r_sender, r_snippet, r_time, ok_kind == "group", ok_key)
-            if status == "ambiguous":
-                return "warn:ambiguous"
-            if status == "unique" and matched_row is not None:
-                swipe = _compute_swipe(
-                    matched_row.bounds,
-                    state.list_node.bounds if state.list_node is not None else None,
-                )
-                if swipe is not None:
-                    try:
-                        swiped = sdk.gesture(swipe, duration_ms=SWIPE_DURATION_MS)
-                    except SdkError:
-                        return "warn:attach_failed"
-                    if not swiped:
-                        return "warn:attach_failed"
-                    sdk.sleep_ms(VERIFY_DELAY_MS)
-                    verify = _capture_state()
-                    if not _same_chat(ok_key, verify):
-                        return "context_lost"
-                    if verify and _matches_preview(r_sender, r_snippet, verify.reply_meta):
-                        return "attached"
+        status, matched_row = _find_unique_row(state.rows, r_sender, r_snippet, r_time, ok_kind == "group", ok_key)
+        if status == "ambiguous":
+            return "warn:ambiguous"
+        if status == "unique" and matched_row is not None:
+            swipe = _compute_swipe(
+                matched_row.bounds,
+                state.list_node.bounds if state.list_node is not None else None,
+            )
+            if swipe is not None:
+                try:
+                    swiped = sdk.gesture(swipe, duration_ms=SWIPE_DURATION_MS)
+                except SdkError:
                     return "warn:attach_failed"
+                if not swiped:
+                    return "warn:attach_failed"
+                sdk.sleep_ms(VERIFY_DELAY_MS)
+                verify = _capture_state()
+                if not _same_chat(ok_key, verify):
+                    return "context_lost"
+                if verify and _matches_preview(r_sender, r_snippet, verify.reply_meta):
+                    return "attached"
+                return "warn:attach_failed"
 
-            if scrolls >= MAX_SCROLL_STEPS or elapsed_ms >= budget:
-                return "warn:not_found"
-            list_node = state.list_node
-            if (
-                list_node is None
-                or not list_node.scrollable
-                or list_node.ref is None
-                or not list_node.has_action(sdk.ACTIONS.SCROLL_BACKWARD)
-            ):
-                return "warn:not_found"
-            try:
-                scrolled = list_node.scroll("backward")
-            except SdkError:
-                return "warn:not_found"
-            if not scrolled:
-                return "warn:not_found"
+        if scrolls >= MAX_SCROLL_STEPS or elapsed_ms >= budget:
+            return "warn:not_found"
+        list_node = state.list_node
+        if (
+            list_node is None
+            or not list_node.scrollable
+            or list_node.ref is None
+            or not list_node.has_action(sdk.ACTIONS.SCROLL_BACKWARD)
+        ):
+            return "warn:not_found"
+        try:
+            scrolled = list_node.scroll("backward")
+        except SdkError:
+            return "warn:not_found"
+        if not scrolled:
+            return "warn:not_found"
 
-            scrolls += 1
+        scrolls += 1
+        new_top = None
+        for _ in range(2):
             sdk.sleep_ms(SCROLL_SETTLE_MS)
             elapsed_ms += SCROLL_SETTLE_MS
             state = _capture_state()
             if not _same_chat(ok_key, state):
                 return "context_lost"
-
             new_top = _top_key(state.rows)
-            if new_top is None or new_top == prev_top:
-                if elapsed_ms < budget:
-                    sdk.sleep_ms(SCROLL_SETTLE_MS)
-                    elapsed_ms += SCROLL_SETTLE_MS
-                    state = _capture_state()
-                    if not _same_chat(ok_key, state):
-                        return "context_lost"
-                    new_top = _top_key(state.rows)
-            if new_top is None or new_top == prev_top:
-                return "warn:not_found"
-            prev_top = new_top
+            if (new_top is not None and new_top != prev_top) or elapsed_ms >= budget:
+                break
+        if new_top is None or new_top == prev_top:
+            return "warn:not_found"
+        prev_top = new_top
+
+
+class WhatsAppContext(sdk.Context):
+    """WhatsApp-specific Context subclass with direct single-hop reads & scrolling."""
 
     def read_messages(self, snap: sdk.Snapshot | None = None) -> list[sdk.Message]:
         current = snap if snap is not None else self.snapshot(raw=False, tree=False, include_ref=True)

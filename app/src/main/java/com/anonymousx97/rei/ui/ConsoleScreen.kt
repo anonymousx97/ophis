@@ -57,6 +57,7 @@ private val DUMP_DELAYS = listOf(0, 3, 5, 10)
 private fun isErrorLogLine(line: String): Boolean =
     line.contains("FAIL", ignoreCase = true) ||
         line.contains("ERR:", ignoreCase = false) ||
+        line.contains("REJECTED", ignoreCase = false) ||
         line.contains("error", ignoreCase = true) ||
         line.contains("failed", ignoreCase = true) ||
         line.contains("exc=", ignoreCase = true) ||
@@ -112,9 +113,13 @@ internal fun ConsoleScreen(
     val history = remember { mutableStateListOf<String>() }
     var historyIndex by remember { mutableIntStateOf(-1) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var showRestartDialog by remember { mutableStateOf(false) }
+    var restarting by remember { mutableStateOf(false) }
 
     val dumpSavedTemplate = stringResource(R.string.toast_dump_saved)
     val dumpFailedMsg = stringResource(R.string.toast_dump_failed)
+    val restartSoftDone = stringResource(R.string.console_restart_soft_done)
+    val restartSoftFailed = stringResource(R.string.console_restart_soft_failed)
 
     val filteredLines = remember(logText, activeFilters) { filterLogLines(logText, activeFilters) }
     val errorColor = MaterialTheme.colorScheme.error
@@ -204,7 +209,35 @@ internal fun ConsoleScreen(
             .graphicsLayer { }
             .padding(horizontal = rhythm.screenPaddingH, vertical = rhythm.screenPaddingV)
     ) {
-        ScreenTitle(stringResource(R.string.console_title))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = rhythm.titleGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ScreenTitle(
+                stringResource(R.string.console_title),
+                modifier = Modifier.weight(1f),
+                bottomPadding = 0.dp
+            )
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showRestartDialog = true
+                },
+                enabled = !restarting,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    stringResource(R.string.console_restart),
+                    fontSize = rhythm.captionSize,
+                    maxLines = 1
+                )
+            }
+        }
 
         if (isPaused) {
             Text(
@@ -519,6 +552,71 @@ internal fun ConsoleScreen(
                 }
             }
         }
+    }
+
+    if (showRestartDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestartDialog = false },
+            title = { Text(stringResource(R.string.console_restart_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(rhythm.formGap)) {
+                    Text(
+                        text = stringResource(R.string.console_restart_soft_desc),
+                        fontSize = rhythm.captionSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showRestartDialog = false
+                            restarting = true
+                            scope.launch {
+                                val ok = withContext(app.backendDispatcher) {
+                                    app.softRestartPython(
+                                        commandManager.getTriggerPrefixes(),
+                                        commandManager.getClosingTrigger()
+                                    )
+                                }
+                                lastLogVersion = LogBuffer.version()
+                                logText = LogBuffer.dump()
+                                scrollToBottomPending = true
+                                notice = if (ok) restartSoftDone else restartSoftFailed
+                                restarting = false
+                            }
+                        },
+                        enabled = !restarting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.console_restart_soft))
+                    }
+                    SlateDivider()
+                    Text(
+                        text = stringResource(R.string.console_restart_hard_desc),
+                        fontSize = rhythm.captionSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showRestartDialog = false
+                            RestartActivity.restartApp(context)
+                        },
+                        enabled = !restarting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.console_restart_hard))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showRestartDialog = false }) {
+                    Text(stringResource(R.string.commands_cancel))
+                }
+            }
+        )
     }
 }
 

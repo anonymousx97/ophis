@@ -106,31 +106,42 @@ def parse_confirm_choice(raw: str | None, fallback_text: str) -> str:
     return json.dumps({"choice": choice, "text": text}, ensure_ascii=False)
 
 
+def format_reply_details(reply: dict[str, Any] | str | None) -> str | None:
+    """Format a quoted reply dict or JSON string into the standard dialog detail line."""
+    if isinstance(reply, str) and reply:
+        try:
+            rep = json.loads(reply)
+        except Exception:
+            return None
+    else:
+        rep = reply if isinstance(reply, dict) else None
+    if not isinstance(rep, dict):
+        return None
+    snippet = str(rep.get("snippet") or rep.get("text") or "").strip()
+    if not snippet:
+        return None
+    sender = str(rep.get("sender") or rep.get("from_user") or "").strip()
+    return f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
+
+
 def default_confirm_send(
     trigger: str,
     text: str,
     chat_label: str,
-    reply_json: str | None = None,
+    reply_json: dict[str, Any] | str | None = None,
+    *,
+    default_subtitle: str | None = None,
+    timeout_ms: int = 30_000,
 ) -> str:
-    """Generic fallback send confirmation prompt when an app has no custom adapter."""
-    details = None
-    if reply_json:
-        try:
-            rep = json.loads(reply_json) if isinstance(reply_json, str) else reply_json
-            if isinstance(rep, dict):
-                snippet = str(rep.get("snippet") or rep.get("text") or "").strip()
-                sender = str(rep.get("sender") or rep.get("from_user") or "").strip()
-                if snippet:
-                    details = f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
-        except Exception:
-            pass
+    """Shared send confirmation prompt used by default and app adapters."""
     raw = show_dialog(
         title=trigger,
-        subtitle=chat_label or None,
+        subtitle=chat_label or default_subtitle,
         body=text,
-        details=details,
+        details=format_reply_details(reply_json),
         via="ime",
         editable=False,
+        timeout_ms=timeout_ms,
         buttons=[
             DialogButton("Reject", id="reject"),
             DialogButton("Insert", id="insert"),

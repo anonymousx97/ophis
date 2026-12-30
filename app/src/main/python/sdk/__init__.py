@@ -31,7 +31,7 @@ from .screen import (
     wait_for,
 )
 from .storage import storage
-from .types import Bounds, Chat, ContextMatch, Event, MemEntry, Message, StorageEntry
+from .types import Bounds, Chat, Command, ContextMatch, Event, MemEntry, Message, StorageEntry
 
 
 def init(bridge: Any, root_dir: str) -> None:
@@ -45,6 +45,7 @@ __all__ = [
     "App",
     "Bounds",
     "Chat",
+    "Command",
     "Context",
     "ContextMatch",
     "DialogButton",

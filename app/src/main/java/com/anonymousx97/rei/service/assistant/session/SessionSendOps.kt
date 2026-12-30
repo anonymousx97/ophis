@@ -362,7 +362,7 @@ internal class SessionSendOps(
         live?.expectedInputText = ""
         LogBuffer.log("Session", "send_ok id=${session.id.take(8)}")
         ctx.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-        ctx.statsManager.recordUsage(session.trigger)
+        ctx.statsManager.recordUsage(session.commandName)
         return true to null
     }
 

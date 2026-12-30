@@ -6,7 +6,7 @@ Adapters teach Rei how to read chat context, locate the composer/send button, sc
 - **On-device path:** `filesDir/python/adapters/com.whatsapp.py`
 - **Kotlin caller:** [`AppAdapterHost.kt`](../../app/src/main/java/com/anonymousx97/rei/session/AppAdapterHost.kt)
 
-`com.whatsapp.py` subclasses `sdk.Context` via `WhatsAppContext` (`CONTEXT_CLASS = WhatsAppContext`). When a command triggers in WhatsApp, `sdk.dispatcher` instantiates `WhatsAppContext` so plugins automatically get `ctx.read_messages()`, `ctx.scroll()`, `ctx.find_messages()`, `ctx.find_message()`, and `msg.reply()` without extra Kotlin adapter bounces.
+`com.whatsapp.py` keeps the 5 Kotlin-invoked host hooks (`extract_context`, `confirm_send`, `before_send`, `click_send`, `before_insert`) as **module-level functions** and subclasses `sdk.Context` via `WhatsAppContext` (`CONTEXT_CLASS = WhatsAppContext`) purely for plugin-facing instance methods (`read_messages()`, `scroll()`, `find_messages()`, `find_message()`, `reply_to()`). When a command triggers in WhatsApp, `sdk.dispatcher` instantiates `WhatsAppContext` without extra Kotlin adapter bounces. (`sdk.loader.call_adapter()` still falls back to `@staticmethod` methods on `CONTEXT_CLASS` for custom adapters.)
 
 ---
 
@@ -20,13 +20,11 @@ Adapters teach Rei how to read chat context, locate the composer/send button, sc
 
 ---
 
-## `WhatsAppContext(sdk.Context)` Methods
+## Module-Level Host Hooks (Called by Kotlin)
 
-### Pre-Session Static Hooks (Called by Kotlin)
+#### `extract_context(snap_json=None) -> dict[str, Any] | None`
 
-#### `extract_context() -> dict[str, Any] | None`
-
-Reads the current WhatsApp chat header, message tail signatures, photo bounds (`region_bounds`), input view ID, and attached reply preview. Returns `None` if no WhatsApp chat window is available.
+Reads the current WhatsApp chat header, message tail signatures, photo bounds (`region_bounds`), input view ID, and attached reply preview. When Kotlin already captured `originDump` for the command, it passes `snap_json` (with `ref`/`parent` preserved) to avoid a second tree snapshot IPC call. Returns `None` if no WhatsApp chat window is available.
 
 ```json
 {
@@ -47,7 +45,7 @@ Kotlin (`ChatFingerprintParser`) immediately SHA-256-hashes `tail_items` and dis
 
 #### `confirm_send(trigger, text, chat_label, reply=None) -> str`
 
-Uses Kotlin's `sdk.show_dialog(..., via="ime", editable=False)` monochrome SwiftSlate prompt (`MediaImeService` docked/two-pane/floating host with `PromptOverlay` fallback): optional `Replying to` quote strip above the read-only scrollable borderless tonal text box, default footer pill row (icon + command with trigger prefix stripped + flat tonal `chat_label` pill), and horizontal `Reject` (`"reject"`) | `Insert` (`"insert"`) | `Send` (`"allow"`) pill buttons. Returns normalized JSON `{"choice": "<id>", "text": "<text>"}` via `sdk.dialog.parse_confirm_choice()`.
+Delegates to `sdk.dialog.default_confirm_send(..., default_subtitle="WhatsApp", timeout_ms=60_000)` using Kotlin's monochrome SwiftSlate prompt (`MediaImeService` docked/two-pane/floating host with `PromptOverlay` fallback). Kotlin passes the bare command name (`session.commandName`). Returns normalized JSON `{"choice": "<id>", "text": "<text>"}`.
 
 #### `before_send() -> dict[str, Any] | None`
 
@@ -57,9 +55,9 @@ Captures the pre-write `com.whatsapp:id/send` button state (`view_id`, `desc`, `
 
 Polls `com.whatsapp:id/send` (pause-aware `sdk.sleep_ms()`), waits for WhatsApp's Mic → Send `desc` flip when `pre_state` matched, and triggers `HostBridge.ctxCommitSend(owner_id, module_id, session_id, ref, expected_text)`. Returns `"sent"` on success or a short failure reason string.
 
-#### `before_insert(origin_key, origin_kind, origin_subtitle, origin_sub_is_list, reply, budget_ms=2500) -> str`
+#### `before_insert(origin_key, origin_kind, reply, budget_ms=2500) -> str`
 
-Called by the host before inserting/sending a reply-scoped message. Accepts native typed arguments (`bool` for `origin_sub_is_list`, `int` for `budget_ms`, `dict | str | None` for `reply`). Scrolls back to find the target message and performs a swipe-to-reply gesture.
+Called by the host before inserting/sending a reply-scoped message. Scrolls back to find the target message and performs a swipe-to-reply gesture.
 
 **Return values:**
 
@@ -74,7 +72,7 @@ Called by the host before inserting/sending a reply-scoped message. Accepts nati
 | `"warn:not_found"` | Target row not found within budget/scroll steps |
 | `"warn:attach_failed"` | Gesture failed or preview did not match after swipe |
 
-### In-Session Instance Methods (Called by Plugins on `ctx`)
+## `WhatsAppContext(sdk.Context)` In-Session Methods (Called by Plugins on `ctx`)
 
 - `ctx.read_messages(snap=None) -> list[sdk.Message]` — parses visible rows ordered **newest → oldest** directly into `sdk.Message` objects (with `chat`, `bounds`, `sig`, and `reply_to_message` when quoted).
 - `ctx.scroll(steps=3, direction="backward") -> Iterator[sdk.Snapshot]` — scrolls `android:id/list` directly via `self.snapshot(include_ref=True)` and `node.scroll()`, using pause-aware `sdk.sleep_ms()`.

@@ -80,6 +80,12 @@ def test_whatsapp_adapter_replays_real_dumps(fake_bridge, tmp_path: Path, dump_n
     assert extracted["structured"] is True
     assert extracted["key"]
 
+    # Passing a pre-captured snapshot JSON avoids a redundant bridge snapshot call.
+    calls_before = len(fake_bridge.calls)
+    ctx_reused_raw = loader.call_adapter("com.whatsapp", "extract_context", json.dumps(tree))
+    assert json.loads(ctx_reused_raw) == extracted
+    assert [c for c in fake_bridge.calls[calls_before:] if c[0] == "snapshot"] == []
+
     send_raw = loader.call_adapter("com.whatsapp", "before_send")
     if send_raw is not None:
         assert "bounds" in json.loads(send_raw)
@@ -170,7 +176,7 @@ def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Pat
     raw = loader.call_adapter(
         "com.whatsapp",
         "confirm_send",
-        ".reply",
+        "reply",
         "hello world",
         "Alice",
         json.dumps({"sender": "Alice", "snippet": "hey"}),
@@ -182,3 +188,26 @@ def test_whatsapp_confirm_send_presents_three_options(fake_bridge, tmp_path: Pat
     assert [b["id"] for b in spec["buttons"]] == ["reject", "insert", "allow"]
     assert "Alice" in spec["subtitle"]
     assert "hey" in spec["details"]
+
+
+def test_adapter_load_error_surfaces_in_context_error_and_before_insert_trimmed(fake_bridge, tmp_path: Path):
+    broken = tmp_path / "adapters" / "com.broken.app.py"
+    broken.write_text("def oops(:\n", encoding="utf-8")
+    ctx_cls = loader.get_context_class("com.broken.app")
+    assert ctx_cls is sdk.Context
+    ctx = ctx_cls(meta={"id": "e1", "cmd": "ping", "package": "com.broken.app"}, module_id="m1")
+    with pytest.raises(sdk.errors.AdapterError) as exc_info:
+        ctx.read_messages()
+    assert "adapter_load_failed" in exc_info.value.reason
+
+    shutil.copy2(ADAPTER_SRC, tmp_path / "adapters" / "com.whatsapp.py")
+    fake_bridge.snapshot_data = {
+        "package": "com.whatsapp",
+        "count": 2,
+        "nodes": [
+            {"ref": 1, "id": "com.whatsapp:id/conversation_contact_name", "text": "Alice", "bounds": {"left": 0, "top": 0, "right": 200, "bottom": 60}},
+            {"ref": 2, "id": "android:id/list", "scrollable": True, "bounds": {"left": 0, "top": 60, "right": 1080, "bottom": 1800}},
+        ],
+    }
+    res = loader.call_adapter("com.whatsapp", "before_insert", "Alice", "dm", json.dumps({"snippet": "missing"}), 0)
+    assert res == "warn:not_found"

@@ -11,7 +11,7 @@ from . import _state
 from .errors import ActionFailed, PermissionDenied, ServicePaused, WaitTimeout
 from .types import Bounds
 
-SLEEP_SLICE_MS = 25
+SLEEP_SLICE_MS = 100
 
 
 class ACTIONS(IntEnum):
@@ -176,7 +176,7 @@ def snapshot(
 ) -> Snapshot:
     scope = _state.get_scope()
     pkg = expected_package if expected_package is not None else scope.expected_package
-    data = _state.call_json(
+    data = _state.invoke(
         "snapshot",
         scope.owner_id,
         scope.module_id,
@@ -197,7 +197,7 @@ def snapshot(
 def node_action(ref: int, action_id: int, args: dict[str, Any] | None = None) -> bool:
     scope = _require_writable("node_action", allow_adapter=True)
     args_json = json.dumps(args, ensure_ascii=False) if args else None
-    result = _state.call_json(
+    result = _state.invoke(
         "nodeAction",
         scope.owner_id,
         scope.module_id,
@@ -212,13 +212,13 @@ def node_action(ref: int, action_id: int, args: dict[str, Any] | None = None) ->
 
 def global_action(action_id: int) -> bool:
     scope = _require_writable("global_action")
-    return bool(_state.call_json("globalAction", scope.module_id, int(action_id), action="global_action"))
+    return bool(_state.invoke("globalAction", scope.module_id, int(action_id), action="global_action"))
 
 
 def gesture(strokes: list[list[list[float | int]]], duration_ms: int = 100) -> bool:
     scope = _require_writable("gesture", allow_adapter=True)
     strokes_json = json.dumps(strokes)
-    return bool(_state.call_json("gesture", scope.module_id, strokes_json, int(duration_ms), action="gesture"))
+    return bool(_state.invoke("gesture", scope.module_id, strokes_json, int(duration_ms), action="gesture"))
 
 
 def tap(x: float, y: float, duration_ms: int = 50) -> bool:
@@ -243,7 +243,7 @@ def screenshot(bounds: Bounds | dict[str, int] | None = None, quality: int = 80)
     scope = _require_writable("screenshot")
     bounds_dict = bounds.to_dict() if isinstance(bounds, Bounds) else bounds
     bounds_json = json.dumps(bounds_dict) if bounds_dict else None
-    data = _state.call_json("screenshot", scope.module_id, bounds_json, int(quality), action="screenshot")
+    data = _state.invoke("screenshot", scope.module_id, bounds_json, int(quality), action="screenshot")
     if isinstance(data, dict) and data.get("mem_id"):
         return str(data["mem_id"])
     raise ActionFailed(action="screenshot", cmd=scope.cmd, chat=scope.chat, reason="missing_mem_id")
@@ -251,11 +251,13 @@ def screenshot(bounds: Bounds | dict[str, int] | None = None, quality: int = 80)
 
 def dump() -> int:
     scope = _state.get_scope()
-    return int(_state.call_json("dumpScreen", scope.module_id, scope.owner_id, action="dump"))
+    return int(_state.invoke("dumpScreen", scope.module_id, scope.owner_id, action="dump"))
 
 
 def sleep_ms(ms: float) -> None:
     remaining = max(0, int(ms))
+    if remaining <= 0:
+        return
     bridge = _state.get_bridge()
     scope = _state.get_scope()
     while remaining > 0:
@@ -280,14 +282,9 @@ def _node_matches(node: Node, query: dict[str, Any] | Callable[[Node], bool]) ->
     if not isinstance(query, dict):
         return False
     for key, expected in query.items():
-        if key == "text_contains":
-            if not isinstance(node.text, str) or not isinstance(expected, str) or expected not in node.text:
-                return False
-        elif key == "desc_contains":
-            if not isinstance(node.desc, str) or not isinstance(expected, str) or expected not in node.desc:
-                return False
-        elif key == "id_contains":
-            if not isinstance(node.id, str) or not isinstance(expected, str) or expected not in node.id:
+        if key in ("text_contains", "desc_contains", "id_contains"):
+            actual = getattr(node, key.removesuffix("_contains"), None)
+            if not isinstance(actual, str) or not isinstance(expected, str) or expected not in actual:
                 return False
         elif key == "class":
             if node.cls != expected:

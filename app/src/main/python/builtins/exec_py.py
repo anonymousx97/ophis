@@ -76,10 +76,9 @@ def exec_py(ctx):
             ctx.insert(body)
         return
 
-    if not body and silent:
-        return
     if silent:
-        ctx.insert(body)
+        if body:
+            ctx.insert(body)
         return
 
     parts = [f"```python\n{code}\n```"]

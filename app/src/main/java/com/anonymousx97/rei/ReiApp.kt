@@ -568,6 +568,14 @@ class ReiApp : Application() {
     internal fun currentManagedRamBytes(): Long =
         currentNonSessionRamBytes() + sessionManager.totalPayloadBytes()
 
+    internal fun softRestartPython(globalPrefixes: List<String>, closingTrigger: String): Boolean {
+        val sync = moduleRuntime.store.syncDefaultsOnAppUpdate()
+        val divergedSdk = com.anonymousx97.rei.module.logBundledSyncResult(sync)
+        val ok = pythonHost.reloadSdk(hostBridge, divergedSdk)
+        moduleRuntime.reloadAll(globalPrefixes, closingTrigger, divergedFiles = sync.diverged)
+        return ok
+    }
+
     internal fun evalRepl(code: String): Pair<Boolean, String> {
         moduleRuntime.store.seedAllDefaults()
         if (!pythonHost.bootstrapSdk(hostBridge)) {

@@ -1,5 +1,6 @@
 package com.anonymousx97.rei.module
 
+import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.mem.readStreamBoundedBytes
 import com.anonymousx97.rei.session.sha256Hex
 import org.json.JSONObject
@@ -26,8 +27,30 @@ data class StoredAdapterRecord(
 
 data class BundledSyncResult(
     val updated: List<String>,
-    val diverged: List<String>
+    val diverged: List<String>,
+    val created: List<String> = emptyList(),
+    val overwrittenNoBaseline: List<String> = emptyList()
 )
+
+internal fun logBundledSyncResult(sync: BundledSyncResult): List<String> {
+    if (sync.created.isNotEmpty()) {
+        LogBuffer.log("Modules", "seeded ${sync.created.size} missing bundled file(s): ${sync.created.joinToString(",")}")
+    }
+    if (sync.updated.isNotEmpty()) {
+        LogBuffer.log("Modules", "updated ${sync.updated.size} unmodified bundled file(s): ${sync.updated.joinToString(",")}")
+    }
+    if (sync.overwrittenNoBaseline.isNotEmpty()) {
+        LogBuffer.log(
+            "Modules",
+            "overwrote ${sync.overwrittenNoBaseline.size} bundled file(s) (no baseline hash in .bundled_hashes.json): ${sync.overwrittenNoBaseline.joinToString(",")}"
+        )
+    }
+    if (sync.diverged.isNotEmpty()) {
+        // Log only; never spawn TYPE_ACCESSIBILITY_OVERLAY during activity launch/reconnect.
+        LogBuffer.log("Modules", "diverged local edits kept (${sync.diverged.size}): ${sync.diverged.joinToString(",")}")
+    }
+    return sync.diverged.filter { it.startsWith("${ModuleStore.SDK_DIR}/") }
+}
 
 /**
  * Manages flat `.py` files under `filesDir/python/` (`sdk/`, `builtins/`, `plugins/`, `adapters/`,
@@ -107,7 +130,9 @@ class ModuleStore(val pythonRoot: File) {
         val hashesFile = File(pythonRoot, ".bundled_hashes.json")
         val prevHashes = readHashesMap(hashesFile)
         val nextHashes = HashMap(prevHashes)
+        val created = ArrayList<String>()
         val updated = ArrayList<String>()
+        val overwrittenNoBaseline = ArrayList<String>()
         val diverged = ArrayList<String>()
 
         val groups = listOf(
@@ -126,7 +151,7 @@ class ModuleStore(val pythonRoot: File) {
                 if (!target.isFile) {
                     if (writeTextConfined(dir, target, apkBytes) == null) {
                         nextHashes[relKey] = apkHash
-                        updated.add(relKey)
+                        created.add(relKey)
                     }
                     continue
                 }
@@ -137,7 +162,12 @@ class ModuleStore(val pythonRoot: File) {
                     continue
                 }
                 val prevHash = prevHashes[relKey]
-                if (prevHash == null || diskHash == prevHash) {
+                if (prevHash == null) {
+                    if (writeTextConfined(dir, target, apkBytes) == null) {
+                        nextHashes[relKey] = apkHash
+                        overwrittenNoBaseline.add(relKey)
+                    }
+                } else if (diskHash == prevHash) {
                     if (writeTextConfined(dir, target, apkBytes) == null) {
                         nextHashes[relKey] = apkHash
                         updated.add(relKey)
@@ -149,7 +179,12 @@ class ModuleStore(val pythonRoot: File) {
         }
 
         writeHashesMap(hashesFile, nextHashes)
-        BundledSyncResult(updated = updated, diverged = diverged)
+        BundledSyncResult(
+            updated = updated,
+            diverged = diverged,
+            created = created,
+            overwrittenNoBaseline = overwrittenNoBaseline
+        )
     }
 
     internal fun bundledResourceMap(): Map<String, String> = LinkedHashMap<String, String>().apply {

@@ -151,7 +151,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
                 ctx.sessionManager.discard(liveSession.id)
                 SessionNotificationHelper.cancel(ctx.service.applicationContext, liveSession.notificationId)
                 ctx.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                ctx.statsManager.recordUsage(liveSession.trigger)
+                ctx.statsManager.recordUsage(liveSession.commandName)
                 if (partialCount != null) ctx.showToast(ctx.service.getString(R.string.toast_fg_partial, partialCount))
                 else replyWarningRes?.let { ctx.showToast(ctx.service.getString(it)) }
             }
@@ -308,7 +308,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
         }
         if (wrote) {
             ctx.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            ctx.statsManager.recordUsage(session.trigger)
+            ctx.statsManager.recordUsage(session.commandName)
             if (markDone) ctx.markLiveSessionDone(sessionId, live)
             true to null
         } else {

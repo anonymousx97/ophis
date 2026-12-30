@@ -412,19 +412,13 @@ class AssistantService : AccessibilityService() {
                     SessionNotificationHelper.showDumpHelper(applicationContext)
                 }
                 val sync = moduleRuntime.store.syncDefaultsOnAppUpdate()
-                if (sync.updated.isNotEmpty()) {
-                    LogBuffer.log("Modules", "synced ${sync.updated.size} bundled file(s): ${sync.updated.joinToString(",")}")
-                }
-                if (sync.diverged.isNotEmpty()) {
-                    // Log only; never spawn TYPE_ACCESSIBILITY_OVERLAY during activity launch/reconnect.
-                    LogBuffer.log("Modules", "diverged local edits kept (${sync.diverged.size}): ${sync.diverged.joinToString(",")}")
-                }
-                app.pythonHost.bootstrapSdk(app.hostBridge)
+                val divergedSdk = com.anonymousx97.rei.module.logBundledSyncResult(sync)
+                app.pythonHost.bootstrapSdk(app.hostBridge, divergedSdk)
                 val prefixes = commandManager.getTriggerPrefixes()
                 val closing = commandManager.getClosingTrigger()
                 commandManager.warmCache()
                 cachedPrefix = prefixes.first()
-                moduleRuntime.reloadAll(prefixes, closing)
+                moduleRuntime.reloadAll(prefixes, closing, divergedFiles = sync.diverged)
                 app.taskScheduler.warmIndex()
                 if (!isDestroyed) {
                     serviceEventsReady = true

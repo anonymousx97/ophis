@@ -10,6 +10,7 @@ from . import _state
 from .errors import ActionFailed
 
 MAX_BUTTONS = 3
+_UNSET: Any = object()
 
 _lock = threading.RLock()
 _next_id = 10_000
@@ -30,30 +31,33 @@ class NotificationHandle:
     def edit(
         self,
         *,
-        title: str | None = None,
-        body: str | None = None,
-        sub_text: str | None = None,
-        big_text: str | None = None,
-        progress: tuple[int, int, bool] | None = None,
-        ongoing: bool = False,
-        auto_cancel: bool = True,
-        silent: bool = True,
-        buttons: list[NotificationButton | tuple[str, Callable[[], Any]]] | None = None,
-        on_tap: Callable[[], Any] | None = None,
-        on_dismiss: Callable[[], Any] | None = None,
+        title: str | None = _UNSET,
+        body: str | None = _UNSET,
+        sub_text: str | None = _UNSET,
+        big_text: str | None = _UNSET,
+        progress: tuple[int, int, bool] | None = _UNSET,
+        ongoing: bool = _UNSET,
+        auto_cancel: bool = _UNSET,
+        silent: bool = _UNSET,
+        buttons: list[NotificationButton | tuple[str, Callable[[], Any]]] | None = _UNSET,
+        on_tap: Callable[[], Any] | None = _UNSET,
+        on_dismiss: Callable[[], Any] | None = _UNSET,
     ) -> NotificationHandle:
+        with _lock:
+            prev = dict(_callbacks.get(str(self.id)) or {})
+        prev_spec = prev.get("spec") or {}
         return show_notification(
-            title=title or "",
-            body=body or "",
-            sub_text=sub_text,
-            big_text=big_text,
-            progress=progress,
-            ongoing=ongoing,
-            auto_cancel=auto_cancel,
-            silent=silent,
-            buttons=buttons,
-            on_tap=on_tap,
-            on_dismiss=on_dismiss,
+            title=prev_spec.get("title", "") if title is _UNSET else (title or ""),
+            body=prev_spec.get("body", "") if body is _UNSET else (body or ""),
+            sub_text=prev_spec.get("sub_text") if sub_text is _UNSET else sub_text,
+            big_text=prev_spec.get("big_text") if big_text is _UNSET else big_text,
+            progress=prev_spec.get("progress") if progress is _UNSET else progress,
+            ongoing=prev_spec.get("ongoing", False) if ongoing is _UNSET else ongoing,
+            auto_cancel=prev_spec.get("auto_cancel", True) if auto_cancel is _UNSET else auto_cancel,
+            silent=prev_spec.get("silent", True) if silent is _UNSET else silent,
+            buttons=prev.get("raw_buttons") if buttons is _UNSET else buttons,
+            on_tap=prev.get("on_tap") if on_tap is _UNSET else on_tap,
+            on_dismiss=prev.get("on_dismiss") if on_dismiss is _UNSET else on_dismiss,
             notif_id=self.id,
         )
 
@@ -156,8 +160,19 @@ def show_notification(
             "module_id": scope.module_id,
             "expected_package": scope.expected_package,
             "buttons": btn_map,
+            "raw_buttons": list(buttons) if buttons else None,
             "on_tap": on_tap if callable(on_tap) else None,
             "on_dismiss": on_dismiss if callable(on_dismiss) else None,
+            "spec": {
+                "title": str(title),
+                "body": str(body),
+                "sub_text": sub_text,
+                "big_text": big_text,
+                "progress": progress,
+                "ongoing": bool(ongoing),
+                "auto_cancel": bool(auto_cancel),
+                "silent": bool(silent),
+            },
         }
 
     try:

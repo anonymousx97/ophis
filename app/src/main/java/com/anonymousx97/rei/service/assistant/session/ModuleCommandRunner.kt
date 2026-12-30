@@ -88,7 +88,7 @@ internal class ModuleCommandRunner(
                             if (insertOps.tryWriteIfStrong(created, currentContext, output)) {
                                 ctx.sessionManager.discard(created.id)
                                 ctx.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                ctx.statsManager.recordUsage(match.trigger)
+                                ctx.statsManager.recordUsage(match.commandName)
                             } else {
                                 val payloadBytes = RamPolicy.estimateStringBytes(output)
                                 val expiresAtMs = if (ctx.app.ramPolicy.isLargePayload(payloadBytes)) {
@@ -151,7 +151,7 @@ internal class ModuleCommandRunner(
                         !ctx.isDestroyed() && pkg == sourcePkg && ctx.moduleRuntime.isModulePackageAllowed(match.moduleId, pkg)
                     }
                 )
-                val originData = ctx.captureAdapterData(sourcePkg, match.moduleId)
+                val originData = ctx.captureAdapterData(sourcePkg, match.moduleId, preCaptured = originDump)
                 val originContext = originData.context
                 val created = ctx.sessionManager.createSession(
                     moduleId = match.moduleId,

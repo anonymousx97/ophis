@@ -264,11 +264,19 @@ def test_sdk_env_is_read_only_and_scoped_to_module(fake_bridge):
 
 
 def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_bridge):
+    captured_cmd = {}
     with dispatcher.registration_scope("notif_mod", False):
         sess = sdk.app.session("*")
 
-        @sess.cmd("ping_notif", prefix=".")
+        @sess.cmd("ping_notif", prefix=".", suffix="$")
         def ping_notif(ctx):
+            captured_cmd["is_str"] = isinstance(ctx.cmd, str)
+            captured_cmd["eq"] = ctx.cmd == "ping_notif"
+            captured_cmd["prefix"] = ctx.cmd.prefix
+            captured_cmd["suffix"] = ctx.cmd.suffix
+            captured_cmd["with_trigger"] = ctx.cmd.with_trigger()
+            captured_cmd["with_trigger_suffix"] = ctx.cmd.with_trigger(suffix=True)
+            captured_cmd["has_trigger"] = hasattr(ctx, "trigger")
             ctx.notify("Hello body")
             handle = ctx.notify_context_changed("deferred text")
             handle.edit("updated text")
@@ -282,7 +290,7 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
                 "id": "sn-1",
                 "cmd": "ping_notif",
                 "prefix": ".",
-                "trigger": ".ping_notif",
+                "suffix": "$",
                 "package": "com.whatsapp",
                 "app_name": "WhatsApp",
                 "chat": {"key": "Alice"},
@@ -290,8 +298,17 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
         )
     )
     assert res["ok"] is True
+    assert captured_cmd == {
+        "is_str": True,
+        "eq": True,
+        "prefix": ".",
+        "suffix": "$",
+        "with_trigger": ".ping_notif",
+        "with_trigger_suffix": ".ping_notif$",
+        "has_trigger": False,
+    }
     show_spec = next(c[1][1] for c in fake_bridge.calls if c[0] == "showNotification")
-    assert show_spec["title"] == ".ping_notif · WhatsApp · Alice"
+    assert show_spec["title"] == "ping_notif · WhatsApp · Alice"
     assert show_spec["body"] == "Hello body"
     assert "buttons" not in show_spec
     ctx_notifies = [c for c in fake_bridge.calls if c[0] == "ctxNotify"]
