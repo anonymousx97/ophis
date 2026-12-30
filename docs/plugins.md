@@ -204,7 +204,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 | --- | --- | --- |
 | `ctx.invoke(method_name, *args, action="", mutates=False, check_paused=True, check_context=False)` | `Any` | Centralized bridge call helper; enforces pause/context checks, marks `ctx.acted`, and raises `SdkError`. |
 | `ctx.insert(text, clear_input=False, mark_done=False)` | `Any` | Inserts text into the active composer field (does not send). |
-| `ctx.send(text, clear_input=False, mark_done=False, reply=None, confirm=True)` | `Any` | When `confirm=True` (default), prompts the user per-action via the adapter's editable `confirm_send()` dialog (`Reject` / `Insert` / `Send`) before writing and clicking Send. Pass `confirm=False` to auto-send directly. Always enforces Global Pause, Allowlist, `!isPassword`, `STRONG` chat match, and unchanged input in Kotlin. `reply` accepts a `Message` or dict. |
+| `ctx.send(text, clear_input=False, mark_done=False, reply=None, confirm=True)` | `Any` | When `confirm=True` (default), prompts the user per-action via the adapter's `confirm_send()` read-only scrollable dialog (`Reject` / `Insert` / `Send`, routed via `MediaImeService`) before writing and clicking Send. Pass `confirm=False` to auto-send directly. Always enforces Global Pause, Allowlist, `!isPassword`, `STRONG` chat match, and unchanged input in Kotlin. `reply` accepts a `Message` or dict. |
 | `ctx.notify(text, clear_input=False, mark_done=False, edit_id=None)` | `NotifyHandle` | Posts a notification (or updates an existing one if `edit_id` is passed). Call `handle.edit("new text", clear_input=False, mark_done=False)` to update it in place. |
 | `ctx.clear_input()` | `bool` | Clears the current input field. |
 | `ctx.set_text(text, undo_text=None)` | `bool` | Replaces the input field text and optionally records `undo_text`. |
@@ -343,11 +343,15 @@ handle.edit(title="Download", body="Done!", progress=None)
 handle.cancel()
 ```
 
-### `sdk.show_dialog` (Docked IME / Overlay Prompt)
+### `sdk.show_dialog` (IME / Overlay Prompt)
 
-Show a monochrome SwiftSlate **Unified Box** confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Uses docked `MediaImeService` when enabled (API 30+, transparent gutters + `TOUCHABLE_INSETS_REGION` pass-through, `5dp` above the nav/IME-chevron bar) and falls back to frosted `TYPE_ACCESSIBILITY_OVERLAY` (`PromptOverlay`). Both share `PromptStyle.kt` + `PromptCardBuilder.kt`, fit directly to the focused input box bounds (with off-thread RAM snapshot fallback), and stack `48dp` buttons top-down in ergonomic `Reject → Insert → Send` order (no red/green accents, no header chip pills).
+Show a monochrome SwiftSlate confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Both `MediaImeService` (docked single-pane / two-pane / floating transparent IME host) and the fallback frosted `TYPE_ACCESSIBILITY_OVERLAY` (`PromptOverlay`) share `PromptStyle.kt` + `PromptCardBuilder.kt`: borderless scrollable tonal text box (`radius=12dp`, `stroke=0`, read-only), optional reply quote strip above the box, dynamic optional `header`/`footer` pill rows, width-proportional scaling (`1.0x -> 1.25x`), and a horizontal pill row (`Reject | Insert | Send`, stacking vertically below `240dp`).
 
-Returns the selected button `id` or `None`. Pass `editable=True` to enable inline multiline editing in the fallback overlay and return JSON `{"choice":"<id>","text":"<edited>"}` (the docked IME view currently displays `body` read-only).
+Returns the selected button `id` or `None` (or JSON `{"choice":"<id>","text":"<body>"}` when `editable=True`, keeping `body` unmodified).
+
+Optional layout & routing kwargs:
+- `header` / `footer` (`dict | None`): `{"icon": "app" | None, "text": "...", "label": "..."}` — all 3 fields are optional. When neither key is passed, Kotlin defaults to `footer` (`icon="app"`, trigger prefix stripped from `title`, `label=subtitle`). Pass explicit `None` to hide a slot.
+- `via` (`"auto" | "ime" | "overlay"`): `"ime"` routes through `MediaImeService` (even for floating windows, falling back to `PromptOverlay` only if API < 30 or IME disabled); `"overlay"` forces `PromptOverlay`; `"auto"` (default) uses IME for docked windows and overlay for floating windows.
 
 ```python
 choice = sdk.show_dialog(
@@ -355,6 +359,9 @@ choice = sdk.show_dialog(
     "Proceed with this change?",
     subtitle="Optional subtitle",
     details="Optional details",
+    header={"text": "Action", "label": "App"},  # optional; icon omitted
+    footer=None,                                 # explicitly hide footer
+    via="ime",
     buttons=[
         sdk.DialogButton("Cancel", id="cancel"),
         sdk.DialogButton("Proceed", id="proceed", primary=True),
@@ -716,7 +723,7 @@ All safety checks are enforced **in Kotlin (`HostBridge.kt`)**, never inside Pyt
 - **Global Pause** immediately halts commands, active sleeps, gestures, screenshots, and writes.
 - **App Allowlist** defaults to empty; plugin `APPS` can only narrow it further.
 - **`isPassword` blocking & redaction** strips password subtrees/text (`"[REDACTED]"`, no `ref`) and blocks gestures/writes on password fields.
-- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert` / `Send`) on Ophis's shared monochrome **Unified Box** prompt (`MediaImeService` docked panel or `PromptOverlay` fallback), then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
+- **Per-action Send confirmation** — `ctx.send()` / `msg.reply()` prompts the user via the adapter's `confirm_send()` (`Reject` / `Insert` / `Send`) on Ophis's shared monochrome read-only prompt (`MediaImeService` docked/two-pane/floating host or `PromptOverlay` fallback), then re-verifies `STRONG` chat match, Pause OFF, Allowlist, `!isPassword`, and unchanged input in Kotlin before clicking Send.
 - **RAM-only temporary state** for media, dumps, logs, and pending payloads (never `cacheDir`).
 
 ---
