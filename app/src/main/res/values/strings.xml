@@ -277,8 +277,6 @@
     <string name="storage_title" translatable="false">Storage Access</string>
     <string name="storage_desc_granted" translatable="false">Granted. Plugins can read shared files (app-private folders stay blocked).</string>
     <string name="storage_desc_denied" translatable="false">Not granted. Needed for plugins that read shared files or media.</string>
-    <string name="storage_grant" translatable="false">Grant Storage Access</string>
-    <string name="storage_manage" translatable="false">Manage Access</string>
 
     <!-- Floating pills & deferred notification toggle -->
     <string name="overlay_working" translatable="false">Working…</string>

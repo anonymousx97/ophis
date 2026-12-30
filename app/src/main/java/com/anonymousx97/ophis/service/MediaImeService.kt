@@ -169,14 +169,10 @@ class MediaImeService : InputMethodService() {
             val hostW = host.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             val isFloating = renderedPrompt?.isFloating == true
             val isNarrowPane = !isFloating && card.width < (hostW * 0.90f)
-            if (isFloating) {
-                // Report full window height so the host floating app does not resize or pan.
+            if (isFloating || isNarrowPane) {
+                // Android sends IME content insets across the entire Activity (no per-pane API),
+                // so report full height to keep the unused left pane clean and transparent.
                 outInsets.contentTopInsets = totalH
-                outInsets.visibleTopInsets = totalH
-            } else if (isNarrowPane) {
-                // Push the fullscreen chat input box above our sheet (contentTopInsets = loc[1])
-                // while keeping visibleTopInsets = totalH so SystemUI does not paint an extra slab.
-                outInsets.contentTopInsets = loc[1]
                 outInsets.visibleTopInsets = totalH
             } else {
                 outInsets.contentTopInsets = loc[1]

@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -128,6 +129,7 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
     }
 
     val rhythm = LocalSlateRhythm.current
+    val sectionBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
 
     Box(
         modifier = Modifier
@@ -145,7 +147,7 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
         ScreenTitle(stringResource(R.string.settings_title))
 
         // Trigger Prefix
-        SlateCard {
+        SlateCard(border = sectionBorder) {
             val parsedPrefixes = remember(triggerPrefix) { CommandManager.parseTriggerPrefixes(triggerPrefix) }
             val hasUnsavedPrefixChanges = parsedPrefixes != appliedPrefixes
             val primaryDisplay = parsedPrefixes.firstOrNull() ?: appliedPrefixes.firstOrNull() ?: CommandManager.DEFAULT_PREFIX
@@ -323,13 +325,14 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
         BackupCard(
             app = app,
             commandManager = commandManager,
-            securityGuard = securityGuard
+            securityGuard = securityGuard,
+            border = sectionBorder
         )
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
         // Notification helpers (copy/clear logs & dumps moved to Console tab)
-        SlateCard {
+        SlateCard(border = sectionBorder) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -392,7 +395,7 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
         // RAM Quotas & TTL (RAM only)
-        SlateCard {
+        SlateCard(border = sectionBorder) {
             Text(
                 text = stringResource(R.string.ram_title),
                 fontSize = rhythm.emphasisSize,
@@ -493,26 +496,21 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
-        // Storage Access (confined external storage helper)
-        SlateCard {
+        // Permissions (Storage + Device Control + Listener + IME)
+        SlateCard(border = sectionBorder) {
             Text(
-                text = stringResource(R.string.storage_title),
+                text = "Permissions",
                 fontSize = rhythm.emphasisSize,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(rhythm.tightGap))
-            Text(
-                text = if (storageGranted) {
-                    stringResource(R.string.storage_desc_granted)
-                } else {
-                    stringResource(R.string.storage_desc_denied)
-                },
-                fontSize = rhythm.bodySize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(rhythm.groupGap))
-            Button(
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            PermissionRow(
+                title = stringResource(R.string.storage_title),
+                desc = stringResource(
+                    if (storageGranted) R.string.storage_desc_granted else R.string.storage_desc_denied
+                ),
+                granted = storageGranted,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -529,168 +527,79 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
                     } else {
                         storagePermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
                     }
-                },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 44.dp)
-            ) {
-                Text(
-                    stringResource(
-                        if (storageGranted) R.string.storage_manage else R.string.storage_grant
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(rhythm.cardGap))
-
-        // Device Control Permissions (sdk.device)
-        SlateCard {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_write_settings_title),
-                        fontSize = rhythm.bodySize,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_write_settings_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                                    Uri.parse("package:${context.packageName}")
-                                )
+            )
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            SlateDivider()
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            PermissionRow(
+                title = stringResource(R.string.settings_write_settings_title),
+                desc = stringResource(R.string.settings_write_settings_desc),
+                granted = writeSettingsGranted,
+                onClick = {
+                    try {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                Uri.parse("package:${context.packageName}")
                             )
-                        } catch (_: Exception) {
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Text(
-                        stringResource(
-                            if (writeSettingsGranted) R.string.settings_perm_granted else R.string.settings_perm_grant
-                        ),
-                        maxLines = 1
-                    )
+                        )
+                    } catch (_: Exception) {
+                    }
                 }
-            }
+            )
             Spacer(modifier = Modifier.height(rhythm.formGap))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_dnd_access_title),
-                        fontSize = rhythm.bodySize,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_dnd_access_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                        } catch (_: Exception) {
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Text(
-                        stringResource(
-                            if (dndAccessGranted) R.string.settings_perm_granted else R.string.settings_perm_grant
-                        ),
-                        maxLines = 1
-                    )
-                }
-            }
+            SlateDivider()
             Spacer(modifier = Modifier.height(rhythm.formGap))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_notif_access_title),
-                        fontSize = rhythm.bodySize,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_notif_access_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            PermissionRow(
+                title = stringResource(R.string.settings_dnd_access_title),
+                desc = stringResource(R.string.settings_dnd_access_desc),
+                granted = dndAccessGranted,
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    } catch (_: Exception) {
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        } catch (_: Exception) {
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Text(
-                        stringResource(
-                            if (notifAccessGranted) R.string.settings_perm_granted else R.string.settings_perm_grant
-                        ),
-                        maxLines = 1
-                    )
-                }
-            }
+            )
             Spacer(modifier = Modifier.height(rhythm.formGap))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_media_ime_title),
-                        fontSize = rhythm.bodySize,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_media_ime_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            SlateDivider()
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            PermissionRow(
+                title = stringResource(R.string.settings_notif_access_title),
+                desc = stringResource(R.string.settings_notif_access_desc),
+                granted = notifAccessGranted,
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                        } catch (_: Exception) {
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Text(
-                        stringResource(
-                            if (mediaImeEnabled) R.string.settings_perm_granted else R.string.settings_perm_grant
-                        ),
-                        maxLines = 1
-                    )
+            )
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            SlateDivider()
+            Spacer(modifier = Modifier.height(rhythm.formGap))
+            PermissionRow(
+                title = stringResource(R.string.settings_media_ime_title),
+                desc = stringResource(R.string.settings_media_ime_desc),
+                granted = mediaImeEnabled,
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    } catch (_: Exception) {
+                    }
                 }
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
-        PythonDepsCard(app = app)
+        PythonDepsCard(app = app, border = sectionBorder)
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
         // Dev Mode loopback bridge (default OFF, 127.0.0.1 only)
-        SlateCard {
+        SlateCard(border = sectionBorder) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -774,7 +683,7 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
         // About
-        SlateCard {
+        SlateCard(border = sectionBorder) {
             Column(
                 verticalArrangement = Arrangement.Center
             ) {
@@ -808,5 +717,44 @@ fun SettingsScreen(app: OphisApp, commandManager: CommandManager, securityGuard:
             }
         }
     }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    desc: String,
+    granted: Boolean,
+    onClick: () -> Unit
+) {
+    val rhythm = LocalSlateRhythm.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = rhythm.bodySize,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = desc,
+                fontSize = rhythm.captionSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.heightIn(min = 40.dp)
+        ) {
+            Text(
+                stringResource(if (granted) R.string.settings_perm_granted else R.string.settings_perm_grant),
+                maxLines = 1
+            )
+        }
     }
 }

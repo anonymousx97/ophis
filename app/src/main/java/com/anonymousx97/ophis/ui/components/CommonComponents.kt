@@ -29,12 +29,14 @@ fun SlateCard(
     fillHeight: Boolean = false,
     contentPadding: Dp = LocalSlateRhythm.current.cardPadding,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
+        border = border,
         shadowElevation = 0.dp
     ) {
         Column(

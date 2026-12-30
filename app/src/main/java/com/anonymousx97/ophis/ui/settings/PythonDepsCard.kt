@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,10 @@ internal fun formatDepSize(bytes: Long): String = when {
 }
 
 @Composable
-internal fun PythonDepsCard(app: OphisApp) {
+internal fun PythonDepsCard(
+    app: OphisApp,
+    border: BorderStroke? = null
+) {
     val haptic = LocalHapticFeedback.current
     val rhythm = LocalSlateRhythm.current
     val scope = rememberCoroutineScope()
@@ -117,7 +121,7 @@ internal fun PythonDepsCard(app: OphisApp) {
         if (expanded) refreshDeps()
     }
 
-    SlateCard {
+    SlateCard(border = border) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

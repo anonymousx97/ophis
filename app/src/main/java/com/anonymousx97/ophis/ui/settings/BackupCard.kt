@@ -3,6 +3,7 @@ package com.anonymousx97.ophis.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +59,8 @@ import kotlinx.coroutines.withContext
 internal fun BackupCard(
     app: OphisApp,
     commandManager: CommandManager,
-    securityGuard: SecurityGuard
+    securityGuard: SecurityGuard,
+    border: BorderStroke? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -197,7 +199,7 @@ internal fun BackupCard(
         }
     }
 
-    SlateCard {
+    SlateCard(border = border) {
         Text(
             text = "Encrypted Backup",
             fontSize = rhythm.emphasisSize,
