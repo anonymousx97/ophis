@@ -36,8 +36,7 @@ Reads the current WhatsApp chat header, message tail signatures, photo bounds (`
   "tail_items": ["<row sig>", "..."],
   "region_bounds": {"left": 0, "top": 0, "right": 0, "bottom": 0},
   "input_view_id": "com.whatsapp:id/entry",
-  "reply_json": "{\"sender\": \"...\", \"snippet\": \"...\", \"time\": \"...\"} | null",
-  "reply_key": "<same string as reply_json or null>"
+  "reply_json": "{\"sender\": \"...\", \"snippet\": \"...\", \"time\": \"...\"} | null"
 }
 ```
 

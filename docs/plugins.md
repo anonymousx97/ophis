@@ -728,7 +728,7 @@ All safety checks are enforced **in Kotlin (`HostBridge.kt`)**, never inside Pyt
 
 ## Low-Level Kotlin ↔ Python Bridge (Contributors)
 
-Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridge.kt) and [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonHost.kt).
+Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridge.kt), [`PythonWorkerClient.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonWorkerClient.kt), and [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonHost.kt) (running in `:python` via `PythonWorkerService` over an abstract Unix `LocalSocket`).
 
 All `HostBridge` methods returning `String` emit JSON:
 - Success: `{"ok": true, "data": <value|null>}`
@@ -745,6 +745,6 @@ All `HostBridge` methods returning `String` emit JSON:
 | Device Controls | `deviceControl` |
 | Env (read-only) | `envGet(moduleId?, key)`, `envKeys(moduleId?)` |
 
-**`PythonHost` entry points:** `bootstrapSdk`, `reloadAll`, `readMeta`, `dispatchCommand`, `dispatchEvent`, `callAdapter`, `previewReqs`, `installReqs`.
+**`PythonWorkerClient` / `PythonHost` entry points:** `bootstrapSdk`, `reloadSdk`, `hardRestart`, `reloadAll`, `reloadScope`, `readMeta`, `dispatchCommand`, `dispatchEvent`, `dispatchNotificationCallback`, `runTask`, `callAdapter`, `previewReqs`, `installReqs`, `setPaused`.
 
 **App Adapters:** See [WhatsApp Adapter](adapters/whatsapp.md).

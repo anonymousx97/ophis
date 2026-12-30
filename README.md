@@ -15,13 +15,13 @@ Fork of [SwiftSlate](https://github.com/Musheer360/SwiftSlate) fully rebuilt by 
 ## Key Features
 
 - **Offline-first & private** — No AI SDKs, API keys, or telemetry. `INTERNET` is declared only for the optional **Dev Mode** loopback server (`127.0.0.1`, default `OFF`, bearer token).
-- **Embedded Python 3.13 engine** — Chaquopy `17.2.0` (`arm64-v8a`) with an editable `sdk/` that falls back to the APK-bundled copy if custom edits fail to boot.
+- **Embedded Python 3.13 engine** — Chaquopy `17.2.0` (`arm64-v8a`) running in an isolated `:python` worker process over an abstract Unix `LocalSocket`, with an editable `sdk/` that falls back to the APK-bundled copy if custom edits fail to boot.
 - **Hot-loadable `.py` plugins** — Single-file plugins with simple metadata globals (`ID`, `NAME`, `APPS`, `TRIGGERS`, `COMMANDS`, `REQS`). Edit in-app or via any SAF file manager under `python/`.
 - **Session-based Python SDK** — Register commands and events with `sdk.app.session(pkg)`, `@session.cmd(...)`, and `@session.on(...)`, plus typed screen helpers, notifications, dialogs, and background jobs.
 - **Standalone Tasks** — Scheduled and event-driven `.py` scripts (`cron`, `every`, `after`, `at`, system/app events) backed by `AlarmManager` so they survive Doze, process death, and reboots.
 - **Editable app adapters** — Chat fingerprinting, reply handling, and Send-button lookup live in editable adapters under `adapters/<pkg>.py` (bundled: `com.whatsapp.py`).
 - **RAM-first media & confined storage** — Temporary media, dumps, and logs stay in RAM (never `cacheDir`), with `ACTION_SEND` media intake, API 30+ screenshots, and path-confined external storage access.
-- **REPL Console & Dev Mode** — Live log buffer, interactive Python REPL with history, 3s delayed screen dump, and an optional loopback JSON bridge for Termux/scripts.
+- **Console & Dev Mode** — Live 500-line RAM log buffer with filters and explicit SDK/diverged logging, Soft/Hard `:python` restart, screen dump viewer, and an optional loopback JSON bridge for Termux/scripts.
 - **Global Pause & Quick Settings tile** — One-tap kill switch from the Dashboard or Quick Settings tile (pauses immediately even when locked; resumes behind unlock).
 
 ---
@@ -33,7 +33,7 @@ Fork of [SwiftSlate](https://github.com/Musheer360/SwiftSlate) fully rebuilt by 
 | **Dashboard** | Service status, Global Pause/Resume switch, allowlist count, and usage stats. |
 | **Modules** | `Plugins`, `Built-ins`, and optional `Adapters` tabs with Commands Pause, Allowed Apps shortcut, reload, import/reset menu, and `+` FAB. |
 | **Tasks** | Scheduled and event-driven Python tasks with Tasks Pause, reload, **Run**, **+ Add Trigger**, and `+` New Task FAB. |
-| **Console** | 500-line RAM log buffer, interactive Python REPL, `Dump (3s)`, and `Clear`. |
+| **Console** | 500-line RAM log buffer with filters, Soft/Hard `:python` restart, `Dumps` tab, `Copy`, and `Clear`. |
 | **Settings** | Trigger prefix and closing trigger, App Allowlist, memory limits, permissions, Media Keyboard, Dev Mode (`127.0.0.1`), and log/dump controls. |
 
 ---

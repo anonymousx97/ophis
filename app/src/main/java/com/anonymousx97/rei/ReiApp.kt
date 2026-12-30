@@ -463,7 +463,7 @@ class ReiApp : Application() {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
             am?.runningAppProcesses?.firstOrNull { it.pid == Process.myPid() }?.processName
         } ?: return false
-        return procName.endsWith(":python") || procName.endsWith(":restart")
+        return procName.endsWith(":python")
     }
 
     override fun onCreate() {

@@ -250,8 +250,6 @@
     <!-- Console REPL & Dump helper notification -->
     <string name="console_title" translatable="false">Console</string>
     <string name="console_empty" translatable="false">No logs yet. Trigger a plugin or task to see output.</string>
-    <string name="console_input_hint" translatable="false">Python expression or statement…</string>
-    <string name="console_run" translatable="false">Run</string>
     <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
     <string name="console_clear" translatable="false">Clear</string>
     <string name="console_restart" translatable="false">Restart</string>
