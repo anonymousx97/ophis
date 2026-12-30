@@ -18,7 +18,7 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_trigger_prefix_desc">Symbol used before command names (e.g., %1$sping).</string>
+    <string name="settings_trigger_prefix_desc">Symbol(s) used before command names (e.g., %1$sping).</string>
     <string name="settings_prefix_error_length">Cannot be empty</string>
     <string name="settings_prefix_error_whitespace">Cannot be whitespace</string>
     <string name="settings_prefix_error_alphanumeric">Cannot be a letter or digit</string>
@@ -123,7 +123,7 @@
     <string name="modules_import_error" translatable="false">Import failed: %1$s</string>
     <string name="modules_reloaded" translatable="false">Plugins reloaded</string>
     <string name="modules_deleted" translatable="false">Plugin deleted</string>
-    <string name="modules_apps_all_allowlisted" translatable="false">All allowlisted apps</string>
+    <string name="modules_apps_all_allowlisted" translatable="false">All allowed apps</string>
     <string name="modules_apps_inherited_count" translatable="false">Script default: %1$d app(s)</string>
     <string name="modules_apps_count" translatable="false">%1$d app(s)</string>
     <string name="modules_apps_pool_empty" translatable="false">No apps in Settings → App Allowlist yet</string>
@@ -157,7 +157,7 @@
     <string name="modules_close" translatable="false">Close</string>
     <string name="modules_delete_title" translatable="false">Delete %1$s?</string>
     <string name="modules_edit_title" translatable="false">Edit %1$s</string>
-    <string name="modules_edit_apps_label" translatable="false">Target Apps (within Allowlist)</string>
+    <string name="modules_edit_apps_label" translatable="false">Allowed apps for this plugin</string>
     <string name="modules_inherit_header" translatable="false">Use script default</string>
     <string name="modules_edit_triggers_label" translatable="false">Trigger Prefixes</string>
     <string name="modules_edit_triggers_hint" translatable="false">Blank uses global prefix (%1$s). Separate multiple with spaces.</string>
@@ -219,7 +219,7 @@
     <string name="toast_session_context_mismatch" translatable="false">Wrong chat — result kept in notification</string>
     <string name="overlay_finding_context" translatable="false">Finding chat…</string>
     <string name="toast_session_reply_conflict" translatable="false">Different reply active — text inserted</string>
-    <string name="toast_session_reply_ambiguous" translatable="false">Reply message ambiguous — text inserted</string>
+    <string name="toast_session_reply_ambiguous" translatable="false">Multiple matching replies — text inserted</string>
     <string name="toast_session_reply_not_found" translatable="false">Reply message not found — text inserted</string>
     <string name="toast_session_reply_attach_failed" translatable="false">Could not attach reply — text inserted</string>
 
@@ -227,7 +227,7 @@
     <string name="toast_fg_none" translatable="false">No ready results for this chat</string>
     <string name="toast_fg_merged" translatable="false">Inserted %1$d results</string>
     <string name="toast_fg_partial" translatable="false">1/%1$d inserted</string>
-    <string name="toast_fg_skipped_ambiguous" translatable="false">Skipped %1$d ambiguous result(s)</string>
+    <string name="toast_fg_skipped_ambiguous" translatable="false">Skipped %1$d unclear result(s)</string>
     <string name="toast_fg_running" translatable="false">%1$d job(s) still running</string>
 
     <!-- RAM quotas & TTL -->
@@ -286,11 +286,11 @@
     <string name="settings_deferred_notif_title" translatable="false">Deferred result notifications</string>
     <string name="settings_deferred_notif_desc" translatable="false">Show a silent notification alongside the floating Insert button.</string>
     <string name="session_action_send" translatable="false">Send</string>
-    <string name="session_notif_body_send_rejected" translatable="false">Send cancelled — tap Send, Insert, or Copy</string>
+    <string name="session_notif_body_send_rejected" translatable="false">Send canceled — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_context" translatable="false">Chat changed — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_draft" translatable="false">Input isn\'t empty — tap Send, Insert, or Copy</string>
     <string name="session_notif_body_send_failed" translatable="false">Could not auto-send (%1$s) — tap Send, Insert, or Copy</string>
-    <string name="toast_send_rejected_saved" translatable="false">Send cancelled — result saved</string>
+    <string name="toast_send_rejected_saved" translatable="false">Send canceled — result saved</string>
     <string name="toast_send_failed_reason" translatable="false">Could not send (%1$s) — result saved</string>
     <string name="toast_send_not_saved_reason" translatable="false">Could not send (%1$s)</string>
     <string name="python_deps_title" translatable="false">Python Dependencies</string>

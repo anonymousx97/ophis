@@ -7,13 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,12 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.anonymousx97.rei.R
 import com.anonymousx97.rei.module.ModuleInstallResult
 import com.anonymousx97.rei.module.ModuleRuntime
 import com.anonymousx97.rei.ui.components.LocalSlateRhythm
+import com.anonymousx97.rei.ui.components.SlateCodeField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,28 +75,16 @@ internal fun LuaScriptEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(rhythm.formGap))
-                OutlinedTextField(
+                SlateCodeField(
                     value = source,
                     onValueChange = {
                         source = it
                         errorMsg = null
                     },
-                    textStyle = LocalTextStyle.current.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = rhythm.captionSize
-                    ),
-                    singleLine = false,
-                    maxLines = Int.MAX_VALUE,
                     enabled = !saving,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .heightIn(min = 200.dp, max = 420.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
+                    minHeight = 200.dp,
+                    maxHeight = 420.dp,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 errorMsg?.let { msg ->
                     Spacer(modifier = Modifier.height(rhythm.tightGap))

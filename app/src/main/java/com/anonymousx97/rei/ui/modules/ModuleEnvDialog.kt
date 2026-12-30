@@ -59,13 +59,13 @@ internal fun ModuleEnvDialog(
     val scope = rememberCoroutineScope()
 
     var storedKeys by remember(moduleId) { mutableStateOf<List<String>>(emptyList()) }
-    var valuesByKey by remember(moduleId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var draftsByKey by remember(moduleId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var revealedKeys by remember(moduleId) { mutableStateOf<Set<String>>(emptySet()) }
     var newKey by remember(moduleId) { mutableStateOf("") }
     var newValue by remember(moduleId) { mutableStateOf("") }
     var errorMsg by remember(moduleId) { mutableStateOf<String?>(null) }
 
-    val reload: suspend () -> Unit = {
+    val reload: suspend (String?) -> Unit = { resetKey ->
         val loaded = withContext(Dispatchers.IO) {
             val existing = envStore.listKeys(moduleId)
             val allKeys = (declaredKeys + existing).distinct().sorted()
@@ -76,10 +76,17 @@ internal fun ModuleEnvDialog(
             existing to map
         }
         storedKeys = loaded.first
-        valuesByKey = loaded.second
+        val updatedDrafts = LinkedHashMap(draftsByKey)
+        for ((k, v) in loaded.second) {
+            if (k == resetKey || k !in updatedDrafts) updatedDrafts[k] = v
+        }
+        if (resetKey != null && resetKey !in loaded.second) {
+            updatedDrafts[resetKey] = ""
+        }
+        draftsByKey = updatedDrafts
     }
 
-    LaunchedEffect(moduleId, declaredKeys) { reload() }
+    LaunchedEffect(moduleId, declaredKeys) { reload(null) }
 
     val allKeys = remember(declaredKeys, storedKeys) {
         (declaredKeys + storedKeys).distinct().sorted()
@@ -96,7 +103,7 @@ internal fun ModuleEnvDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Encrypted on device. Read-only in Python via sdk.env.get(key).",
+                    text = "Stored encrypted on your device. Scripts can read these values, not change them.",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -113,9 +120,7 @@ internal fun ModuleEnvDialog(
                     val isSet = key in storedKeys
                     val isDeclared = key in declaredKeys
                     val isRevealed = key in revealedKeys
-                    var draft by remember(moduleId, key, valuesByKey[key]) {
-                        mutableStateOf(valuesByKey[key].orEmpty())
-                    }
+                    val draft = draftsByKey[key].orEmpty()
 
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -143,7 +148,10 @@ internal fun ModuleEnvDialog(
                         ) {
                             SlateTextField(
                                 value = draft,
-                                onValueChange = { draft = it.take(ModuleEnvStore.MAX_VALUE_CHARS); errorMsg = null },
+                                onValueChange = { next ->
+                                    draftsByKey = draftsByKey + (key to next.take(ModuleEnvStore.MAX_VALUE_CHARS))
+                                    errorMsg = null
+                                },
                                 placeholder = { Text(if (isSet) "••••••" else "Value") },
                                 singleLine = true,
                                 visualTransformation = if (isRevealed) VisualTransformation.None else PasswordVisualTransformation(),
@@ -162,7 +170,7 @@ internal fun ModuleEnvDialog(
                                         val ok = withContext(Dispatchers.IO) {
                                             envStore.set(moduleId, key, draft)
                                         }
-                                        if (ok) reload() else errorMsg = "Could not save $key"
+                                        if (ok) reload(key) else errorMsg = "Could not save $key"
                                     }
                                 }
                             ) {
@@ -173,7 +181,7 @@ internal fun ModuleEnvDialog(
                                     onClick = {
                                         scope.launch {
                                             withContext(Dispatchers.IO) { envStore.delete(moduleId, key) }
-                                            reload()
+                                            reload(key)
                                         }
                                     },
                                     modifier = Modifier.size(36.dp)
@@ -200,7 +208,7 @@ internal fun ModuleEnvDialog(
                 )
                 SlateTextField(
                     value = newKey,
-                    onValueChange = { newKey = it.trim().take(64); errorMsg = null },
+                    onValueChange = { newKey = it.take(64); errorMsg = null },
                     label = { Text("Key (e.g. API_KEY)") },
                     singleLine = true
                 )
@@ -219,18 +227,18 @@ internal fun ModuleEnvDialog(
                     )
                     TextButton(
                         onClick = {
-                            if (!ModuleLimits.isValidEnvKey(newKey)) {
+                            val k = newKey.trim()
+                            if (!ModuleLimits.isValidEnvKey(k)) {
                                 errorMsg = "Invalid key name"
                                 return@TextButton
                             }
-                            val k = newKey
                             val v = newValue
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { envStore.set(moduleId, k, v) }
                                 if (ok) {
                                     newKey = ""
                                     newValue = ""
-                                    reload()
+                                    reload(k)
                                 } else {
                                     errorMsg = "Could not save $k"
                                 }

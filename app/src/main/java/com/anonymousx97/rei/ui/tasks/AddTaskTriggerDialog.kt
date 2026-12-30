@@ -58,8 +58,8 @@ internal fun AddTaskTriggerDialog(
     var showAppPicker by remember { mutableStateOf(false) }
     var appEntries by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var appsLoading by remember { mutableStateOf(false) }
-    var argsText by remember { mutableStateOf("[]") }
-    var kwargsText by remember { mutableStateOf("{}") }
+    var argsText by remember { mutableStateOf("") }
+    var kwargsText by remember { mutableStateOf("") }
     var allowMultiple by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -141,15 +141,17 @@ internal fun AddTaskTriggerDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 SlateTextField(
                     value = argsText,
-                    onValueChange = { argsText = it },
+                    onValueChange = { argsText = it; errorMsg = null },
                     label = { Text("Args (JSON array)") },
+                    placeholder = { Text("[\"good morning\", 30]") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 SlateTextField(
                     value = kwargsText,
-                    onValueChange = { kwargsText = it },
+                    onValueChange = { kwargsText = it; errorMsg = null },
                     label = { Text("Kwargs (JSON object)") },
+                    placeholder = { Text("{\"target\": \"notes\", \"silent\": true}") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))

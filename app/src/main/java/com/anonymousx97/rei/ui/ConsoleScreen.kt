@@ -44,8 +44,8 @@ import com.anonymousx97.rei.service.assistant.setClipboardText
 import com.anonymousx97.rei.ui.components.LocalSlateRhythm
 import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
+import com.anonymousx97.rei.ui.components.SlateCodeField
 import com.anonymousx97.rei.ui.components.SlateDivider
-import com.anonymousx97.rei.ui.components.SlateTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,6 +93,7 @@ internal fun ConsoleScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var logText by remember { mutableStateOf(LogBuffer.dump()) }
     var lastLogVersion by remember { mutableLongStateOf(LogBuffer.version()) }
+    var scrollToBottomPending by remember { mutableStateOf(false) }
     var activeFiltersCsv by rememberSaveable { mutableStateOf("") }
     val activeFilters = remember(activeFiltersCsv) {
         activeFiltersCsv.split(',').filter { it.isNotEmpty() }.toSet()
@@ -162,9 +163,13 @@ internal fun ConsoleScreen(
         }
     }
 
-    LaunchedEffect(lastLogVersion, activeFiltersCsv) {
+    LaunchedEffect(lastLogVersion, activeFiltersCsv, scrollToBottomPending) {
         if (selectedTab == 0 && filteredLines.isNotEmpty()) {
-            logScrollState.scrollTo(logScrollState.maxValue)
+            val nearBottom = logScrollState.maxValue - logScrollState.value <= 120
+            if (nearBottom || scrollToBottomPending) {
+                scrollToBottomPending = false
+                logScrollState.scrollTo(logScrollState.maxValue)
+            }
         }
     }
 
@@ -180,6 +185,7 @@ internal fun ConsoleScreen(
         inputCode = ""
         running = true
         LogBuffer.log("REPL", "> $code")
+        scrollToBottomPending = true
         scope.launch {
             val (ok, output) = withContext(app.backendDispatcher) {
                 app.evalRepl(code)
@@ -187,6 +193,7 @@ internal fun ConsoleScreen(
             LogBuffer.log("REPL", if (ok) output else "ERR: $output")
             lastLogVersion = LogBuffer.version()
             logText = LogBuffer.dump()
+            scrollToBottomPending = true
             running = false
         }
     }
@@ -354,12 +361,11 @@ internal fun ConsoleScreen(
             Spacer(modifier = Modifier.height(rhythm.formGap))
 
             SlateCard {
-                SlateTextField(
+                SlateCodeField(
                     value = inputCode,
                     onValueChange = { inputCode = it.take(4096) },
                     placeholder = { Text(stringResource(R.string.console_input_hint)) },
-                    singleLine = false,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp)
+                    maxHeight = 120.dp
                 )
                 Spacer(modifier = Modifier.height(rhythm.tightGap))
                 Row(

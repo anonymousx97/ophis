@@ -13,7 +13,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -29,8 +31,10 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.anonymousx97.rei.ui.ConsoleScreen
@@ -138,6 +142,10 @@ fun SwiftSlateMainScreen(vm: SwiftSlateViewModel = viewModel()) {
             }
         }
 
+        val density = LocalDensity.current
+        val imeBottomPx = WindowInsets.ime.getBottom(density)
+        var stableHeight by remember { mutableStateOf(Dp.Unspecified) }
+
         AnimatedContent(
             targetState = selectedTab,
             modifier = Modifier.padding(innerPadding),
@@ -151,12 +159,18 @@ fun SwiftSlateMainScreen(vm: SwiftSlateViewModel = viewModel()) {
             },
             label = "tab_transition"
         ) { tab ->
-            // One rhythm for every tab, derived from the height the content area
-            // actually has after the nav bar and system insets. Resolving it here
-            // rather than per screen is what keeps padding, gaps and type identical
-            // across Dashboard, Keys, Commands and Settings.
+            // One rhythm for every tab, derived from the non-IME height so opening or
+            // resizing the soft keyboard never shrinks padding/fonts or shifts fields.
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val rhythm = remember(maxHeight) { SlateRhythm.forHeight(maxHeight) }
+                val effectiveHeight = if (imeBottomPx == 0 || stableHeight == Dp.Unspecified) {
+                    maxHeight
+                } else {
+                    stableHeight
+                }
+                SideEffect {
+                    if (effectiveHeight != stableHeight) stableHeight = effectiveHeight
+                }
+                val rhythm = remember(effectiveHeight) { SlateRhythm.forHeight(effectiveHeight) }
                 CompositionLocalProvider(LocalSlateRhythm provides rhythm) {
                     screens[tab]?.invoke()
                 }

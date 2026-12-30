@@ -2,7 +2,7 @@ ID = "dump"
 NAME = "Dump"
 VERSION = "1.0.0"
 AUTHOR = "Rei"
-DESCRIPTION = "Capture current screen node tree JSON to RAM buffer."
+DESCRIPTION = "Capture the current screen layout to memory."
 ENABLED = True
 COMMANDS = ["dump"]
 

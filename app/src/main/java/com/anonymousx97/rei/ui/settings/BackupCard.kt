@@ -156,7 +156,7 @@ internal fun BackupCard(
                 statusIsError = false
                 statusMsg = buildString {
                     append("Exported ${res.fileCount} file(s)")
-                    if (res.envKeyCount > 0) append(", ${res.envKeyCount} env key(s)")
+                    if (res.envKeyCount > 0) append(", ${res.envKeyCount} env variable(s)")
                     append(" (${formatByteSize(res.encryptedBytes)})")
                 }
             } catch (e: Exception) {
@@ -208,7 +208,7 @@ internal fun BackupCard(
         )
         Spacer(modifier = Modifier.height(rhythm.tightGap))
         Text(
-            text = "Export/restore plugins, adapters, tasks, env secrets, overrides, and settings as an AES-256-GCM .json.aes archive.",
+            text = "Save or restore plugins, adapters, tasks, env variables, and settings in an encrypted .aes file.",
             fontSize = rhythm.bodySize,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -338,8 +338,8 @@ internal fun BackupCard(
                         statusMsg = buildString {
                             append("Restored ${res.writtenFiles} file(s)")
                             if (res.skippedUpToDate > 0) append(", ${res.skippedUpToDate} unchanged")
-                            if (res.skippedBundled > 0) append(", ${res.skippedBundled} bundled skipped")
-                            if (res.restoredEnvKeys > 0) append(", ${res.restoredEnvKeys} env key(s)")
+                            if (res.skippedBundled > 0) append(", ${res.skippedBundled} built-in skipped")
+                            if (res.restoredEnvKeys > 0) append(", ${res.restoredEnvKeys} env variable(s)")
                             if (res.globalPausedForced) append(" • Global Pause ON")
                             if (res.warnings.isNotEmpty()) append(" (${res.warnings.size} warning(s))")
                         }

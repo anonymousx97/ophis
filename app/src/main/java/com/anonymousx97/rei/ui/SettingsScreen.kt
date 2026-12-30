@@ -14,18 +14,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -140,7 +141,6 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 680.dp)
-            .graphicsLayer { }
             .padding(horizontal = rhythm.screenPaddingH, vertical = rhythm.screenPaddingV)
     ) {
         ScreenTitle(stringResource(R.string.settings_title))
@@ -257,15 +257,9 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
                 SlateTextField(
                     value = closingTrigger,
                     onValueChange = { input ->
-                        if (input.any { it.isWhitespace() }) {
-                            closingTrigger = input.filterNot { it.isWhitespace() }
-                            closingError = closingErrorWhitespace
-                            closingAppliedStatus = null
-                        } else {
-                            closingTrigger = input
-                            closingError = null
-                            closingAppliedStatus = null
-                        }
+                        closingTrigger = input
+                        closingError = if (input.any { it.isWhitespace() }) closingErrorWhitespace else null
+                        closingAppliedStatus = null
                     },
                     isError = closingError != null,
                     modifier = Modifier.weight(1f)
@@ -421,14 +415,16 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
             ) {
                 SlateTextField(
                     value = maxRamText,
-                    onValueChange = { maxRamText = it.filter(Char::isDigit).take(4); ramStatus = null },
+                    onValueChange = { maxRamText = it; ramStatus = null },
                     label = { Text(stringResource(R.string.ram_max_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
                 )
                 SlateTextField(
                     value = thresholdText,
-                    onValueChange = { thresholdText = it.filter(Char::isDigit).take(4); ramStatus = null },
+                    onValueChange = { thresholdText = it; ramStatus = null },
                     label = { Text(stringResource(R.string.ram_threshold_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -464,8 +460,8 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    val parsedMax = maxRamText.toIntOrNull()
-                    val parsedThresh = thresholdText.toIntOrNull()
+                    val parsedMax = maxRamText.trim().toIntOrNull()
+                    val parsedThresh = thresholdText.trim().toIntOrNull()
                     if (parsedMax == null || parsedThresh == null || parsedMax <= 0 || parsedThresh <= 0) {
                         ramStatus = ramInvalidMsg
                         ramIsError = true

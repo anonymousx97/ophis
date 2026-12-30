@@ -54,7 +54,7 @@ internal fun ExportBackupDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "Select what to include. Env secrets are decrypted in RAM and re-encrypted with your password.",
+                    text = "Choose what to include. Env variables are protected with your password.",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -154,7 +154,7 @@ internal fun ImportPasswordDialog(
         text = {
             Column {
                 Text(
-                    text = "Enter the password used to encrypt this .json.aes backup.",
+                    text = "Enter the password for this .aes backup.",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -214,14 +214,14 @@ internal fun RestorePreviewDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "Backup v${plan.backupAppVersion} (${plan.backupAppVersionCode}) • $createdLabel",
+                    text = "Backup v${plan.backupAppVersion} • $createdLabel",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (plan.isVersionDifferent) {
                     Spacer(modifier = Modifier.height(rhythm.tightGap))
                     Text(
-                        text = "Version differs from installed v${plan.currentAppVersion}. Stock SDK/built-in files from another version are skipped automatically.",
+                        text = "From a different app version (installed v${plan.currentAppVersion}). Default system files from the old version will be skipped.",
                         fontSize = rhythm.captionSize,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.error
@@ -260,7 +260,7 @@ internal fun RestorePreviewDialog(
                     SlateDivider()
                     Spacer(modifier = Modifier.height(rhythm.tightGap))
                     Text(
-                        text = "Diverged bundled files (${plan.divergedBundledFiles.size}):",
+                        text = "Modified built-in files (${plan.divergedBundledFiles.size}):",
                         fontSize = rhythm.captionSize,
                         fontWeight = FontWeight.Medium
                     )
@@ -279,7 +279,7 @@ internal fun RestorePreviewDialog(
                     ) {
                         Checkbox(checked = forceDiverged, onCheckedChange = { forceDiverged = it })
                         Text(
-                            text = "Force restore diverged bundled files (not recommended)",
+                            text = "Overwrite modified built-in files (not recommended)",
                             fontSize = rhythm.captionSize,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -288,7 +288,7 @@ internal fun RestorePreviewDialog(
 
                 Spacer(modifier = Modifier.height(rhythm.formGap))
                 Text(
-                    text = "Merge mode: matching files/keys are overwritten; unrelated local items stay untouched. Global Pause will be turned ON after restore.",
+                    text = "Matching items will be overwritten; other items stay as they are. Global Pause turns ON after restore.",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -309,10 +309,10 @@ internal fun RestorePreviewDialog(
 }
 
 private fun scopeSummary(plan: BackupRestorePlan, scope: BackupScope): String = when (scope) {
-    BackupScope.ENV -> "${plan.envModuleCount} module(s), ${plan.envKeyCount} key(s) (values hidden)"
-    BackupScope.OVERRIDES -> "${plan.overrideCount} override(s)"
+    BackupScope.ENV -> "${plan.envModuleCount} plugin(s)/task(s), ${plan.envKeyCount} variable(s) (hidden)"
+    BackupScope.OVERRIDES -> "${plan.overrideCount} custom setting(s)"
     BackupScope.TASKS_META -> "${plan.taskJobCount} scheduled/event job(s)"
-    BackupScope.SETTINGS -> "Triggers, allowlist, RAM & policy (Global Pause forced ON)"
+    BackupScope.SETTINGS -> "Triggers, allowed apps, memory limits & settings (Global Pause turns ON)"
     else -> {
         val total = plan.countFilesForScope(scope)
         val overwrites = plan.countOverwriteForScope(scope)

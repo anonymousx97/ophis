@@ -15,8 +15,8 @@ enum class BackupScope(
     BUILTINS("builtins", "Built-ins"),
     SDK("sdk", "SDK"),
     PACKAGES("packages", "Python packages", defaultExport = false),
-    ENV("env", "Env secrets"),
-    OVERRIDES("overrides", "Module overrides"),
+    ENV("env", "Env variables"),
+    OVERRIDES("overrides", "Plugin settings"),
     TASKS_META("tasks_meta", "Task schedules & triggers"),
     SETTINGS("settings", "App settings");
 

@@ -2,7 +2,7 @@ ID = "exec-py"
 NAME = "Python Exec"
 VERSION = "1.0.0"
 AUTHOR = "Rei"
-DESCRIPTION = "Evaluate Python snippets via .py [-s] <code>$ (captures prints, returns, and errors)."
+DESCRIPTION = "Run Python snippets (e.g., .py [-s] <code>$)."
 ENABLED = True
 COMMANDS = ["py"]
 

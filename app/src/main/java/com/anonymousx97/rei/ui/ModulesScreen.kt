@@ -11,21 +11,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +61,7 @@ import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
 import com.anonymousx97.rei.ui.components.SlateDivider
 import com.anonymousx97.rei.ui.components.SlateItemCard
+import com.anonymousx97.rei.ui.components.SlateSearchField
 import com.anonymousx97.rei.ui.components.SlateTextField
 import com.anonymousx97.rei.ui.components.StatusPillChip
 import com.anonymousx97.rei.ui.components.loadAppEntries
@@ -450,68 +447,13 @@ internal fun ModulesScreen(
         Spacer(modifier = Modifier.height(rhythm.cardGap))
 
         if ((safeSelectedTab == 2 && adapters.isNotEmpty()) || (safeSelectedTab != 2 && activeTabModules.isNotEmpty())) {
-            val searchLabel = stringResource(R.string.modules_search_hint)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = rhythm.cardGap)
-                    .semantics { contentDescription = searchLabel },
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        singleLine = true,
-                        textStyle = LocalTextStyle.current.copy(
-                            fontSize = rhythm.emphasisSize,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { innerTextField ->
-                            Box {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = searchLabel,
-                                        fontSize = rhythm.emphasisSize,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        }
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.commands_search_close),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable(interactionSource = null, indication = null) {
-                                    searchQuery = ""
-                                }
-                        )
-                    }
-                }
-            }
+            SlateSearchField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholderText = stringResource(R.string.modules_search_hint),
+                clearContentDescription = stringResource(R.string.commands_search_close),
+                modifier = Modifier.padding(bottom = rhythm.cardGap)
+            )
         }
 
         SlateCard(modifier = Modifier.weight(1f)) {

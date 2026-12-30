@@ -1,9 +1,6 @@
 package com.anonymousx97.rei.ui.tasks
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -11,10 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.anonymousx97.rei.R
+import com.anonymousx97.rei.ui.components.SlateCodeField
 
 internal val DEFAULT_TASK_TEMPLATE: String = """
     ID = "my_task"
@@ -48,12 +45,11 @@ internal fun TaskSourceEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            SlateCodeField(
                 value = source,
                 onValueChange = { source = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 240.dp, max = 380.dp)
+                minHeight = 240.dp,
+                maxHeight = 380.dp
             )
         },
         confirmButton = {

@@ -95,11 +95,12 @@ internal fun AppPickerDialog(
         title = { Text(title) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                SlateTextField(
+                SlateSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.allowlist_search_hint)) },
-                    singleLine = true
+                    placeholderText = stringResource(R.string.allowlist_search_hint),
+                    clearContentDescription = stringResource(R.string.commands_search_close),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
                 if (!loading && visiblePackages.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(rhythm.tightGap))
