@@ -44,14 +44,13 @@ import com.anonymousx97.rei.service.assistant.setClipboardText
 import com.anonymousx97.rei.ui.components.LocalSlateRhythm
 import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
-import com.anonymousx97.rei.ui.components.SlateCodeField
 import com.anonymousx97.rei.ui.components.SlateDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val LOG_FILTERS = listOf("All", "Errors", "Task", "Cmd", "Session", "REPL", "Adapter", "Modules", "Notif", "Dump")
+private val LOG_FILTERS = listOf("All", "Errors", "Task", "Cmd", "Session", "Adapter", "Modules", "Notif", "Dump")
 private val DUMP_DELAYS = listOf(0, 3, 5, 10)
 
 private fun isErrorLogLine(line: String): Boolean =
@@ -107,11 +106,7 @@ internal fun ConsoleScreen(
     var dumpDelaySec by rememberSaveable { mutableIntStateOf(3) }
     var dumpCountdown by remember { mutableIntStateOf(0) }
 
-    var inputCode by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(securityGuard.isPaused()) }
-    val history = remember { mutableStateListOf<String>() }
-    var historyIndex by remember { mutableIntStateOf(-1) }
     var notice by remember { mutableStateOf<String?>(null) }
     var showRestartDialog by remember { mutableStateOf(false) }
     var restarting by remember { mutableStateOf(false) }
@@ -120,6 +115,7 @@ internal fun ConsoleScreen(
     val dumpFailedMsg = stringResource(R.string.toast_dump_failed)
     val restartSoftDone = stringResource(R.string.console_restart_soft_done)
     val restartSoftFailed = stringResource(R.string.console_restart_soft_failed)
+    val restartHardDone = stringResource(R.string.console_restart_hard_done)
 
     val filteredLines = remember(logText, activeFilters) { filterLogLines(logText, activeFilters) }
     val errorColor = MaterialTheme.colorScheme.error
@@ -175,31 +171,6 @@ internal fun ConsoleScreen(
                 scrollToBottomPending = false
                 logScrollState.scrollTo(logScrollState.maxValue)
             }
-        }
-    }
-
-    fun executeInput() {
-        val code = inputCode.trim()
-        if (code.isEmpty() || running) return
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (history.lastOrNull() != code) {
-            history.add(code)
-            if (history.size > 50) history.removeAt(0)
-        }
-        historyIndex = -1
-        inputCode = ""
-        running = true
-        LogBuffer.log("REPL", "> $code")
-        scrollToBottomPending = true
-        scope.launch {
-            val (ok, output) = withContext(app.backendDispatcher) {
-                app.evalRepl(code)
-            }
-            LogBuffer.log("REPL", if (ok) output else "ERR: $output")
-            lastLogVersion = LogBuffer.version()
-            logText = LogBuffer.dump()
-            scrollToBottomPending = true
-            running = false
         }
     }
 
@@ -390,65 +361,6 @@ internal fun ConsoleScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(rhythm.formGap))
-
-            SlateCard {
-                SlateCodeField(
-                    value = inputCode,
-                    onValueChange = { inputCode = it.take(4096) },
-                    placeholder = { Text(stringResource(R.string.console_input_hint)) },
-                    maxHeight = 120.dp
-                )
-                Spacer(modifier = Modifier.height(rhythm.tightGap))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            if (history.isEmpty()) return@OutlinedButton
-                            val nextIdx = if (historyIndex == -1) history.lastIndex else (historyIndex - 1).coerceAtLeast(0)
-                            historyIndex = nextIdx
-                            inputCode = history[nextIdx]
-                        },
-                        enabled = history.isNotEmpty(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp)
-                    ) {
-                        Text("↑")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (history.isEmpty() || historyIndex == -1) return@OutlinedButton
-                            if (historyIndex < history.lastIndex) {
-                                historyIndex++
-                                inputCode = history[historyIndex]
-                            } else {
-                                historyIndex = -1
-                                inputCode = ""
-                            }
-                        },
-                        enabled = historyIndex != -1,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp)
-                    ) {
-                        Text("↓")
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = { executeInput() },
-                        enabled = !running && inputCode.isNotBlank(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp)
-                    ) {
-                        Text(stringResource(R.string.console_run))
-                    }
-                }
-            }
         } else {
             // Dumps tab
             FlowRow(
@@ -600,7 +512,20 @@ internal fun ConsoleScreen(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             showRestartDialog = false
-                            RestartActivity.restartApp(context)
+                            restarting = true
+                            scope.launch {
+                                val ok = withContext(app.backendDispatcher) {
+                                    app.hardRestartPython(
+                                        commandManager.getTriggerPrefixes(),
+                                        commandManager.getClosingTrigger()
+                                    )
+                                }
+                                lastLogVersion = LogBuffer.version()
+                                logText = LogBuffer.dump()
+                                scrollToBottomPending = true
+                                notice = if (ok) restartHardDone else restartSoftFailed
+                                restarting = false
+                            }
                         },
                         enabled = !restarting,
                         shape = RoundedCornerShape(10.dp),

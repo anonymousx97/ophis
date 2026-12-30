@@ -6,6 +6,7 @@ import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.manager.SecurityGuard
 import com.anonymousx97.rei.py.HostBridge
 import com.anonymousx97.rei.py.PythonHost
+import com.anonymousx97.rei.py.PythonWorkerClient
 import com.anonymousx97.rei.session.TriggerMatchMode
 import com.anonymousx97.rei.session.TriggerSpan
 import com.anonymousx97.rei.session.TriggerSpanMatcher
@@ -54,9 +55,9 @@ internal class ModuleRuntime(
     val store: ModuleStore,
     val overrides: ModuleOverridesStore,
     private val securityGuard: SecurityGuard,
-    private val pythonHost: PythonHost
+    private val pythonHost: PythonWorkerClient
 ) {
-    constructor(context: Context, securityGuard: SecurityGuard, pythonHost: PythonHost) : this(
+    constructor(context: Context, securityGuard: SecurityGuard, pythonHost: PythonWorkerClient) : this(
         store = ModuleStore(File(context.applicationContext.filesDir, PythonHost.ROOT_DIR_NAME)),
         overrides = ModuleOverridesStore(context.applicationContext),
         securityGuard = securityGuard,
@@ -592,6 +593,10 @@ internal class ModuleRuntime(
                 if (code == HostBridge.CODE_SEND_REJECTED) {
                     // User-initiated send rejection is not a script crash; never auto-pause the plugin.
                     return ModuleCommandResult.Output(text = null, acted = true)
+                }
+                if (code == HostBridge.CODE_PAUSED || code == HostBridge.CODE_SERVICE_DISCONNECTED || code == "worker_died") {
+                    // Host pause / worker kill / disconnect is not a plugin bug; never auto-pause.
+                    return ModuleCommandResult.Blocked
                 }
                 val errType = obj.optNonNullString("err_type")
                 val trace = obj.optNonNullString("trace") ?: obj.optNonNullString("error")

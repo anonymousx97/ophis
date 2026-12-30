@@ -167,6 +167,11 @@
             android:noHistory="true"
             android:process=":restart"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".py.PythonWorkerService"
+            android:exported="false"
+            android:process=":python" />
     </application>
 
 </manifest>

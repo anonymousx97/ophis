@@ -316,3 +316,27 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
     assert ctx_notifies[0][1][1] == "deferred text"
     assert ctx_notifies[1][1][1] == "updated text"
     assert ctx_notifies[1][1][4] == "notif-1"
+
+
+def test_pause_event_wakes_sleep_immediately(fake_bridge):
+    import threading
+    import time
+    from sdk import _state
+
+    _state.set_paused(False)
+    assert _state.is_paused() is False
+
+    def trigger_pause():
+        time.sleep(0.05)
+        _state.set_paused(True)
+
+    t = threading.Thread(target=trigger_pause)
+    t.start()
+    start = time.monotonic()
+    with pytest.raises(sdk.errors.ServicePaused):
+        sdk.sleep_ms(5000)
+    elapsed = time.monotonic() - start
+    t.join(timeout=1.0)
+    assert elapsed < 1.0
+    assert _state.is_paused() is True
+    _state.set_paused(False)

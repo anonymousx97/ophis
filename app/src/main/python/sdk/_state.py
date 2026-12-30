@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -26,12 +28,49 @@ class CallScope:
 _bridge: Any = None
 _root_dir: str = ""
 _current_scope: ContextVar[CallScope] = ContextVar("rei_scope", default=CallScope())
+_pause_event = threading.Event()
+_pause_synced = False
 
 
 def configure(bridge: Any, root_dir: str) -> None:
-    global _bridge, _root_dir
+    global _bridge, _root_dir, _pause_synced
     _bridge = bridge
     _root_dir = root_dir
+    _pause_event.clear()
+    _pause_synced = False
+
+
+def set_paused(paused: bool) -> None:
+    global _pause_synced
+    _pause_synced = True
+    if paused:
+        _pause_event.set()
+    else:
+        _pause_event.clear()
+
+
+def is_paused() -> bool:
+    if _pause_event.is_set():
+        return True
+    if _pause_synced:
+        return False
+    return bool(get_bridge().isPaused())
+
+
+def wait_for_pause(timeout_s: float, slice_s: float = 0.1) -> bool:
+    """Block for `timeout_s` or return True immediately when paused (0 Hz polling when synced)."""
+    if timeout_s <= 0:
+        return is_paused()
+    if _pause_synced:
+        return _pause_event.wait(timeout_s)
+    remaining = timeout_s
+    while remaining > 0:
+        if is_paused():
+            return True
+        chunk = min(remaining, slice_s)
+        time.sleep(chunk)
+        remaining -= chunk
+    return is_paused()
 
 
 def get_bridge() -> Any:
@@ -102,7 +141,7 @@ def invoke(
     bridge = get_bridge()
     scope = get_scope()
     act = action or method_name
-    if check_paused and bridge.isPaused():
+    if check_paused and is_paused():
         raise ServicePaused(action=act, cmd=scope.cmd, chat=scope.chat)
     payload = call_raw(method_name, *args, action=act)
     if payload.get("ok"):

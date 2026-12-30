@@ -95,7 +95,7 @@ class Context:
 
     @property
     def paused(self) -> bool:
-        return bool(_state.get_bridge().isPaused())
+        return _state.is_paused()
 
     @property
     def context_changed(self) -> bool:

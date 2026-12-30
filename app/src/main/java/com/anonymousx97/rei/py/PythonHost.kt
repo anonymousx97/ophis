@@ -75,6 +75,21 @@ internal class PythonHost(context: Context) {
     private var usingFallbackSdk = false
 
     private var replGlobals: PyObject? = null
+    var logSink: ((tag: String, msg: String) -> Unit)? = null
+
+    private fun emitLog(tag: String, msg: String) {
+        val sink = logSink
+        if (sink != null) sink(tag, msg) else LogBuffer.log(tag, msg)
+    }
+
+    private fun emitError(tag: String, msg: String, error: Throwable) {
+        val sink = logSink
+        if (sink != null) {
+            sink(tag, "ERROR $msg: ${error.javaClass.name}: ${error.message.orEmpty()}")
+        } else {
+            LogBuffer.logError(tag, msg, error)
+        }
+    }
 
     fun isStarted(): Boolean = started && Python.isStarted()
 
@@ -105,10 +120,10 @@ internal class PythonHost(context: Context) {
                     prependIfMissing(sysPath, pythonRoot.path)
                 }
                 started = true
-                LogBuffer.log("Python", "started (root=$ROOT_DIR_NAME)")
+                emitLog("Python", "started (root=$ROOT_DIR_NAME)")
                 true
             } catch (e: Throwable) {
-                LogBuffer.logError("Python", "startup failed", e)
+                emitError("Python", "startup failed", e)
                 false
             }
         }
@@ -118,7 +133,7 @@ internal class PythonHost(context: Context) {
      * Imports `sdk` (preferring editable `filesDir/python/sdk/` if present) and calls
      * `sdk.init(hostBridge, rootDir)`. Falls back to APK-bundled `sdk/` if custom edits fail.
      */
-    fun bootstrapSdk(hostBridge: HostBridge, divergedSdkFiles: List<String> = emptyList()): Boolean {
+    fun bootstrapSdk(hostBridge: Any, divergedSdkFiles: List<String> = emptyList()): Boolean {
         if (!ensureStarted()) return false
         return synchronized(initLock) {
             if (sdkReady) return@synchronized true
@@ -132,22 +147,22 @@ internal class PythonHost(context: Context) {
                 val loadedCtxFile = readLoadedSdkFile(py, "sdk.context")
                 val fromCustomDir = isUnderPythonRoot(loadedSdkFile)
                 if (hasCustomSdk && !fromCustomDir) {
-                    LogBuffer.log(
+                    emitLog(
                         "Python",
                         "sdk WARNING custom sdk exists at ${sdkDir.path} but Python loaded $loadedSdkFile (context=$loadedCtxFile) — check sys.path/meta_path shadowing"
                     )
                 } else {
                     val src = if (fromCustomDir) "custom" else "bundled"
-                    LogBuffer.log("Python", "sdk loaded source=$src (sdk=$loadedSdkFile, context=$loadedCtxFile)")
+                    emitLog("Python", "sdk loaded source=$src (sdk=$loadedSdkFile, context=$loadedCtxFile)")
                 }
                 if (divergedSdkFiles.isNotEmpty()) {
                     val status = if (fromCustomDir) "active" else "NOT active (shadowed)"
-                    LogBuffer.log("Python", "sdk diverged file(s) $status: ${divergedSdkFiles.joinToString(",")}")
+                    emitLog("Python", "sdk diverged file(s) $status: ${divergedSdkFiles.joinToString(",")}")
                 }
                 true
             } catch (e: Throwable) {
                 if (!hasCustomSdk) {
-                    LogBuffer.logError("Python", "bundled sdk init failed", e)
+                    emitError("Python", "bundled sdk init failed", e)
                     return@synchronized false
                 }
                 val reason = "${e.javaClass.simpleName}: ${e.message?.lineSequence()?.firstOrNull().orEmpty().take(160)}"
@@ -156,25 +171,25 @@ internal class PythonHost(context: Context) {
                 } else {
                     ""
                 }
-                LogBuffer.log("Python", "sdk REJECTED custom sdk -> fallback=bundled (reason=$reason$divergedNote)")
-                LogBuffer.logError("Python", "custom sdk failed; falling back to bundled sdk", e)
+                emitLog("Python", "sdk REJECTED custom sdk -> fallback=bundled (reason=$reason$divergedNote)")
+                emitError("Python", "custom sdk failed; falling back to bundled sdk", e)
                 try {
                     removeSysPath(py, pythonRoot.path)
                     clearSdkFromSysModules(py)
                     initSdkModule(py, hostBridge)
                     usingFallbackSdk = true
                     sdkReady = true
-                    LogBuffer.log("Python", "sdk loaded source=bundled_fallback (sdk=${readLoadedSdkFile(py, "sdk")})")
+                    emitLog("Python", "sdk loaded source=bundled_fallback (sdk=${readLoadedSdkFile(py, "sdk")})")
                     true
                 } catch (fallbackErr: Throwable) {
-                    LogBuffer.logError("Python", "bundled sdk fallback failed", fallbackErr)
+                    emitError("Python", "bundled sdk fallback failed", fallbackErr)
                     false
                 }
             }
         }
     }
 
-    fun reloadSdk(hostBridge: HostBridge, divergedSdkFiles: List<String> = emptyList()): Boolean {
+    fun reloadSdk(hostBridge: Any, divergedSdkFiles: List<String> = emptyList()): Boolean {
         if (!ensureStarted()) return false
         synchronized(replLock) {
             replGlobals = null
@@ -191,8 +206,16 @@ internal class PythonHost(context: Context) {
             usingFallbackSdk = false
         }
         collectGarbage()
-        LogBuffer.log("Python", "soft restart: reloading sdk and modules")
+        emitLog("Python", "soft restart: reloading sdk and modules")
         return bootstrapSdk(hostBridge, divergedSdkFiles)
+    }
+
+    fun setPaused(paused: Boolean) {
+        if (!isStarted() || !sdkReady) return
+        try {
+            Python.getInstance().getModule("sdk._state").callAttr("set_paused", paused)
+        } catch (_: Throwable) {
+        }
     }
 
     fun reloadAll(globalPrefix: String): String? = callSdk("sdk.loader", "reload_all", globalPrefix)
@@ -235,10 +258,10 @@ internal class PythonHost(context: Context) {
         } catch (e: PyException) {
             val pyType = e.message?.substringBefore(':')?.trim()?.take(48).orEmpty()
             val detail = if (pyType.isNotEmpty()) "${e.javaClass.simpleName}:$pyType" else e.javaClass.simpleName
-            LogBuffer.log("Python", "call $moduleName.$funcName failed ($detail)")
+            emitLog("Python", "call $moduleName.$funcName failed ($detail)")
             null
         } catch (e: Throwable) {
-            LogBuffer.logError("Python", "call $moduleName.$funcName error", e)
+            emitError("Python", "call $moduleName.$funcName error", e)
             null
         }
     }
@@ -294,7 +317,7 @@ internal class PythonHost(context: Context) {
         }
     }
 
-    private fun initSdkModule(py: Python, hostBridge: HostBridge) {
+    private fun initSdkModule(py: Python, hostBridge: Any) {
         val sdk = py.getModule("sdk")
         sdk.callAttr("init", hostBridge, pythonRoot.path)
     }

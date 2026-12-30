@@ -255,18 +255,11 @@ def dump() -> int:
 
 
 def sleep_ms(ms: float) -> None:
-    remaining = max(0, int(ms))
-    if remaining <= 0:
+    remaining_s = max(0.0, float(ms) / 1000.0)
+    if remaining_s <= 0.0:
         return
-    bridge = _state.get_bridge()
-    scope = _state.get_scope()
-    while remaining > 0:
-        if bridge.isPaused():
-            raise ServicePaused(action="sleep", cmd=scope.cmd, chat=scope.chat)
-        chunk = min(remaining, SLEEP_SLICE_MS)
-        time.sleep(chunk / 1000.0)
-        remaining -= chunk
-    if bridge.isPaused():
+    if _state.wait_for_pause(remaining_s, slice_s=SLEEP_SLICE_MS / 1000.0):
+        scope = _state.get_scope()
         raise ServicePaused(action="sleep", cmd=scope.cmd, chat=scope.chat)
 
 

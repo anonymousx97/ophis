@@ -3,7 +3,11 @@ package com.anonymousx97.rei.module
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.anonymousx97.rei.manager.SecurityGuard
-import com.anonymousx97.rei.py.PythonHost
+import com.anonymousx97.rei.py.HostBridge
+import com.anonymousx97.rei.py.PythonWorkerClient
+import com.anonymousx97.rei.mem.MemStore
+import com.anonymousx97.rei.service.ScreenBridge
+import com.anonymousx97.rei.storage.ConfinedStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -41,7 +45,18 @@ class ModuleManagerTest {
         guard = SecurityGuard(context)
         guard.setAppAllowed("com.whatsapp", true)
         guard.setAppAllowed("com.example.notes", true)
-        runtime = ModuleRuntime(store, overrides, guard, PythonHost(context))
+        val bridge = HostBridge(
+            guard,
+            ScreenBridge(rootProvider = { null }, globalActionRunner = { false }),
+            MemStore(),
+            ConfinedStorage(tempFolder.newFolder("ext"))
+        )
+        runtime = ModuleRuntime(
+            store,
+            overrides,
+            guard,
+            PythonWorkerClient(context, hostBridgeProvider = { bridge }, isPausedProvider = { guard.isPaused() })
+        )
     }
 
     private fun pyPlugin(

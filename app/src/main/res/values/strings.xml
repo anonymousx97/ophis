@@ -249,7 +249,7 @@
 
     <!-- Console REPL & Dump helper notification -->
     <string name="console_title" translatable="false">Console</string>
-    <string name="console_empty" translatable="false">Console is empty. Run Python below or trigger a plugin.</string>
+    <string name="console_empty" translatable="false">No logs yet. Trigger a plugin or task to see output.</string>
     <string name="console_input_hint" translatable="false">Python expression or statement…</string>
     <string name="console_run" translatable="false">Run</string>
     <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
@@ -258,10 +258,11 @@
     <string name="console_restart_title" translatable="false">Restart Python</string>
     <string name="console_restart_soft" translatable="false">Soft (Reload SDK &amp; modules)</string>
     <string name="console_restart_soft_desc" translatable="false">Re-imports sdk/ and reloads plugins, built-ins, adapters, and tasks in-place. No service disconnect.</string>
-    <string name="console_restart_hard" translatable="false">Hard (Restart app process)</string>
-    <string name="console_restart_hard_desc" translatable="false">Restarts the app for a fresh Python interpreter. Briefly disconnects and auto-rebinds Accessibility; clears RAM logs, dumps, and deferred sessions.</string>
+    <string name="console_restart_hard" translatable="false">Hard (Kill &amp; respawn :python)</string>
+    <string name="console_restart_hard_desc" translatable="false">Kills and respawns the isolated :python worker for a fresh interpreter. Accessibility stays connected and logs/dumps are preserved.</string>
     <string name="console_restart_soft_done" translatable="false">Soft restart complete</string>
-    <string name="console_restart_soft_failed" translatable="false">Soft restart fell back or failed — check logs</string>
+    <string name="console_restart_hard_done" translatable="false">:python worker respawned</string>
+    <string name="console_restart_soft_failed" translatable="false">Restart fell back or failed — check logs</string>
     <string name="console_paused_note" translatable="false">Global Pause is ON — screen actions are blocked.</string>
     <string name="dump_notif_title" translatable="false">Rei Screen Capture</string>
     <string name="dump_notif_body" translatable="false">Tap to capture the current app\'s screen</string>

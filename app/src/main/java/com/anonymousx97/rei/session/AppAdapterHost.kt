@@ -2,7 +2,7 @@ package com.anonymousx97.rei.session
 
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.module.ModuleLimits
-import com.anonymousx97.rei.py.PythonHost
+import com.anonymousx97.rei.py.PythonWorkerClient
 import com.anonymousx97.rei.py.SnapshotEncoder
 import com.anonymousx97.rei.service.ScreenSnapshot
 import java.io.Closeable
@@ -19,7 +19,7 @@ import java.io.Closeable
  * - Never call any method on the main thread.
  */
 internal class AppAdapterHost(
-    private val pythonHost: PythonHost,
+    private val pythonHost: PythonWorkerClient,
     private val isHostBlocked: () -> Boolean = { false }
 ) : Closeable {
 

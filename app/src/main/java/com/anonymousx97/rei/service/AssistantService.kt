@@ -278,8 +278,13 @@ class AssistantService : AccessibilityService() {
                             val nowPaused = securityGuard.isPaused()
                             if (nowPaused) {
                                 pauseActiveWork()
-                            } else if (lastWasPaused && ::appRef.isInitialized) {
-                                appRef.taskScheduler.dispatchEvent("global_resume")
+                            } else {
+                                if (::appRef.isInitialized) {
+                                    appRef.backendExecutor.execute { appRef.pythonHost.onResumed() }
+                                }
+                                if (lastWasPaused && ::appRef.isInitialized) {
+                                    appRef.taskScheduler.dispatchEvent("global_resume")
+                                }
                             }
                             lastWasPaused = nowPaused
                             syncTaskListenersAsync()
@@ -413,7 +418,7 @@ class AssistantService : AccessibilityService() {
                 }
                 val sync = moduleRuntime.store.syncDefaultsOnAppUpdate()
                 val divergedSdk = com.anonymousx97.rei.module.logBundledSyncResult(sync)
-                app.pythonHost.bootstrapSdk(app.hostBridge, divergedSdk)
+                app.pythonHost.bootstrapSdk(divergedSdk)
                 val prefixes = commandManager.getTriggerPrefixes()
                 val closing = commandManager.getClosingTrigger()
                 commandManager.warmCache()
@@ -654,6 +659,9 @@ class AssistantService : AccessibilityService() {
     private fun pauseActiveWork() {
         imeCommiter.forceRevertIfActive()
         textEditor.flushPendingClipRestore(if (::appRef.isInitialized) appRef.backendExecutor else null)
+        if (::appRef.isInitialized) {
+            appRef.backendExecutor.execute { appRef.pythonHost.onPaused() }
+        }
         taskEventBridge.cancelPendingWork()
         if (::sessionCtx.isInitialized) sessionCtx.cancelTimers()
         cancelWatchdog()
