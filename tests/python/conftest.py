@@ -102,6 +102,25 @@ class FakeHostBridge:
     def memShareUri(self, module_id: Any, mem_id: str, target_pkg: Any) -> str:
         return self._pop_or("memShareUri", self._ok(f"content://mem/{mem_id}"))
 
+    def memRenderCard(self, module_id: Any, spec_json: str) -> str:
+        self.calls.append(("memRenderCard", (module_id, spec_json)))
+        return self._pop_or("memRenderCard", self._ok({"mem_id": "card-1", "size": 100}))
+
+    def nowPlaying(self, module_id: Any, include_art: bool) -> str:
+        self.calls.append(("nowPlaying", (module_id, include_art)))
+        return self._pop_or("nowPlaying", self._ok(None))
+
+    def imeCommitMedia(
+        self,
+        module_id: Any,
+        mem_id: str,
+        mime_type: str,
+        target_pkg: Any,
+        description: str,
+    ) -> str:
+        self.calls.append(("imeCommitMedia", (module_id, mem_id, mime_type, target_pkg, description)))
+        return self._pop_or("imeCommitMedia", self._ok({"committed": True, "accepted_mimes": []}))
+
     def clipboardSet(self, module_id: Any, session_id: Any, text: str) -> str:
         self.calls.append(("clipboardSet", (text,)))
         return self._pop_or("clipboardSet", self._ok(True))

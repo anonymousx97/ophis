@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
-from . import _state, screen
+from . import _state, notifications, screen
 from .errors import ActionFailed, AdapterError, ContextMismatch, ServicePaused
 from .types import Chat, ContextMatch, Message
 
@@ -35,7 +35,7 @@ class NotifyHandle:
         self._ctx = ctx
 
     def edit(self, text: str, clear_input: bool = False, mark_done: bool = False) -> NotifyHandle:
-        self._ctx.notify(text, clear_input=clear_input, mark_done=mark_done, edit_id=self.id)
+        self._ctx.notify_context_changed(text, clear_input=clear_input, mark_done=mark_done, edit_id=self.id)
         return self
 
     def __str__(self) -> str:
@@ -63,6 +63,7 @@ class Context:
         self._acted = False
         self.id: str = str(meta["id"])
         self.package: str = str(meta["package"])
+        self.app_name: str = str(meta.get("app_name") or self.package)
         self.cmd: str = str(meta["cmd"])
         self.prefix: str = str(meta.get("prefix") or "")
         self.suffix: str | None = meta.get("suffix")
@@ -165,6 +166,7 @@ class Context:
         data = {
             "id": self.id,
             "package": self.package,
+            "app_name": self.app_name,
             "cmd": self.cmd,
             "prefix": self.prefix,
             "suffix": self.suffix,
@@ -216,13 +218,53 @@ class Context:
             mutates=True,
         )
 
+    def _build_notify_title(self) -> str:
+        parts: list[str] = []
+        for raw in (self.trigger or self.cmd, self.app_name, self.chat.key):
+            cleaned = str(raw or "").strip()
+            if cleaned and cleaned not in parts:
+                parts.append(cleaned)
+        return " · ".join(parts)
+
     def notify(
+        self,
+        body: str,
+        *,
+        sub_text: str | None = None,
+        big_text: str | None = None,
+        progress: tuple[int, int, bool] | None = None,
+        ongoing: bool = False,
+        auto_cancel: bool = True,
+        silent: bool = True,
+        buttons: list[notifications.NotificationButton | tuple[str, Callable[[], Any]]] | None = None,
+        on_tap: Callable[[], Any] | None = None,
+        on_dismiss: Callable[[], Any] | None = None,
+        notif_id: notifications.NotificationHandle | int | None = None,
+    ) -> notifications.NotificationHandle:
+        """Show a notification with title auto-filled from trigger/cmd, app name, and window title."""
+        return notifications.show_notification(
+            title=self._build_notify_title(),
+            body=str(body),
+            sub_text=sub_text,
+            big_text=big_text,
+            progress=progress,
+            ongoing=ongoing,
+            auto_cancel=auto_cancel,
+            silent=silent,
+            buttons=buttons,
+            on_tap=on_tap,
+            on_dismiss=on_dismiss,
+            notif_id=notif_id,
+        )
+
+    def notify_context_changed(
         self,
         text: str,
         clear_input: bool = False,
         mark_done: bool = False,
         edit_id: NotifyHandle | str | None = None,
     ) -> NotifyHandle:
+        """Save RAM-only text to a deferred Insert/Copy notification marked as chat changed."""
         raw_edit = edit_id.id if isinstance(edit_id, NotifyHandle) else edit_id
         notif_id = self.invoke(
             "ctxNotify",
@@ -232,12 +274,17 @@ class Context:
             bool(clear_input),
             bool(mark_done),
             raw_edit,
-            action="notify",
+            action="notify_context_changed",
             mutates=True,
             check_paused=bool(clear_input),
         )
         if not notif_id:
-            raise ActionFailed(action="notify", cmd=self.cmd, chat=self.chat, reason="notify_failed")
+            raise ActionFailed(
+                action="notify_context_changed",
+                cmd=self.cmd,
+                chat=self.chat,
+                reason="notify_failed",
+            )
         return NotifyHandle(str(notif_id), self)
 
     def clear_input(self) -> bool:

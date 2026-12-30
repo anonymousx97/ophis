@@ -74,7 +74,11 @@ internal class SessionComposerOps(
                     null to "missing"
                 } else {
                     if (ctx.securityGuard.isDeferredNotificationsEnabled()) {
-                        SessionNotificationHelper.showDeferred(ctx.service.applicationContext, updated.session)
+                        SessionNotificationHelper.showDeferred(
+                            ctx.service.applicationContext,
+                            updated.session,
+                            bodyRes = R.string.session_notif_body_context_changed
+                        )
                     }
                     ctx.app.enforceRamQuotasAfterSessionReady(updated)
                     ctx.scheduleNextExpirySweep()
@@ -82,7 +86,11 @@ internal class SessionComposerOps(
                 }
             }
         } else {
-            val createdId = ctx.spawnDeferredNotification(rec.session, output)
+            val createdId = ctx.spawnDeferredNotification(
+                rec.session,
+                output,
+                bodyRes = R.string.session_notif_body_context_changed
+            )
             if (createdId != null) createdId to null else null to "quota_evicted"
         }
         if (markDone) ctx.markLiveSessionDone(sessionId, live)
@@ -285,7 +293,7 @@ internal class SessionComposerOps(
                     val msg = when {
                         planned.skippedAmbiguous > 0 -> ctx.service.getString(R.string.toast_fg_skipped_ambiguous, planned.skippedAmbiguous)
                         planned.runningMatching > 0 -> ctx.service.getString(R.string.toast_fg_running, planned.runningMatching)
-                        planned.skippedDisallowed > 0 -> ctx.service.getString(R.string.toast_session_paused)
+                        planned.skippedDisallowed > 0 -> ctx.service.getString(R.string.toast_app_not_allowed)
                         else -> ctx.service.getString(R.string.toast_fg_none)
                     }
                     ctx.showToast(msg)

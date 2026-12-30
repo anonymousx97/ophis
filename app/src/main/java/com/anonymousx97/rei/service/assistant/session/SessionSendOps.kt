@@ -48,7 +48,7 @@ internal class SessionSendOps(
             return true
         }
         if (!ctx.moduleRuntime.isModulePackageAllowed(session.moduleId, session.originPackage)) {
-            ctx.serviceScope.launch { ctx.showToast(ctx.service.getString(R.string.toast_session_paused)) }
+            ctx.serviceScope.launch { ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed)) }
             return true
         }
         val jobKey = "send:$sessionId"
@@ -69,7 +69,7 @@ internal class SessionSendOps(
                         return@withLock
                     }
                     if (!ctx.moduleRuntime.isModulePackageAllowed(liveSession.moduleId, liveSession.originPackage)) {
-                        ctx.showToast(ctx.service.getString(R.string.toast_session_paused))
+                        ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed))
                         return@withLock
                     }
                     ctx.dismissNotificationShadeAndWait()
@@ -169,13 +169,13 @@ internal class SessionSendOps(
         }
         val preRec = ctx.sessionManager.get(sessionId) ?: run {
             LogBuffer.log("Session", "send_fail id=${sessionId.take(8)} reason=missing")
-            ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "missing"))
+            ctx.showToast(ctx.service.getString(R.string.toast_send_not_saved_reason, "missing"))
             return false to "missing"
         }
         val preLive = ctx.sessionManager.getLiveState(sessionId)
         if (preLive != null && preLive.markedDone.get()) {
             LogBuffer.log("Session", "send_fail id=${sessionId.take(8)} reason=done")
-            ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "done"))
+            ctx.showToast(ctx.service.getString(R.string.toast_send_not_saved_reason, "done"))
             return false to "done"
         }
         val preSession = preRec.session
@@ -184,7 +184,7 @@ internal class SessionSendOps(
         } else preSession
         if (!ctx.moduleRuntime.isModulePackageAllowed(moduleId, preSession.originPackage)) {
             LogBuffer.log("Session", "send_fail id=${preSession.id.take(8)} reason=disallowed")
-            ctx.showToast(ctx.service.getString(R.string.toast_session_paused))
+            ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed))
             return false to "disallowed"
         }
 
@@ -206,7 +206,7 @@ internal class SessionSendOps(
             }
             // Allow window focus to return from the overlay/IME to the target app.
             if (confirmChoice == "allow" || confirmChoice == "insert") {
-                repeat(5) {
+                repeat(10) {
                     if (ctx.isDestroyed() || ctx.securityGuard.isPaused()) return@repeat
                     if (ctx.nodes.readActiveWindowPackage() == preSession.originPackage) return@repeat
                     delay(80L)
@@ -235,13 +235,13 @@ internal class SessionSendOps(
             }
             val rec = ctx.sessionManager.get(sessionId) ?: run {
                 LogBuffer.log("Session", "send_fail id=${sessionId.take(8)} reason=missing")
-                ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "missing"))
+                ctx.showToast(ctx.service.getString(R.string.toast_send_not_saved_reason, "missing"))
                 return@withLock false to "missing"
             }
             val live = ctx.sessionManager.getLiveState(sessionId)
             if (live != null && live.markedDone.get()) {
                 LogBuffer.log("Session", "send_fail id=${sessionId.take(8)} reason=done")
-                ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, "done"))
+                ctx.showToast(ctx.service.getString(R.string.toast_send_not_saved_reason, "done"))
                 return@withLock false to "done"
             }
             val session = rec.session
@@ -250,7 +250,7 @@ internal class SessionSendOps(
             } else session
             if (!ctx.moduleRuntime.isModulePackageAllowed(moduleId, session.originPackage)) {
                 LogBuffer.log("Session", "send_fail id=${session.id.take(8)} reason=disallowed")
-                ctx.showToast(ctx.service.getString(R.string.toast_session_paused))
+                ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed))
                 return@withLock false to "disallowed"
             }
             live?.calledAction?.set(true)

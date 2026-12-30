@@ -179,9 +179,16 @@ internal class SessionContextOps(
             .put("subtitle_is_list", created.fingerprint.subtitleIsList)
             .put("has_pfp", created.fingerprint.hasPfp)
             .put("photo_bounds", boundsObj)
+        val appName = try {
+            val info = service.packageManager.getApplicationInfo(sourcePkg, 0)
+            service.packageManager.getApplicationLabel(info).toString().ifBlank { sourcePkg }
+        } catch (_: Exception) {
+            sourcePkg
+        }
         return JSONObject()
             .put("id", created.id)
             .put("package", sourcePkg)
+            .put("app_name", appName)
             .put("cmd", match.commandName)
             .put("prefix", match.prefix)
             .put("suffix", match.suffix ?: JSONObject.NULL)

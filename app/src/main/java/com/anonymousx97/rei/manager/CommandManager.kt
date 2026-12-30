@@ -119,10 +119,9 @@ class CommandManager(context: Context) {
 
     @Synchronized
     fun setClosingTrigger(newClosing: String): Boolean {
-        val trimmed = newClosing.trim()
-        if (!ModuleLimits.isValidTriggerPrefix(trimmed)) return false
-        settingsPrefs.edit().putString(PREF_CLOSING_TRIGGER, trimmed).apply()
-        cachedClosingTriggerValue = trimmed
+        if (!ModuleLimits.isValidTriggerPrefix(newClosing)) return false
+        settingsPrefs.edit().putString(PREF_CLOSING_TRIGGER, newClosing).apply()
+        cachedClosingTriggerValue = newClosing
         return true
     }
 }

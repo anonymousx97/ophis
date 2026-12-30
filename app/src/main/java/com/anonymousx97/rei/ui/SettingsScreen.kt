@@ -72,7 +72,6 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
     val prefixErrorWhitespace = stringResource(R.string.settings_prefix_error_whitespace)
     val prefixErrorAlphanumeric = stringResource(R.string.settings_prefix_error_alphanumeric)
 
-    var showClosingTrigger by remember { mutableStateOf(false) }
     var appliedClosing by remember { mutableStateOf(commandManager.getClosingTrigger()) }
     var closingTrigger by remember { mutableStateOf(appliedClosing) }
     var closingError by remember { mutableStateOf<String?>(null) }
@@ -146,8 +145,15 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
     ) {
         ScreenTitle(stringResource(R.string.settings_title))
 
-        // Trigger Prefix
+        // Triggers
         SlateCard(border = sectionBorder) {
+            Text(
+                text = stringResource(R.string.settings_triggers_title),
+                fontSize = rhythm.emphasisSize,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(rhythm.tightGap))
             val parsedPrefixes = remember(triggerPrefix) { CommandManager.parseTriggerPrefixes(triggerPrefix) }
             val hasUnsavedPrefixChanges = parsedPrefixes != appliedPrefixes
             val primaryDisplay = parsedPrefixes.firstOrNull() ?: appliedPrefixes.firstOrNull() ?: CommandManager.DEFAULT_PREFIX
@@ -227,96 +233,90 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
                 )
             }
             Spacer(modifier = Modifier.height(rhythm.groupGap))
+            SlateDivider()
+            Spacer(modifier = Modifier.height(rhythm.groupGap))
+            val hasUnsavedClosingChanges = closingTrigger != appliedClosing
+            Text(
+                text = stringResource(R.string.settings_closing_trigger_toggle),
+                fontSize = rhythm.bodySize,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(rhythm.tightGap))
+            Text(
+                text = stringResource(R.string.settings_closing_trigger_desc),
+                fontSize = rhythm.captionSize,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(rhythm.formGap))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showClosingTrigger = !showClosingTrigger }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (showClosingTrigger) {
-                        "▾ ${stringResource(R.string.settings_closing_trigger_toggle)}"
-                    } else {
-                        "▸ ${stringResource(R.string.settings_closing_trigger_toggle)} ($appliedClosing)"
-                    },
-                    fontSize = rhythm.captionSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (showClosingTrigger) {
-                val hasUnsavedClosingChanges = closingTrigger.trim() != appliedClosing
-                Spacer(modifier = Modifier.height(rhythm.formGap))
-                Text(
-                    text = stringResource(R.string.settings_closing_trigger_desc),
-                    fontSize = rhythm.captionSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(rhythm.formGap))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SlateTextField(
-                        value = closingTrigger,
-                        onValueChange = { input ->
+                SlateTextField(
+                    value = closingTrigger,
+                    onValueChange = { input ->
+                        if (input.any { it.isWhitespace() }) {
+                            closingTrigger = input.filterNot { it.isWhitespace() }
+                            closingError = closingErrorWhitespace
+                            closingAppliedStatus = null
+                        } else {
                             closingTrigger = input
                             closingError = null
                             closingAppliedStatus = null
-                        },
-                        isError = closingError != null,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            val trimmed = closingTrigger.trim()
-                            closingError = when {
-                                trimmed.isEmpty() -> closingErrorEmpty
-                                trimmed.any { it.isWhitespace() } -> closingErrorWhitespace
-                                trimmed.any { it.isLetterOrDigit() } -> prefixErrorAlphanumeric
-                                !ModuleLimits.isValidTriggerPrefix(trimmed) ->
-                                    "Must be 1-${ModuleLimits.MAX_TRIGGER_PREFIX_LENGTH} symbols"
-                                else -> null
-                            }
-                            if (closingError == null) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (commandManager.setClosingTrigger(trimmed)) {
-                                    appliedClosing = trimmed
-                                    closingTrigger = trimmed
-                                    closingAppliedStatus = "Applied: $trimmed"
-                                    scope.launch(Dispatchers.IO) {
-                                        app.moduleRuntime.updateGlobalClosingTrigger(trimmed)
-                                    }
-                                } else {
-                                    closingError = closingErrorWhitespace
+                        }
+                    },
+                    isError = closingError != null,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        val candidate = closingTrigger
+                        closingError = when {
+                            candidate.isEmpty() -> closingErrorEmpty
+                            candidate.any { it.isWhitespace() } -> closingErrorWhitespace
+                            candidate.any { it.isLetterOrDigit() } -> prefixErrorAlphanumeric
+                            !ModuleLimits.isValidTriggerPrefix(candidate) ->
+                                "Must be 1-${ModuleLimits.MAX_TRIGGER_PREFIX_LENGTH} symbols"
+                            else -> null
+                        }
+                        if (closingError == null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (commandManager.setClosingTrigger(candidate)) {
+                                appliedClosing = candidate
+                                closingTrigger = candidate
+                                closingAppliedStatus = "Applied: $candidate"
+                                scope.launch(Dispatchers.IO) {
+                                    app.moduleRuntime.updateGlobalClosingTrigger(candidate)
                                 }
+                            } else {
+                                closingError = closingErrorWhitespace
                             }
-                        },
-                        enabled = hasUnsavedClosingChanges || closingError != null,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Apply")
-                    }
+                        }
+                    },
+                    enabled = hasUnsavedClosingChanges || closingError != null,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Apply")
                 }
-                closingError?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = rhythm.bodySize,
-                        modifier = Modifier.padding(top = rhythm.formGap)
-                    )
-                }
-                closingAppliedStatus?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = rhythm.captionSize,
-                        modifier = Modifier.padding(top = rhythm.formGap)
-                    )
-                }
+            }
+            closingError?.let { msg ->
+                Text(
+                    text = msg,
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = rhythm.bodySize,
+                    modifier = Modifier.padding(top = rhythm.formGap)
+                )
+            }
+            closingAppliedStatus?.let { msg ->
+                Text(
+                    text = msg,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = rhythm.captionSize,
+                    modifier = Modifier.padding(top = rhythm.formGap)
+                )
             }
         }
 

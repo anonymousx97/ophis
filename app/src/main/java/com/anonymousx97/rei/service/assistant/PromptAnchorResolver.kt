@@ -49,16 +49,17 @@ internal object PromptAnchorResolver {
         val maxGapPx = service.dp(PromptStyle.MAX_COMPOSER_SIBLING_GAP_DP)
 
         val snapNodes = screenBridge.snapshot(SnapshotOptions(raw = false))?.nodes
-        val directExpanded = directTarget?.let { expandNodeToComposer(it, windowBounds, maxRowH) }
-        val inputBounds = when {
-            directExpanded != null -> PromptStyle.expandComposerRowWithSiblings(
-                entryBounds = directExpanded,
-                entries = snapNodes,
-                windowBounds = windowBounds,
-                maxRowHeightPx = maxRowH,
-                maxGapPx = maxGapPx
-            )
-            else -> PromptStyle.findInputAnchorInSnapshot(
+        val fromSnapshot = PromptStyle.findInputAnchorInSnapshot(
+            entries = snapNodes,
+            windowBounds = windowBounds,
+            maxRowHeightPx = maxRowH,
+            maxGapPx = maxGapPx
+        )
+        // Prefer snapshot-based resolution so frame 1 matches resolveForIme() and the post-layout
+        // reanchor callback (which passes directTarget = null), avoiding narrow-then-snap jumps.
+        val inputBounds = fromSnapshot ?: directTarget?.let { expandNodeToComposer(it, windowBounds, maxRowH) }?.let {
+            PromptStyle.expandComposerRowWithSiblings(
+                entryBounds = it,
                 entries = snapNodes,
                 windowBounds = windowBounds,
                 maxRowHeightPx = maxRowH,

@@ -261,3 +261,41 @@ def test_sdk_env_is_read_only_and_scoped_to_module(fake_bridge):
     assert ("envKeys", ("my-plugin",)) in fake_bridge.calls
     assert not hasattr(sdk.env, "set")
     assert not hasattr(sdk.env, "delete")
+
+
+def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_bridge):
+    with dispatcher.registration_scope("notif_mod", False):
+        sess = sdk.app.session("*")
+
+        @sess.cmd("ping_notif", prefix=".")
+        def ping_notif(ctx):
+            ctx.notify("Hello body")
+            handle = ctx.notify_context_changed("deferred text")
+            handle.edit("updated text")
+
+    index = dispatcher.build_index(".")
+    cmd_id = index["triggers"][0]["cmd_id"]
+    res = json.loads(
+        dispatcher.dispatch_command(
+            cmd_id,
+            json.dumps({
+                "id": "sn-1",
+                "cmd": "ping_notif",
+                "prefix": ".",
+                "trigger": ".ping_notif",
+                "package": "com.whatsapp",
+                "app_name": "WhatsApp",
+                "chat": {"key": "Alice"},
+            }),
+        )
+    )
+    assert res["ok"] is True
+    show_spec = next(c[1][1] for c in fake_bridge.calls if c[0] == "showNotification")
+    assert show_spec["title"] == ".ping_notif · WhatsApp · Alice"
+    assert show_spec["body"] == "Hello body"
+    assert "buttons" not in show_spec
+    ctx_notifies = [c for c in fake_bridge.calls if c[0] == "ctxNotify"]
+    assert len(ctx_notifies) == 2
+    assert ctx_notifies[0][1][1] == "deferred text"
+    assert ctx_notifies[1][1][1] == "updated text"
+    assert ctx_notifies[1][1][4] == "notif-1"

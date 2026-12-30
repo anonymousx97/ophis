@@ -52,7 +52,6 @@ def exec_py(ctx):
         return
 
     buf = io.StringIO()
-    ok = True
     rejected = False
     result_text = ""
     with ctx.working("executing"), redirect_stdout(buf), redirect_stderr(buf):
@@ -63,7 +62,6 @@ def exec_py(ctx):
         except SendRejected:
             rejected = True
         except Exception:
-            ok = False
             result_text = traceback.format_exc().strip()
 
     stdout_text = buf.getvalue().strip()
@@ -74,8 +72,8 @@ def exec_py(ctx):
         return
 
     if ctx.acted:
-        if not ok and body:
-            ctx.notify(body)
+        if body:
+            ctx.insert(body)
         return
 
     if not body and silent:

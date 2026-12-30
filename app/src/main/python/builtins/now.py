@@ -2,7 +2,7 @@ ID = "now"
 NAME = "Now Playing"
 VERSION = "1.0.0"
 AUTHOR = "Rei"
-DESCRIPTION = "Insert track info (.now$), share card (.now -img$), or send sticker (.now -stk$ / .now -stk2$)."
+DESCRIPTION = "Insert track info (.now$), insert card image (.now -img$), or send sticker (.now -stk$)."
 ENABLED = True
 COMMANDS = ["now"]
 
@@ -32,7 +32,14 @@ def _format_caption(info: dict) -> str:
     return f"🎵 {head}"
 
 
-def _render_sticker(info: dict, art_id: str | None, icon_id: str | None) -> dict:
+def _render_card(
+    info: dict,
+    art_id: str | None,
+    icon_id: str | None,
+    *,
+    mime_type: str,
+    display_name: str,
+) -> dict:
     """Full-bleed cover art + dark dominant-color vignette + bottom-left white text."""
     pad = 32
     content_w = 512 - pad * 2
@@ -183,8 +190,8 @@ def _render_sticker(info: dict, art_id: str | None, icon_id: str | None) -> dict
         dominant_from=art_id,
         format="webp",
         quality=75,
-        display_name="now_playing_2.webp",
-        mime_type="image/webp.wasticker",
+        display_name=display_name,
+        mime_type=mime_type,
         max_bytes=95_000,
     )
 
@@ -216,9 +223,17 @@ def now_playing(ctx):
 
     art_id = info.get("art_mem_id")
     icon_id = info.get("icon_mem_id")
+    card = None
+    mime_type = "image/webp.wasticker" if want_stk else "image/webp"
 
     try:
-        card = _render_sticker(info, art_id, icon_id)
+        card = _render_card(
+            info,
+            art_id,
+            icon_id,
+            mime_type=mime_type,
+            display_name="now_playing.webp",
+        )
         card_id = card.get("mem_id")
 
         if not card_id:
@@ -226,25 +241,19 @@ def now_playing(ctx):
             sdk.toast("Card render failed")
             return
 
-        if want_stk:
-            sdk.commit_media(
-                card_id,
-                mime_type="image/webp.wasticker",
-                target_package=ctx.package,
-                description="Now Playing",
-            )
-        else:
-            sdk.mem.share(card_id, target_package=ctx.package)
+        sdk.commit_media(
+            card_id,
+            mime_type=mime_type,
+            target_package=ctx.package,
+            description="Now Playing",
+        )
 
     except PermissionDenied:
         sdk.toast("Enable Media Keyboard in Settings")
     except SdkError as err:
-        if want_stk:
-            kb = f" ({int(card.get('size', 0)) // 1024}KB)" if card else ""
-            sdk.toast(f"Sticker failed: {err.reason}{kb}")
-        else:
-            ctx.insert(caption)
-            sdk.toast("Could not share card")
+        kb = f" ({int(card.get('size', 0)) // 1024}KB)" if card else ""
+        label = "Sticker" if want_stk else "Image"
+        sdk.toast(f"{label} failed: {err.reason}{kb}")
     finally:
         for mid in (art_id, icon_id):
             if mid:

@@ -34,7 +34,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
         val ready = ctx.sessionManager.getReadyResult(sessionId) ?: return false
         val session = ready.first
         if (!ctx.moduleRuntime.isModulePackageAllowed(session.moduleId, session.originPackage)) {
-            ctx.serviceScope.launch { ctx.showToast(ctx.service.getString(R.string.toast_session_paused)) }
+            ctx.serviceScope.launch { ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed)) }
             return true
         }
         val jobKey = "insert:$sessionId"
@@ -48,7 +48,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
                     val liveSession = liveReady.first
                     val liveText = liveReady.second
                     if (!ctx.moduleRuntime.isModulePackageAllowed(liveSession.moduleId, liveSession.originPackage)) {
-                        ctx.showToast(ctx.service.getString(R.string.toast_session_paused))
+                        ctx.showToast(ctx.service.getString(R.string.toast_app_not_allowed))
                         return@withLock
                     }
                     if (dismissShade) {
@@ -235,7 +235,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
         live?.contextChanged?.set(matchRes.match != ContextMatch.STRONG)
         if (matchRes.match != ContextMatch.STRONG) {
             LogBuffer.log("Session", "ctx_defer id=${session.id.take(8)} reason=match_${matchRes.match.name}:${matchRes.reason}")
-            ctx.spawnDeferredNotification(session, output)
+            ctx.spawnDeferredNotification(session, output, bodyRes = R.string.session_notif_body_context_changed)
             if (markDone) ctx.markLiveSessionDone(sessionId, live)
             return@withLock true to "deferred"
         }
@@ -274,7 +274,7 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
             }
             if (tag == "context_lost") {
                 LogBuffer.log("Session", "ctx_defer id=${session.id.take(8)} reason=context_lost")
-                ctx.spawnDeferredNotification(session, output)
+                ctx.spawnDeferredNotification(session, output, bodyRes = R.string.session_notif_body_context_changed)
                 if (markDone) ctx.markLiveSessionDone(sessionId, live)
                 return@withLock true to "deferred"
             }

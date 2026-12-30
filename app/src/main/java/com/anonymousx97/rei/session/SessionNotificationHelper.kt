@@ -303,7 +303,7 @@ internal object SessionNotificationHelper {
                 )
             }
             val buttons = spec.optJSONArray("buttons")
-            if (buttons != null) {
+            if (buttons != null && buttons.length() > 0) {
                 val count = buttons.length().coerceAtMost(MAX_CUSTOM_BUTTONS)
                 for (i in 0 until count) {
                     val btn = buttons.optJSONObject(i) ?: continue

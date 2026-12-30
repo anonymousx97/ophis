@@ -138,10 +138,11 @@ def show_notification(
         "ongoing": bool(ongoing),
         "auto_cancel": bool(auto_cancel),
         "silent": bool(silent),
-        "buttons": btn_specs,
         "has_tap": callable(on_tap),
         "has_dismiss": callable(on_dismiss),
     }
+    if btn_specs:
+        spec["buttons"] = btn_specs
     if progress is not None:
         current, maximum, indeterminate = progress
         spec["progress"] = {

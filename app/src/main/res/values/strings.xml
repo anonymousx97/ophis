@@ -22,6 +22,7 @@
     <string name="settings_prefix_error_length">Cannot be empty</string>
     <string name="settings_prefix_error_whitespace">Cannot be whitespace</string>
     <string name="settings_prefix_error_alphanumeric">Cannot be a letter or digit</string>
+    <string name="settings_triggers_title" translatable="false">Triggers</string>
     <string name="settings_closing_trigger_toggle" translatable="false">Closing trigger (optional)</string>
     <string name="settings_closing_trigger_desc" translatable="false">Only used by commands that need an ending marker (e.g., .now and .py). One trigger only — single or multiple symbols, no spaces.</string>
     <string name="settings_closing_trigger_error_empty" translatable="false">Cannot be empty</string>
@@ -204,7 +205,8 @@
     <string name="settings_perm_grant" translatable="false">Grant</string>
     <string name="qs_dump_tile_label" translatable="false">Dump Screen</string>
     <string name="session_notif_title" translatable="false">Result ready (%1$s)</string>
-    <string name="session_notif_body" translatable="false">Chat changed — tap Insert or Copy</string>
+    <string name="session_notif_body" translatable="false">Result ready — tap Insert or Copy</string>
+    <string name="session_notif_body_context_changed" translatable="false">Chat changed — tap Insert or Copy</string>
     <string name="session_notif_body_input_changed" translatable="false">Draft changed — tap Insert or Copy</string>
     <string name="session_notif_body_write_failed" translatable="false">Could not insert — tap Insert or Copy</string>
     <string name="session_action_insert" translatable="false">Insert</string>
@@ -212,6 +214,7 @@
     <string name="toast_session_deferred" translatable="false">Result saved — check notification</string>
     <string name="toast_session_expired" translatable="false">Result is no longer available</string>
     <string name="toast_session_paused" translatable="false">Rei is paused</string>
+    <string name="toast_app_not_allowed" translatable="false">App is not allowed for this command</string>
     <string name="toast_session_open_original" translatable="false">Open the original chat and try again</string>
     <string name="toast_session_context_mismatch" translatable="false">Wrong chat — result kept in notification</string>
     <string name="overlay_finding_context" translatable="false">Finding chat…</string>
@@ -289,6 +292,7 @@
     <string name="session_notif_body_send_failed" translatable="false">Could not auto-send (%1$s) — tap Send, Insert, or Copy</string>
     <string name="toast_send_rejected_saved" translatable="false">Send cancelled — result saved</string>
     <string name="toast_send_failed_reason" translatable="false">Could not send (%1$s) — result saved</string>
+    <string name="toast_send_not_saved_reason" translatable="false">Could not send (%1$s)</string>
     <string name="python_deps_title" translatable="false">Python Dependencies</string>
     <string name="python_deps_summary_empty" translatable="false">Python 3.13 · No extra packages installed</string>
     <string name="python_deps_summary_count" translatable="false">Python 3.13 · %1$d package(s) installed</string>
