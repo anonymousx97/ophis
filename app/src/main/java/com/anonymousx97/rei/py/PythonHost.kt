@@ -209,10 +209,10 @@ internal class PythonHost(context: Context) {
         }
     }
 
-    fun bootstrapSdkForRpc(bridge: Any, divergedSdkFiles: PyObject?): Boolean =
+    fun bootstrapSdkForRpc(bridge: PyObject, divergedSdkFiles: PyObject?): Boolean =
         bootstrapSdk(bridge, divergedSdkFiles?.asList()?.mapNotNull { it?.toString() }.orEmpty())
 
-    fun reloadSdkForRpc(bridge: Any, divergedSdkFiles: PyObject?): Boolean =
+    fun reloadSdkForRpc(bridge: PyObject, divergedSdkFiles: PyObject?): Boolean =
         reloadSdk(bridge, divergedSdkFiles?.asList()?.mapNotNull { it?.toString() }.orEmpty())
 
     fun evalReplJson(code: String): String {
