@@ -1,3 +1,16 @@
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -138,7 +151,7 @@ android {
         }
     }
     sourceSets {
-        getByName("main").resources.srcDir("src/main/python")
+        getByName("main").resources.directories.add("src/main/python")
     }
     packaging {
         resources {
@@ -159,29 +172,29 @@ android {
     }
 }
 
-abstract class BundlePythonSourcesTask : org.gradle.api.DefaultTask() {
-    @get:org.gradle.api.tasks.InputDirectory
-    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
-    abstract val pythonDir: org.gradle.api.file.DirectoryProperty
+abstract class BundlePythonSourcesTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val pythonDir: DirectoryProperty
 
-    @get:org.gradle.api.tasks.OutputDirectory
-    abstract val outputDir: org.gradle.api.file.DirectoryProperty
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
 
-    @org.gradle.api.tasks.TaskAction
+    @TaskAction
     fun bundle() {
         val srcRoot = pythonDir.get().asFile
         val outRoot = outputDir.get().asFile
         outRoot.mkdirs()
-        val outZip = java.io.File(outRoot, "rei_bundled_py.zip")
-        java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(outZip))).use { zos ->
+        val outZip = File(outRoot, "rei_bundled_py.zip")
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(outZip))).use { zos ->
             for (sub in listOf("sdk", "builtins", "adapters")) {
-                val dir = java.io.File(srcRoot, sub)
+                val dir = File(srcRoot, sub)
                 if (!dir.isDirectory) continue
                 val files = dir.listFiles().orEmpty()
                     .filter { it.isFile && it.extension == "py" }
                     .sortedBy { it.name }
                 for (file in files) {
-                    val entry = java.util.zip.ZipEntry("$sub/${file.name}").apply { time = 0L }
+                    val entry = ZipEntry("$sub/${file.name}").apply { time = 0L }
                     zos.putNextEntry(entry)
                     file.inputStream().use { it.copyTo(zos) }
                     zos.closeEntry()
