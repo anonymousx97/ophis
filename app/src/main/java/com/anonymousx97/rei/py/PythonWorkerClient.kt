@@ -313,10 +313,13 @@ internal class PythonWorkerClient(
                             true
                         }
                         "log" -> {
-                            LogBuffer.log(
-                                PyRpcChannel.optString(args, 0, "Python"),
-                                PyRpcChannel.optString(args, 1, "")
-                            )
+                            val tag = PyRpcChannel.optString(args, 0, "Python")
+                            val msg = PyRpcChannel.optString(args, 1, "")
+                            if (PyRpcChannel.optBool(args, 2, false)) {
+                                LogBuffer.logVerbose(tag, msg)
+                            } else {
+                                LogBuffer.log(tag, msg)
+                            }
                             true
                         }
                         "host" -> {

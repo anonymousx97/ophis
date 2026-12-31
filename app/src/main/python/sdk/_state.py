@@ -106,7 +106,7 @@ def format_error_json(
     *,
     include_err_type: bool = False,
     trace: str | None = None,
-    max_trace_chars: int = 2000,
+    max_trace_chars: int = 16000,
 ) -> str:
     """Standard JSON error payload for dispatcher, loader, and notification callbacks."""
     full_trace = trace if trace is not None else traceback.format_exc()

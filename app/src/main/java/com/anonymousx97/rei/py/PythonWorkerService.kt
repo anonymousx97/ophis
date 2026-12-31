@@ -73,8 +73,8 @@ class PythonWorkerService : Service() {
                     }
                 }
             )
-            host.logSink = { tag, msg ->
-                rpc.callNoWait("log", JSONArray().put(tag).put(msg))
+            host.logSink = { tag, msg, verbose ->
+                rpc.callNoWait("log", JSONArray().put(tag).put(msg).put(verbose))
             }
             val bridge = RemoteHostBridge(rpc)
             synchronized(lock) {

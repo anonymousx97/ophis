@@ -50,18 +50,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val LOG_FILTERS = listOf("All", "Errors", "Task", "Cmd", "Session", "Adapter", "Modules", "Notif", "Dump")
+private val LOG_FILTERS = listOf("All", "Errors", "Python", "Bridge", "Event", "Task", "Cmd", "Session", "Adapter", "Modules", "Notif", "Dump")
 private val DUMP_DELAYS = listOf(0, 3, 5, 10)
 
-private fun isErrorLogLine(line: String): Boolean =
-    line.contains("FAIL", ignoreCase = true) ||
-        line.contains("ERR:", ignoreCase = false) ||
-        line.contains("REJECTED", ignoreCase = false) ||
-        line.contains("error", ignoreCase = true) ||
-        line.contains("failed", ignoreCase = true) ||
-        line.contains("exc=", ignoreCase = true) ||
-        line.contains("denied", ignoreCase = true) ||
-        line.contains("Traceback", ignoreCase = false)
+private val ERROR_LINE_REGEX = Regex(
+    """(?:\bERROR\b|\bERR:|\bREJECTED\b|\bTraceback\b|\bFAIL(?:ED)?\b|\bdenied\b|\bexc=|\berrors=[1-9]\d*|\bmissing bundled\b|\berror\b(?!\.py\b|=0\b)|\w+Error:)""",
+    RegexOption.IGNORE_CASE
+)
+
+private fun isErrorLogLine(line: String): Boolean = ERROR_LINE_REGEX.containsMatchIn(line)
 
 private fun filterLogLines(raw: String, activeFilters: Set<String>): List<String> {
     if (raw.isEmpty()) return emptyList()
@@ -90,8 +87,10 @@ internal fun ConsoleScreen(
     val rhythm = LocalSlateRhythm.current
     val logScrollState = rememberScrollState()
 
+    val settingsPrefs = remember(context) { context.getSharedPreferences("settings", 0) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var logText by remember { mutableStateOf(LogBuffer.dump()) }
+    var verboseLogs by remember { mutableStateOf(settingsPrefs.getBoolean(LogBuffer.PREF_VERBOSE, false)) }
+    var logText by remember { mutableStateOf(LogBuffer.dump(includeVerbose = verboseLogs)) }
     var lastLogVersion by remember { mutableLongStateOf(LogBuffer.version()) }
     var scrollToBottomPending by remember { mutableStateOf(false) }
     var activeFiltersCsv by rememberSaveable { mutableStateOf("") }
@@ -145,14 +144,16 @@ internal fun ConsoleScreen(
         onDispose { securityGuard.unregisterListener(listener) }
     }
 
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, verboseLogs) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             isPaused = securityGuard.isPaused()
+            logText = LogBuffer.dump(includeVerbose = verboseLogs)
+            lastLogVersion = LogBuffer.version()
             while (true) {
                 val lv = LogBuffer.version()
                 if (lv != lastLogVersion) {
                     lastLogVersion = lv
-                    logText = LogBuffer.dump()
+                    logText = LogBuffer.dump(includeVerbose = verboseLogs)
                 }
                 val dv = DumpBuffer.version()
                 if (dv != lastDumpVersion) {
@@ -252,30 +253,41 @@ internal fun ConsoleScreen(
         }
 
         if (selectedTab == 0) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    val filterLabel = when (activeFilters.size) {
-                        0 -> "Filter"
-                        1 -> "Filter: ${activeFilters.first()}"
-                        else -> "Filters (${activeFilters.size})"
-                    }
-                    FilterChip(
-                        selected = showFilters || activeFilters.isNotEmpty(),
-                        onClick = { showFilters = !showFilters },
-                        label = {
-                            Text(
-                                filterLabel,
-                                fontSize = rhythm.captionSize,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
+                val filterLabel = when (activeFilters.size) {
+                    0 -> "Filter"
+                    1 -> "Filter: ${activeFilters.first()}"
+                    else -> "Filters (${activeFilters.size})"
                 }
+                FilterChip(
+                    selected = showFilters || activeFilters.isNotEmpty(),
+                    onClick = { showFilters = !showFilters },
+                    label = {
+                        Text(
+                            filterLabel,
+                            fontSize = rhythm.captionSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = verboseLogs,
+                    onClick = {
+                        val next = !verboseLogs
+                        verboseLogs = next
+                        settingsPrefs.edit().putBoolean(LogBuffer.PREF_VERBOSE, next).apply()
+                        logText = LogBuffer.dump(includeVerbose = next)
+                        lastLogVersion = LogBuffer.version()
+                        scrollToBottomPending = true
+                    },
+                    label = { Text(stringResource(R.string.console_verbose), fontSize = rhythm.captionSize, maxLines = 1) }
+                )
                 OutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -490,7 +502,7 @@ internal fun ConsoleScreen(
                                     )
                                 }
                                 lastLogVersion = LogBuffer.version()
-                                logText = LogBuffer.dump()
+                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
                                 scrollToBottomPending = true
                                 notice = if (ok) restartSoftDone else restartSoftFailed
                                 restarting = false
@@ -521,7 +533,7 @@ internal fun ConsoleScreen(
                                     )
                                 }
                                 lastLogVersion = LogBuffer.version()
-                                logText = LogBuffer.dump()
+                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
                                 scrollToBottomPending = true
                                 notice = if (ok) restartHardDone else restartSoftFailed
                                 restarting = false

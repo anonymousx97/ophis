@@ -29,10 +29,17 @@ data class BundledSyncResult(
     val updated: List<String>,
     val diverged: List<String>,
     val created: List<String> = emptyList(),
-    val overwrittenNoBaseline: List<String> = emptyList()
+    val overwrittenNoBaseline: List<String> = emptyList(),
+    val missingResources: List<String> = emptyList()
 )
 
 internal fun logBundledSyncResult(sync: BundledSyncResult): List<String> {
+    if (sync.missingResources.isNotEmpty()) {
+        LogBuffer.log(
+            "Modules",
+            "missing bundled APK resource(s) (${sync.missingResources.size}): ${sync.missingResources.joinToString(",")}"
+        )
+    }
     if (sync.created.isNotEmpty()) {
         LogBuffer.log("Modules", "seeded ${sync.created.size} missing bundled file(s): ${sync.created.joinToString(",")}")
     }
@@ -134,6 +141,7 @@ class ModuleStore(val pythonRoot: File) {
         val updated = ArrayList<String>()
         val overwrittenNoBaseline = ArrayList<String>()
         val diverged = ArrayList<String>()
+        val missingResources = ArrayList<String>()
 
         val groups = listOf(
             Triple(SDK_DIR, sdkRoot, SDK_FILES.associateWith { "/sdk/$it" }),
@@ -143,10 +151,13 @@ class ModuleStore(val pythonRoot: File) {
 
         for ((dirName, dir, mapping) in groups) {
             for ((fileName, resourcePath) in mapping) {
-                val apkBytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
-                    ?: continue
-                val apkHash = sha256Hex(apkBytes)
                 val relKey = "$dirName/$fileName"
+                val apkBytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
+                if (apkBytes == null) {
+                    missingResources.add(relKey)
+                    continue
+                }
+                val apkHash = sha256Hex(apkBytes)
                 val target = File(dir, fileName)
                 if (!target.isFile) {
                     if (writeTextConfined(dir, target, apkBytes) == null) {
@@ -183,7 +194,8 @@ class ModuleStore(val pythonRoot: File) {
             updated = updated,
             diverged = diverged,
             created = created,
-            overwrittenNoBaseline = overwrittenNoBaseline
+            overwrittenNoBaseline = overwrittenNoBaseline,
+            missingResources = missingResources
         )
     }
 

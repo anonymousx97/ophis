@@ -13,10 +13,11 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Chaquopy JNI bridge & HostBridge public methods called from Python
+# Chaquopy JNI bridge & HostBridge/RemoteHostBridge public methods called from Python
 -keep class com.chaquo.python.** { *; }
 -dontwarn com.chaquo.python.**
 -keep class com.anonymousx97.rei.py.HostBridge { public *; }
+-keep class com.anonymousx97.rei.py.RemoteHostBridge { public *; }
 
 # Remove debug logging in release
 -assumenosideeffects class android.util.Log {

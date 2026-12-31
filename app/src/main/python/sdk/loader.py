@@ -46,7 +46,7 @@ _PKG_RE = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$")
 _CMD_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 _ENV_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
 _MAX_FILE_BYTES = 2 * 1024 * 1024
-_MAX_TRACE_CHARS = 2000
+_MAX_TRACE_CHARS = 16000
 
 _lock = threading.RLock()
 _errors: dict[str, str] = {}

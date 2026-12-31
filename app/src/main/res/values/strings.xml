@@ -252,6 +252,7 @@
     <string name="console_empty" translatable="false">No logs yet. Trigger a plugin or task to see output.</string>
     <string name="console_dump_countdown" translatable="false">Dumping in %1$ds…</string>
     <string name="console_clear" translatable="false">Clear</string>
+    <string name="console_verbose" translatable="false">Verbose</string>
     <string name="console_restart" translatable="false">Restart</string>
     <string name="console_restart_title" translatable="false">Restart Python</string>
     <string name="console_restart_soft" translatable="false">Soft (Reload SDK &amp; modules)</string>

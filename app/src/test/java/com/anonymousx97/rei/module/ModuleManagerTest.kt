@@ -201,4 +201,39 @@ class ModuleManagerTest {
         assertTrue(conflicts.any { it.source == ConflictSource.BUILT_IN && it.trigger == ".ping" })
         assertTrue(conflicts.any { it.source == ConflictSource.CUSTOM_COMMAND && it.trigger == ".custom" })
     }
+
+    @Test
+    fun formatsTriggerMapWithoutPrefixAndRelativePathsWithoutPythonDir() {
+        val lines = formatTriggerMapLines(
+            listOf(
+                ModuleCommandMatch("1", "exec-py", "py", ".py", isBuiltin = true, prefix = ".", suffix = "$"),
+                ModuleCommandMatch("2", "now", "now", ".now", isBuiltin = true, prefix = ".", suffix = "$"),
+                ModuleCommandMatch("3", "ping", "ping", ".ping", isBuiltin = true, prefix = ".", suffix = null),
+                ModuleCommandMatch("4", "my-mod", "ask", ".ask", isBuiltin = false, prefix = ".", suffix = null)
+            )
+        )
+        assertEquals(
+            listOf(
+                "Trigger [.]:",
+                "  builtins: ping",
+                "  user: ask (my-mod)",
+                "Trigger [.] ... [$]:",
+                "  builtins: now, py"
+            ),
+            lines
+        )
+
+        val root = File("/data/user/0/com.anonymousx97.rei.pr1/files/python")
+        assertEquals(
+            "sdk/__init__.py",
+            com.anonymousx97.rei.py.PythonHost.formatRelativePath(root, "${root.path}/sdk/__init__.py")
+        )
+        assertEquals(
+            "AssetFinder/app/sdk/__init__.py",
+            com.anonymousx97.rei.py.PythonHost.formatRelativePath(
+                root,
+                "/data/data/com.anonymousx97.rei.pr1/files/chaquopy/AssetFinder/app/sdk/__init__.py"
+            )
+        )
+    }
 }

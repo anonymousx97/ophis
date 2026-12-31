@@ -42,6 +42,34 @@ internal data class DepInstallPlan(
     val errors: List<String>
 )
 
+internal fun formatTriggerMapLines(triggers: List<ModuleCommandMatch>): List<String> {
+    if (triggers.isEmpty()) return listOf("Triggers: (none)")
+    val grouped = LinkedHashMap<Pair<String, String?>, MutableList<ModuleCommandMatch>>()
+    val sorted = triggers.sortedWith(
+        compareBy<ModuleCommandMatch> { it.prefix }
+            .thenBy { if (it.suffix.isNullOrEmpty()) 0 else 1 }
+            .thenBy { it.suffix.orEmpty() }
+            .thenBy { if (it.isBuiltin) 0 else 1 }
+            .thenBy { it.commandName }
+    )
+    for (t in sorted) {
+        grouped.getOrPut(t.prefix to t.suffix) { ArrayList() }.add(t)
+    }
+    val lines = ArrayList<String>()
+    for ((key, items) in grouped) {
+        val (pfx, sfx) = key
+        val header = if (sfx.isNullOrEmpty()) "Trigger [$pfx]:" else "Trigger [$pfx] ... [$sfx]:"
+        lines.add(header)
+        val builtins = items.filter { it.isBuiltin }.map { it.commandName }.distinct()
+        val users = items.filter { !it.isBuiltin }.map {
+            if (it.moduleId == it.commandName) it.commandName else "${it.commandName} (${it.moduleId})"
+        }.distinct()
+        if (builtins.isNotEmpty()) lines.add("  builtins: ${builtins.joinToString(", ")}")
+        if (users.isNotEmpty()) lines.add("  user: ${users.joinToString(", ")}")
+    }
+    return lines
+}
+
 /**
  * Coordinates Python plugin/built-in metadata, overrides, trigger matching, and dispatch
  * via [PythonHost].
@@ -49,7 +77,7 @@ internal data class DepInstallPlan(
  * Security and lifecycle invariants:
  * - Global Pause and Global App Allowlist are always enforced in Kotlin before module `apps`.
  * - Never call [reloadAll] or [executeCommand] on the main thread.
- * - Full Python tracebacks stay strictly in RAM (never persisted to disk or written to [LogBuffer]).
+ * - Full Python tracebacks stay strictly in RAM (never persisted to disk).
  */
 internal class ModuleRuntime(
     val store: ModuleStore,
@@ -154,11 +182,13 @@ internal class ModuleRuntime(
         if (refreshCacheNow) {
             refreshCache(cleaned.first())
         }
-        val trigSummary = expanded.joinToString(",") { it.trigger + (it.suffix ?: "") }
         LogBuffer.log(
             "Modules",
-            "triggers updated prefixes=[${cleaned.joinToString(",")}] count=${expanded.size} cmds=[$trigSummary]"
+            "triggers updated prefixes=[${cleaned.joinToString(",")}] count=${expanded.size}"
         )
+        for (line in formatTriggerMapLines(expanded)) {
+            LogBuffer.log("Modules", line)
+        }
     }
 
     fun updateGlobalClosingTrigger(closingTrigger: String, refreshCacheNow: Boolean = false) {
@@ -174,11 +204,13 @@ internal class ModuleRuntime(
         if (refreshCacheNow) {
             refreshCache(cachedGlobalPrefix)
         }
-        val trigSummary = expanded.joinToString(",") { it.trigger + (it.suffix ?: "") }
         LogBuffer.log(
             "Modules",
-            "closing trigger updated value=$cleaned count=${expanded.size} cmds=[$trigSummary]"
+            "closing trigger updated value=$cleaned count=${expanded.size}"
         )
+        for (line in formatTriggerMapLines(expanded)) {
+            LogBuffer.log("Modules", line)
+        }
     }
 
     fun reloadAll(globalPrefix: String = cachedGlobalPrefix) {
@@ -214,10 +246,12 @@ internal class ModuleRuntime(
         var newEvents = HashMap<String, MutableSet<String>>()
         val newErrors = HashMap<String, String>()
 
+        var reloadObj: JSONObject? = null
         if (raw != null) {
             try {
                 val obj = JSONObject(raw)
                 if (obj.optBoolean("ok", false)) {
+                    reloadObj = obj
                     loadedIds.addAll(parseLoadedIds(obj))
                     obj.optJSONObject("errors")?.let { errObj ->
                         val keys = errObj.keys()
@@ -247,6 +281,7 @@ internal class ModuleRuntime(
             val modId = errId.substringAfter(':', errId)
             val reason = trace.lineSequence().lastOrNull { it.isNotBlank() }?.take(160) ?: "unknown"
             LogBuffer.log("Modules", "load REJECTED id=$modId reason=$reason")
+            LogBuffer.logTrace("Modules", trace)
             if (ModuleLimits.isValidModuleId(modId)) {
                 overrides.setPersistedErrorState(
                     modId,
@@ -295,11 +330,14 @@ internal class ModuleRuntime(
             cachedHasWindowChanged = hasWinChanged
             cachedHasNonSuffix = expandedTriggers.any { it.suffix == null }
         }
-        val trigSummary = expandedTriggers.joinToString(",") { it.trigger + (it.suffix ?: "") }
         LogBuffer.log(
             "Modules",
-            "reloaded loaded=${loadedIds.size} triggers=${expandedTriggers.size} prefixes=[${cleanedPrefixes.joinToString(",")}] errors=${newErrors.size} cmds=[$trigSummary]"
+            "reloaded loaded=${loadedIds.size} triggers=${expandedTriggers.size} prefixes=[${cleanedPrefixes.joinToString(",")}] errors=${newErrors.size}"
         )
+        reloadObj?.let { logLoadedFilesVerbose(it, divergedFiles.toSet(), newErrors.keys) }
+        for (line in formatTriggerMapLines(expandedTriggers)) {
+            LogBuffer.log("Modules", line)
+        }
         overrides.bumpRevision()
     }
 
@@ -372,6 +410,10 @@ internal class ModuleRuntime(
                         cachedHasNonSuffix = expandedTriggers.any { it.suffix == null }
                     }
                     LogBuffer.log("Modules", "reloaded scope=$scope triggers=${expandedTriggers.size}")
+                    logLoadedFilesVerbose(obj, emptySet(), mergedTraces.keys)
+                    for (line in formatTriggerMapLines(expandedTriggers)) {
+                        LogBuffer.log("Modules", line)
+                    }
                     overrides.bumpRevision()
                 }
             }
@@ -622,6 +664,9 @@ internal class ModuleRuntime(
             "Modules",
             "runtime error id=$moduleId code=$reason$typeLabel count=$nextCount autoPaused=$autoPaused"
         )
+        if (!trace.isNullOrBlank()) {
+            LogBuffer.logTrace("Modules", trace)
+        }
         overrides.setPersistedErrorState(
             moduleId,
             ModuleErrorState(
@@ -717,6 +762,66 @@ internal class ModuleRuntime(
             )
         }
         return out
+    }
+
+    private fun logLoadedFilesVerbose(obj: JSONObject, diverged: Set<String>, errorKeys: Set<String>) {
+        val failedStems = errorKeys.map { it.substringAfter(':', it) }.toSet()
+        for ((bucketKey, dirName) in listOf("builtins" to ModuleStore.BUILTINS_DIR, "plugins" to ModuleStore.PLUGINS_DIR)) {
+            val arr = obj.optJSONArray(bucketKey) ?: continue
+            val bundled = ArrayList<String>()
+            val divergedLoaded = ArrayList<String>()
+            val userLoaded = ArrayList<String>()
+            val disabled = ArrayList<String>()
+            val rejected = ArrayList<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val file = item.optString("file", "").ifBlank { "${item.optString("id", "?")}.py" }
+                val id = item.optString("id", "")
+                val rel = "$dirName/$file"
+                val loaded = item.optBoolean("loaded", false)
+                val enabled = item.optBoolean("enabled", true)
+                when {
+                    !enabled -> disabled.add(file)
+                    !loaded || id in failedStems || file.removeSuffix(".py") in failedStems -> rejected.add(file)
+                    dirName == ModuleStore.BUILTINS_DIR && rel in diverged -> divergedLoaded.add(file)
+                    dirName == ModuleStore.BUILTINS_DIR -> bundled.add(file)
+                    else -> userLoaded.add(file)
+                }
+            }
+            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (bundled): ${bundled.joinToString(", ")}")
+            if (divergedLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (diverged): ${divergedLoaded.joinToString(", ")}")
+            if (userLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (user): ${userLoaded.joinToString(", ")}")
+            if (disabled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (disabled): ${disabled.joinToString(", ")}")
+            if (rejected.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (rejected): ${rejected.joinToString(", ")}")
+        }
+        obj.optJSONArray("adapters")?.let { arr ->
+            val bundled = ArrayList<String>()
+            val divergedAdapters = ArrayList<String>()
+            val user = ArrayList<String>()
+            for (i in 0 until arr.length()) {
+                val pkg = arr.optString(i, "")
+                if (pkg.isEmpty()) continue
+                val file = "$pkg.py"
+                val rel = "${ModuleStore.ADAPTERS_DIR}/$file"
+                when {
+                    rel in diverged -> divergedAdapters.add(file)
+                    pkg in ModuleStore.DEFAULT_BUNDLED_ADAPTERS -> bundled.add(file)
+                    else -> user.add(file)
+                }
+            }
+            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (bundled): ${bundled.joinToString(", ")}")
+            if (divergedAdapters.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (diverged): ${divergedAdapters.joinToString(", ")}")
+            if (user.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (user): ${user.joinToString(", ")}")
+        }
+        obj.optJSONArray("tasks")?.let { arr ->
+            val tasks = ArrayList<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val file = item.optString("file", "")
+                if (file.isNotEmpty()) tasks.add(file)
+            }
+            if (tasks.isNotEmpty()) LogBuffer.logVerbose("Modules", "tasks (user): ${tasks.joinToString(", ")}")
+        }
     }
 
     private fun parseLoadedIds(obj: JSONObject): HashSet<String> {
