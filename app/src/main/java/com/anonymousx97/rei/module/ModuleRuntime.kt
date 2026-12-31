@@ -525,6 +525,17 @@ internal class ModuleRuntime(
         if (securityGuard.isPaused()) return
         if (!hasEventListeners(packageName, eventName)) return
         val raw = pythonHost.dispatchEvent(packageName, eventName, payloadJson) ?: return
+        parseDispatchEventResult(eventName, raw)
+    }
+
+    suspend fun dispatchEventSuspend(packageName: String, eventName: String, payloadJson: String) {
+        if (securityGuard.isPaused()) return
+        if (!hasEventListeners(packageName, eventName)) return
+        val raw = pythonHost.dispatchEventSuspend(packageName, eventName, payloadJson) ?: return
+        parseDispatchEventResult(eventName, raw)
+    }
+
+    private fun parseDispatchEventResult(eventName: String, raw: String) {
         try {
             val obj = JSONObject(raw)
             val errors = obj.optJSONArray("errors") ?: return
@@ -614,54 +625,79 @@ internal class ModuleRuntime(
         if (securityGuard.isPaused()) return ModuleCommandResult.Blocked
         val raw = pythonHost.dispatchCommand(cmdId, ctxJson)
             ?: return recordRuntimeError(moduleId, REASON_RUNTIME_ERROR, null)
+        val parsed = parseCommandRaw(cmdId, moduleId, raw, allowRespawnRetry)
+        if (parsed != null) return parsed
+        val refreshedCmdId = findRefreshedCmdId(cmdId, moduleId) ?: return ModuleCommandResult.Blocked
+        return executeCommand(refreshedCmdId, moduleId, ctxJson, allowRespawnRetry = false)
+    }
 
-        return try {
-            val obj = JSONObject(raw)
-            if (obj.optBoolean("ok", false)) {
-                val prev = overrides.getPersistedErrorState(moduleId)
-                val hadRuntimeErr = prev.consecutiveErrors > 0 || prev.autoPaused
-                if (hadRuntimeErr) {
-                    overrides.clearRuntimeState(moduleId)
-                }
-                val hadTrace = synchronized(stateLock) { ramTraces.remove(moduleId) != null }
-                if (hadRuntimeErr || hadTrace) {
-                    refreshCache(cachedGlobalPrefix)
-                }
-                val returned = if (obj.isNull("returned")) null else obj.optString("returned", "")
-                ModuleCommandResult.Output(
-                    text = returned?.takeIf { it.isNotEmpty() },
-                    acted = obj.optBoolean("acted", false)
-                )
-            } else {
-                val code = obj.optString("code", REASON_RUNTIME_ERROR)
-                if (code == HostBridge.CODE_SEND_REJECTED) {
-                    // User-initiated send rejection is not a script crash; never auto-pause the plugin.
-                    return ModuleCommandResult.Output(text = null, acted = true)
-                }
-                if (code == HostBridge.CODE_PAUSED || code == HostBridge.CODE_SERVICE_DISCONNECTED || code == "worker_died") {
-                    // Host pause / worker kill / disconnect is not a plugin bug; never auto-pause.
-                    return ModuleCommandResult.Blocked
-                }
-                if (allowRespawnRetry && (code == "worker_respawned" || code == "missing_command")) {
-                    val cmdName = cachedTriggers.firstOrNull { it.cmdId == cmdId }?.commandName
-                    if (onWorkerRespawn?.invoke() == true) {
-                        val refreshed = cachedTriggers.firstOrNull {
-                            it.moduleId == moduleId && (cmdName == null || it.commandName == cmdName)
-                        }
-                        if (refreshed != null) {
-                            LogBuffer.log("Python", "worker respawned -> reloaded and retrying mod=$moduleId cmd=${refreshed.commandName}")
-                            return executeCommand(refreshed.cmdId, moduleId, ctxJson, allowRespawnRetry = false)
-                        }
-                    }
-                    return ModuleCommandResult.Blocked
-                }
-                val errType = obj.optNonNullString("err_type")
-                val trace = obj.optNonNullString("trace") ?: obj.optNonNullString("error")
-                recordRuntimeError(moduleId, code, trace, errType)
+    suspend fun executeCommandSuspend(
+        cmdId: String,
+        moduleId: String,
+        ctxJson: String,
+        allowRespawnRetry: Boolean = true
+    ): ModuleCommandResult {
+        if (securityGuard.isPaused()) return ModuleCommandResult.Blocked
+        val raw = pythonHost.dispatchCommandSuspend(cmdId, ctxJson)
+            ?: return recordRuntimeError(moduleId, REASON_RUNTIME_ERROR, null)
+        val parsed = parseCommandRaw(cmdId, moduleId, raw, allowRespawnRetry)
+        if (parsed != null) return parsed
+        val refreshedCmdId = findRefreshedCmdId(cmdId, moduleId) ?: return ModuleCommandResult.Blocked
+        return executeCommandSuspend(refreshedCmdId, moduleId, ctxJson, allowRespawnRetry = false)
+    }
+
+    /** Returns `null` only when the caller should reload & retry after a worker respawn. */
+    private fun parseCommandRaw(
+        cmdId: String,
+        moduleId: String,
+        raw: String,
+        allowRespawnRetry: Boolean
+    ): ModuleCommandResult? = try {
+        val obj = JSONObject(raw)
+        if (obj.optBoolean("ok", false)) {
+            val prev = overrides.getPersistedErrorState(moduleId)
+            val hadRuntimeErr = prev.consecutiveErrors > 0 || prev.autoPaused
+            if (hadRuntimeErr) {
+                overrides.clearRuntimeState(moduleId)
             }
-        } catch (e: Exception) {
-            recordRuntimeError(moduleId, REASON_RUNTIME_ERROR, e.message, e.javaClass.simpleName)
+            val hadTrace = synchronized(stateLock) { ramTraces.remove(moduleId) != null }
+            if (hadRuntimeErr || hadTrace) {
+                refreshCache(cachedGlobalPrefix)
+            }
+            val returned = if (obj.isNull("returned")) null else obj.optString("returned", "")
+            ModuleCommandResult.Output(
+                text = returned?.takeIf { it.isNotEmpty() },
+                acted = obj.optBoolean("acted", false)
+            )
+        } else {
+            val code = obj.optString("code", REASON_RUNTIME_ERROR)
+            if (code == HostBridge.CODE_SEND_REJECTED) {
+                // User-initiated send rejection is not a script crash; never auto-pause the plugin.
+                return ModuleCommandResult.Output(text = null, acted = true)
+            }
+            if (code == HostBridge.CODE_PAUSED || code == HostBridge.CODE_SERVICE_DISCONNECTED || code == "worker_died") {
+                // Host pause / worker kill / disconnect is not a plugin bug; never auto-pause.
+                return ModuleCommandResult.Blocked
+            }
+            if (allowRespawnRetry && (code == "worker_respawned" || code == "missing_command")) {
+                return null
+            }
+            val errType = obj.optNonNullString("err_type")
+            val trace = obj.optNonNullString("trace") ?: obj.optNonNullString("error")
+            recordRuntimeError(moduleId, code, trace, errType)
         }
+    } catch (e: Exception) {
+        recordRuntimeError(moduleId, REASON_RUNTIME_ERROR, e.message, e.javaClass.simpleName)
+    }
+
+    private fun findRefreshedCmdId(cmdId: String, moduleId: String): String? {
+        val cmdName = cachedTriggers.firstOrNull { it.cmdId == cmdId }?.commandName
+        if (onWorkerRespawn?.invoke() != true) return null
+        val refreshed = cachedTriggers.firstOrNull {
+            it.moduleId == moduleId && (cmdName == null || it.commandName == cmdName)
+        } ?: return null
+        LogBuffer.log("Python", "worker respawned -> reloaded and retrying mod=$moduleId cmd=${refreshed.commandName}")
+        return refreshed.cmdId
     }
 
     private fun recordRuntimeError(

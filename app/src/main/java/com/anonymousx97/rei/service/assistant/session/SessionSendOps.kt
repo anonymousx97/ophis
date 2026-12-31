@@ -199,10 +199,10 @@ internal class SessionSendOps(
                 }
             }
             val (confirmChoice, edited) = try {
-                ctx.promptOverlay.setNextPromptAnchor(promptAnchor)
+                ctx.promptOverlay.setNextPromptAnchor(promptAnchor, moduleId)
                 ctx.appAdapterHost.confirmSend(preEffective, output)
             } finally {
-                ctx.promptOverlay.setNextPromptAnchor(null)
+                ctx.promptOverlay.setNextPromptAnchor(null, moduleId)
             }
             // Allow window focus to return from the overlay/IME to the target app.
             if (confirmChoice == "allow" || confirmChoice == "insert") {

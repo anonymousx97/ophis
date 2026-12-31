@@ -12,6 +12,8 @@ import android.os.SystemClock
 import com.anonymousx97.rei.backgroundThreadFactory
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.py.PyRpcChannel.Companion.toJsonValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -164,8 +166,18 @@ internal class PythonWorkerClient(
     fun dispatchCommand(cmdId: String, ctxJson: String): String? =
         callWorkerStr("dispatch_command", JSONArray().put(cmdId).put(ctxJson), trackActive = true)
 
+    suspend fun dispatchCommandSuspend(cmdId: String, ctxJson: String): String? =
+        callWorkerStrSuspend("dispatch_command", JSONArray().put(cmdId).put(ctxJson), trackActive = true)
+
     fun dispatchEvent(packageName: String, eventName: String, payloadJson: String): String? =
         callWorkerStr(
+            "dispatch_event",
+            JSONArray().put(packageName).put(eventName).put(payloadJson),
+            trackActive = true
+        )
+
+    suspend fun dispatchEventSuspend(packageName: String, eventName: String, payloadJson: String): String? =
+        callWorkerStrSuspend(
             "dispatch_event",
             JSONArray().put(packageName).put(eventName).put(payloadJson),
             trackActive = true
@@ -191,10 +203,22 @@ internal class PythonWorkerClient(
         return callWorkerStr("call_adapter", JSONArray().put(packageName).put(func).put(extra), trackActive = true)
     }
 
+    suspend fun callAdapterSuspend(packageName: String, func: String, vararg args: Any?): String? {
+        val extra = JSONArray()
+        for (a in args) extra.put(toJsonValue(a))
+        return callWorkerStrSuspend("call_adapter", JSONArray().put(packageName).put(func).put(extra), trackActive = true)
+    }
+
     fun callSdk(moduleName: String, funcName: String, vararg args: Any?): String? {
         val extra = JSONArray()
         for (a in args) extra.put(toJsonValue(a))
         return callWorkerStr("call_sdk", JSONArray().put(moduleName).put(funcName).put(extra))
+    }
+
+    suspend fun callSdkSuspend(moduleName: String, funcName: String, vararg args: Any?): String? {
+        val extra = JSONArray()
+        for (a in args) extra.put(toJsonValue(a))
+        return callWorkerStrSuspend("call_sdk", JSONArray().put(moduleName).put(funcName).put(extra))
     }
 
     fun evalRepl(code: String): Pair<Boolean, String> {
@@ -234,17 +258,39 @@ internal class PythonWorkerClient(
         }
         if (trackActive) activeCalls.incrementAndGet()
         return try {
-            val res = ch.call(method, args)
-            if (!res.optBoolean("ok", false)) {
-                val err = res.optString("e", "")
-                if (err == HostBridge.CODE_PAUSED) return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
-                if (err == "worker_died") return HostBridge.errJson("worker_died", "worker_died")
-                return null
-            }
-            if (res.isNull("d")) null else res.optString("d", "")
+            decodeWorkerStrResponse(ch.call(method, args))
         } finally {
             if (trackActive) activeCalls.decrementAndGet()
         }
+    }
+
+    private suspend fun callWorkerStrSuspend(
+        method: String,
+        args: JSONArray,
+        trackActive: Boolean = false
+    ): String? {
+        val ch = channel?.takeIf { !it.isClosed() }
+            ?: withContext(Dispatchers.IO) { ensureConnected() }
+            ?: return null
+        if (!sdkReady && method != "bootstrap_sdk" && method != "reload_sdk") {
+            return HostBridge.errJson("worker_respawned", "worker_not_bootstrapped")
+        }
+        if (trackActive) activeCalls.incrementAndGet()
+        return try {
+            decodeWorkerStrResponse(ch.callSuspend(method, args))
+        } finally {
+            if (trackActive) activeCalls.decrementAndGet()
+        }
+    }
+
+    private fun decodeWorkerStrResponse(res: JSONObject): String? {
+        if (!res.optBoolean("ok", false)) {
+            val err = res.optString("e", "")
+            if (err == HostBridge.CODE_PAUSED) return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
+            if (err == "worker_died") return HostBridge.errJson("worker_died", "worker_died")
+            return null
+        }
+        return if (res.isNull("d")) null else res.optString("d", "")
     }
 
     private fun ensureConnected(): PyRpcChannel? {
@@ -311,30 +357,27 @@ internal class PythonWorkerClient(
                 threadPrefix = "ReiPyC",
                 onRequest = { method, args ->
                     when (method) {
-                        "hello" -> {
-                            workerPid = PyRpcChannel.optInt(args, 0, -1)
-                            true
-                        }
-                        "log" -> {
-                            val tag = PyRpcChannel.optString(args, 0, "Python")
-                            val msg = PyRpcChannel.optString(args, 1, "")
-                            if (PyRpcChannel.optBool(args, 2, false)) {
-                                LogBuffer.logVerbose(tag, msg)
-                            } else {
-                                LogBuffer.log(tag, msg)
-                            }
-                            true
-                        }
-                        "host" -> {
-                            val hostMethod = PyRpcChannel.optString(args, 0, "")
-                            val hostArgs = args.optJSONArray(1) ?: JSONArray()
-                            dispatcher.dispatch(hostMethod, hostArgs)
-                        }
+                        "hello", "log" -> handleControlRequest(method, args)
+                        "host" -> dispatcher.dispatch(
+                            PyRpcChannel.optString(args, 0, ""),
+                            args.optJSONArray(1) ?: JSONArray()
+                        )
                         else -> null
                     }
                 },
                 onClosed = {
                     if (channel === rpc) handleWorkerDisconnect()
+                },
+                onRequestSuspend = { method, args ->
+                    when (method) {
+                        "hello", "log" -> handleControlRequest(method, args)
+                        "host" -> {
+                            val hostMethod = PyRpcChannel.optString(args, 0, "")
+                            val hostArgs = args.optJSONArray(1) ?: JSONArray()
+                            dispatcher.dispatchSuspend(hostMethod, hostArgs)
+                        }
+                        else -> null
+                    }
                 }
             )
             serverSocket = server
@@ -346,6 +389,24 @@ internal class PythonWorkerClient(
             LogBuffer.log("Python", ":python worker connected")
             rpc
         }
+    }
+
+    private fun handleControlRequest(method: String, args: JSONArray): Any? = when (method) {
+        "hello" -> {
+            workerPid = PyRpcChannel.optInt(args, 0, -1)
+            true
+        }
+        "log" -> {
+            val tag = PyRpcChannel.optString(args, 0, "Python")
+            val msg = PyRpcChannel.optString(args, 1, "")
+            if (PyRpcChannel.optBool(args, 2, false)) {
+                LogBuffer.logVerbose(tag, msg)
+            } else {
+                LogBuffer.log(tag, msg)
+            }
+            true
+        }
+        else -> null
     }
 
     private fun handleWorkerDisconnect() {

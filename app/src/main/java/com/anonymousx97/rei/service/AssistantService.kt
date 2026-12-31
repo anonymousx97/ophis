@@ -478,7 +478,7 @@ class AssistantService : AccessibilityService() {
                     moduleRuntime.hasEventListeners(evPkg, "window_changed")
                 ) {
                     val payload = JSONObject().put("package", evPkg).toString()
-                    serviceScope.launch { moduleRuntime.dispatchEvent(evPkg, "window_changed", payload) }
+                    serviceScope.launch { moduleRuntime.dispatchEventSuspend(evPkg, "window_changed", payload) }
                 }
                 return
             }
@@ -496,7 +496,7 @@ class AssistantService : AccessibilityService() {
                 }
                 if (::moduleRuntime.isInitialized && moduleRuntime.hasEventListeners(evPkg, "screen_changed")) {
                     val payload = JSONObject().put("package", evPkg).toString()
-                    serviceScope.launch { moduleRuntime.dispatchEvent(evPkg, "screen_changed", payload) }
+                    serviceScope.launch { moduleRuntime.dispatchEventSuspend(evPkg, "screen_changed", payload) }
                 }
                 return
             }

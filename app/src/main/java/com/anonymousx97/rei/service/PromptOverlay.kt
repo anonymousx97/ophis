@@ -39,6 +39,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     @Volatile private var watchdogRunnable: Runnable? = null
     @Volatile private var dialogToken: Long = 0L
     @Volatile private var nextAnchor: PromptStyle.PromptAnchor? = null
+    private val nextAnchorsByModule = java.util.concurrent.ConcurrentHashMap<String, PromptStyle.PromptAnchor>()
     @Volatile private var activePackage: String? = null
     @Volatile private var activeWindowBounds: SnapshotBounds? = null
     @Volatile private var shownAtMs: Long = 0L
@@ -51,11 +52,16 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         nextAnchor = bounds?.let { PromptStyle.PromptAnchor(input = it, window = null, isFloating = false) }
     }
 
-    internal fun setNextPromptAnchor(anchor: PromptStyle.PromptAnchor?) {
-        nextAnchor = anchor
+    internal fun setNextPromptAnchor(anchor: PromptStyle.PromptAnchor?, moduleId: String? = null) {
+        if (!moduleId.isNullOrBlank()) {
+            if (anchor == null) nextAnchorsByModule.remove(moduleId) else nextAnchorsByModule[moduleId] = anchor
+        } else {
+            nextAnchor = anchor
+        }
     }
 
-    internal fun peekNextPromptAnchor(): PromptStyle.PromptAnchor? = nextAnchor
+    internal fun peekNextPromptAnchor(moduleId: String? = null): PromptStyle.PromptAnchor? =
+        if (!moduleId.isNullOrBlank()) nextAnchorsByModule[moduleId] ?: nextAnchor else nextAnchor
 
     /** Optional off-thread re-anchor hook called when the keyboard closes inside a floating window. */
     internal fun setReanchorCallback(cb: ((String?, (PromptStyle.PromptAnchor?) -> Unit) -> Unit)?) {

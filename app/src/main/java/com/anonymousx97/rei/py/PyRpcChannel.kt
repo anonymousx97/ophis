@@ -2,6 +2,14 @@ package com.anonymousx97.rei.py
 
 import android.net.LocalSocket
 import com.anonymousx97.rei.backgroundThreadFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -15,6 +23,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
 
 /**
  * Full-duplex multiplexed newline-delimited JSON RPC channel over an abstract Unix [LocalSocket].
@@ -27,7 +36,8 @@ internal class PyRpcChannel(
     private val socket: LocalSocket,
     private val threadPrefix: String,
     private val onRequest: (method: String, args: JSONArray) -> Any?,
-    private val onClosed: () -> Unit = {}
+    private val onClosed: () -> Unit = {},
+    private val onRequestSuspend: (suspend (method: String, args: JSONArray) -> Any?)? = null
 ) : Closeable {
 
     companion object {
@@ -66,14 +76,21 @@ internal class PyRpcChannel(
     private val nextId = AtomicLong(1L)
     private val closed = AtomicBoolean(false)
     private val pending = ConcurrentHashMap<Long, CompletableFuture<JSONObject>>()
-    private val workerPool = ThreadPoolExecutor(
-        2,
-        24,
-        30L,
-        TimeUnit.SECONDS,
-        SynchronousQueue(),
-        backgroundThreadFactory("${threadPrefix}Work")
-    ).apply { allowCoreThreadTimeOut(true) }
+    private val rpcScope: CoroutineScope? =
+        if (onRequestSuspend != null) CoroutineScope(SupervisorJob() + Dispatchers.IO) else null
+    private val workerPool: ThreadPoolExecutor? =
+        if (onRequestSuspend == null) {
+            ThreadPoolExecutor(
+                2,
+                24,
+                30L,
+                TimeUnit.SECONDS,
+                SynchronousQueue(),
+                backgroundThreadFactory("${threadPrefix}Work")
+            ).apply { allowCoreThreadTimeOut(true) }
+        } else {
+            null
+        }
 
     private val readerThread = backgroundThreadFactory("${threadPrefix}Read").newThread {
         readLoop()
@@ -90,12 +107,7 @@ internal class PyRpcChannel(
         val id = nextId.getAndIncrement()
         val future = CompletableFuture<JSONObject>()
         pending[id] = future
-        val frame = JSONObject()
-            .put("t", "req")
-            .put("id", id)
-            .put("m", method)
-            .put("a", args)
-            .toString()
+        val frame = buildRequestFrame(id, method, args)
         try {
             JsonLineIo.writeJsonLine(output, writeLock, frame)
         } catch (e: Throwable) {
@@ -118,20 +130,58 @@ internal class PyRpcChannel(
         }
     }
 
+    suspend fun callSuspend(
+        method: String,
+        args: JSONArray = JSONArray(),
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS
+    ): JSONObject {
+        if (closed.get()) return errorResponse("worker_died")
+        val id = nextId.getAndIncrement()
+        val frame = buildRequestFrame(id, method, args)
+        val result = withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine<JSONObject> { cont ->
+                val future = CompletableFuture<JSONObject>()
+                pending[id] = future
+                future.whenComplete { res, _ ->
+                    if (cont.isActive) cont.resume(res ?: errorResponse("worker_died"))
+                }
+                cont.invokeOnCancellation {
+                    pending.remove(id)
+                    future.cancel(false)
+                }
+                try {
+                    JsonLineIo.writeJsonLine(output, writeLock, frame)
+                } catch (_: Throwable) {
+                    pending.remove(id)
+                    closeWithError("worker_died")
+                    if (cont.isActive) cont.resume(errorResponse("worker_died"))
+                }
+            }
+        }
+        if (result == null) {
+            pending.remove(id)
+            return errorResponse("rpc_timeout")
+        }
+        return result
+    }
+
     fun callNoWait(method: String, args: JSONArray = JSONArray()) {
         if (closed.get()) return
-        val frame = JSONObject()
-            .put("t", "req")
-            .put("id", 0L)
-            .put("m", method)
-            .put("a", args)
-            .toString()
+        val frame = buildRequestFrame(0L, method, args)
         try {
             JsonLineIo.writeJsonLine(output, writeLock, frame)
         } catch (_: Throwable) {
             closeWithError("worker_died")
         }
     }
+
+    private fun buildRequestFrame(id: Long, method: String, args: JSONArray): String =
+        JSONObject()
+            .put("t", "req")
+            .put("id", id)
+            .put("m", method)
+            .put("a", args)
+            .toString()
 
     fun failAllPending(errorCode: String) {
         val err = errorResponse(errorCode)
@@ -152,7 +202,8 @@ internal class PyRpcChannel(
             socket.close()
         } catch (_: Throwable) {
         }
-        workerPool.shutdownNow()
+        rpcScope?.cancel()
+        workerPool?.shutdownNow()
         try {
             onClosed()
         } catch (_: Throwable) {
@@ -190,40 +241,62 @@ internal class PyRpcChannel(
     }
 
     private fun dispatchIncoming(id: Long, method: String, args: JSONArray) {
+        val suspendHandler = onRequestSuspend
+        val scope = rpcScope
+        if (suspendHandler != null && scope != null) {
+            scope.launch {
+                if (closed.get()) return@launch
+                val response = try {
+                    okResponse(id, suspendHandler(method, args))
+                } catch (ce: CancellationException) {
+                    if (id > 0L && !closed.get()) writeResponse(id, failResponse(id, "paused"))
+                    throw ce
+                } catch (e: Throwable) {
+                    failResponse(id, e.message ?: e.javaClass.simpleName)
+                }
+                if (id > 0L && !closed.get()) writeResponse(id, response)
+            }
+            return
+        }
+        val pool = workerPool ?: return
         val task = Runnable {
             if (closed.get()) return@Runnable
             val response = try {
-                val data = onRequest(method, args)
-                JSONObject()
-                    .put("t", "res")
-                    .put("id", id)
-                    .put("ok", true)
-                    .put("d", toJsonValue(data))
+                okResponse(id, onRequest(method, args))
             } catch (e: Throwable) {
-                JSONObject()
-                    .put("t", "res")
-                    .put("id", id)
-                    .put("ok", false)
-                    .put("e", e.message ?: e.javaClass.simpleName)
+                failResponse(id, e.message ?: e.javaClass.simpleName)
             }
-            if (id > 0L && !closed.get()) {
-                try {
-                    JsonLineIo.writeJsonLine(output, writeLock, response.toString())
-                } catch (_: Throwable) {
-                    closeWithError("worker_died")
-                }
-            }
+            if (id > 0L && !closed.get()) writeResponse(id, response)
         }
         try {
-            workerPool.execute(task)
+            pool.execute(task)
         } catch (_: RejectedExecutionException) {
             if (id > 0L && !closed.get()) {
-                try {
-                    val busy = JSONObject().put("t", "res").put("id", id).put("ok", false).put("e", "rpc_overloaded")
-                    JsonLineIo.writeJsonLine(output, writeLock, busy.toString())
-                } catch (_: Throwable) {
-                }
+                writeResponse(id, failResponse(id, "rpc_overloaded"))
             }
+        }
+    }
+
+    private fun okResponse(id: Long, data: Any?): JSONObject =
+        JSONObject()
+            .put("t", "res")
+            .put("id", id)
+            .put("ok", true)
+            .put("d", toJsonValue(data))
+
+    private fun failResponse(id: Long, error: String): JSONObject =
+        JSONObject()
+            .put("t", "res")
+            .put("id", id)
+            .put("ok", false)
+            .put("e", error)
+
+    private fun writeResponse(id: Long, response: JSONObject) {
+        if (id <= 0L || closed.get()) return
+        try {
+            JsonLineIo.writeJsonLine(output, writeLock, response.toString())
+        } catch (_: Throwable) {
+            closeWithError("worker_died")
         }
     }
 

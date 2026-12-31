@@ -12,6 +12,39 @@ import org.json.JSONArray
  * Keeps all security invariants enforced strictly in the main process (`p1`).
  */
 internal class HostBridgeDispatcher(private val bridge: HostBridge) {
+    suspend fun dispatchSuspend(method: String, a: JSONArray): Any? = when (method) {
+        "imeCommitMedia" -> bridge.imeCommitMediaSuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2),
+            optStringOrNull(a, 3), optStringOrNull(a, 4)
+        )
+        "clipboardSet" -> bridge.clipboardSetSuspend(optStringOrNull(a, 0), optStringOrNull(a, 1), optString(a, 2))
+        "ctxInsert" -> bridge.ctxInsertSuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2), optBool(a, 3), optBool(a, 4)
+        )
+        "ctxSend" -> bridge.ctxSendSuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2),
+            optBool(a, 3), optBool(a, 4), optStringOrNull(a, 5), optBool(a, 6, true)
+        )
+        "ctxNotify" -> bridge.ctxNotifySuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2),
+            optBool(a, 3), optBool(a, 4), optStringOrNull(a, 5)
+        )
+        "ctxClearInput" -> bridge.ctxClearInputSuspend(optStringOrNull(a, 0), optString(a, 1))
+        "ctxSetText" -> bridge.ctxSetTextSuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2), optStringOrNull(a, 3)
+        )
+        "ctxPaste" -> bridge.ctxPasteSuspend(
+            optStringOrNull(a, 0), optString(a, 1), optString(a, 2), optStringOrNull(a, 3)
+        )
+        "ctxUndo" -> bridge.ctxUndoSuspend(optStringOrNull(a, 0), optString(a, 1), optString(a, 2))
+        "ctxFg" -> bridge.ctxFgSuspend(optStringOrNull(a, 0), optString(a, 1), optString(a, 2))
+        "ctxCommitSend" -> bridge.ctxCommitSendSuspend(
+            optString(a, 0), optStringOrNull(a, 1), optString(a, 2), optInt(a, 3), optString(a, 4)
+        )
+        "showDialog" -> bridge.showDialogSuspend(optStringOrNull(a, 0), optString(a, 1))
+        else -> dispatch(method, a)
+    }
+
     fun dispatch(method: String, a: JSONArray): Any? = when (method) {
         "isPaused" -> bridge.isPaused()
         "isContextChanged" -> bridge.isContextChanged(optString(a, 0))

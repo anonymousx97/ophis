@@ -52,8 +52,19 @@ internal interface SessionBridgeActions {
         description: String?
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun imeCommitMediaSuspend(
+        moduleId: String?,
+        memId: String,
+        mimeType: String,
+        targetPackage: String?,
+        description: String?
+    ): String = imeCommitMedia(moduleId, memId, mimeType, targetPackage, description)
+
     fun clipboardSet(moduleId: String?, sessionId: String?, text: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    suspend fun clipboardSetSuspend(moduleId: String?, sessionId: String?, text: String): String =
+        clipboardSet(moduleId, sessionId, text)
 
     fun clipboardLast(): String? = null
 
@@ -74,6 +85,14 @@ internal interface SessionBridgeActions {
         markDone: Boolean
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxInsertSuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean
+    ): String = ctxInsert(moduleId, sessionId, text, clearInput, markDone)
+
     fun ctxSend(
         moduleId: String?,
         sessionId: String,
@@ -84,6 +103,16 @@ internal interface SessionBridgeActions {
         confirm: Boolean = true
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxSendSuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean,
+        replyOverrideJson: String?,
+        confirm: Boolean = true
+    ): String = ctxSend(moduleId, sessionId, text, clearInput, markDone, replyOverrideJson, confirm)
+
     fun ctxNotify(
         moduleId: String?,
         sessionId: String,
@@ -93,20 +122,44 @@ internal interface SessionBridgeActions {
         editId: String?
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxNotifySuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean,
+        editId: String?
+    ): String = ctxNotify(moduleId, sessionId, text, clearInput, markDone, editId)
+
     fun ctxClearInput(moduleId: String?, sessionId: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    suspend fun ctxClearInputSuspend(moduleId: String?, sessionId: String): String =
+        ctxClearInput(moduleId, sessionId)
 
     fun ctxSetText(moduleId: String?, sessionId: String, text: String, undoText: String?): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxSetTextSuspend(moduleId: String?, sessionId: String, text: String, undoText: String?): String =
+        ctxSetText(moduleId, sessionId, text, undoText)
+
     fun ctxPaste(moduleId: String?, sessionId: String, keepPrefix: String, undoText: String?): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    suspend fun ctxPasteSuspend(moduleId: String?, sessionId: String, keepPrefix: String, undoText: String?): String =
+        ctxPaste(moduleId, sessionId, keepPrefix, undoText)
 
     fun ctxUndo(moduleId: String?, sessionId: String, currentText: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxUndoSuspend(moduleId: String?, sessionId: String, currentText: String): String =
+        ctxUndo(moduleId, sessionId, currentText)
+
     fun ctxFg(moduleId: String?, sessionId: String, precedingText: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    suspend fun ctxFgSuspend(moduleId: String?, sessionId: String, precedingText: String): String =
+        ctxFg(moduleId, sessionId, precedingText)
 
     fun ctxWorking(sessionId: String, label: String) {}
 
@@ -120,6 +173,14 @@ internal interface SessionBridgeActions {
         expectedText: String
     ): String = HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
+    suspend fun ctxCommitSendSuspend(
+        ownerId: String,
+        moduleId: String?,
+        sessionId: String,
+        sendRef: Int,
+        expectedText: String
+    ): String = ctxCommitSend(ownerId, moduleId, sessionId, sendRef, expectedText)
+
     fun showNotification(moduleId: String?, specJson: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
@@ -128,6 +189,9 @@ internal interface SessionBridgeActions {
 
     fun showDialog(moduleId: String?, specJson: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    suspend fun showDialogSuspend(moduleId: String?, specJson: String): String =
+        showDialog(moduleId, specJson)
 
     fun jobSchedule(moduleId: String?, specJson: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
@@ -404,10 +468,28 @@ class HostBridge internal constructor(
         return sessionActionsProvider().imeCommitMedia(moduleId, memId, mimeType, targetPackage, description)
     }
 
+    internal suspend fun imeCommitMediaSuspend(
+        moduleId: String?,
+        memId: String,
+        mimeType: String,
+        targetPackage: String?,
+        description: String?
+    ): String {
+        guardRuntime(moduleId = moduleId, pkg = targetPackage)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().imeCommitMediaSuspend(moduleId, memId, mimeType, targetPackage, description)
+    }
+
     fun clipboardSet(moduleId: String?, sessionId: String?, text: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().clipboardSet(moduleId, sessionId, text)
+    }
+
+    internal suspend fun clipboardSetSuspend(moduleId: String?, sessionId: String?, text: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().clipboardSetSuspend(moduleId, sessionId, text)
     }
 
     fun clipboardLast(): String {
@@ -494,6 +576,18 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxInsert(moduleId, sessionId, text, clearInput, markDone)
     }
 
+    internal suspend fun ctxInsertSuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean
+    ): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxInsertSuspend(moduleId, sessionId, text, clearInput, markDone)
+    }
+
     fun ctxSend(
         moduleId: String?,
         sessionId: String,
@@ -506,6 +600,20 @@ class HostBridge internal constructor(
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().ctxSend(moduleId, sessionId, text, clearInput, markDone, replyOverrideJson, confirm)
+    }
+
+    internal suspend fun ctxSendSuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean,
+        replyOverrideJson: String?,
+        confirm: Boolean = true
+    ): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxSendSuspend(moduleId, sessionId, text, clearInput, markDone, replyOverrideJson, confirm)
     }
 
     fun ctxNotify(
@@ -523,10 +631,31 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxNotify(moduleId, sessionId, text, clearInput, markDone, editId)
     }
 
+    internal suspend fun ctxNotifySuspend(
+        moduleId: String?,
+        sessionId: String,
+        text: String,
+        clearInput: Boolean,
+        markDone: Boolean,
+        editId: String?
+    ): String {
+        requireOffMainThread()?.let { return it }
+        if (clearInput) {
+            guardRuntime(moduleId = moduleId)?.let { return it }
+        }
+        return sessionActionsProvider().ctxNotifySuspend(moduleId, sessionId, text, clearInput, markDone, editId)
+    }
+
     fun ctxClearInput(moduleId: String?, sessionId: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().ctxClearInput(moduleId, sessionId)
+    }
+
+    internal suspend fun ctxClearInputSuspend(moduleId: String?, sessionId: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxClearInputSuspend(moduleId, sessionId)
     }
 
     fun ctxSetText(moduleId: String?, sessionId: String, text: String, undoText: String?): String {
@@ -535,10 +664,22 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxSetText(moduleId, sessionId, text, undoText)
     }
 
+    internal suspend fun ctxSetTextSuspend(moduleId: String?, sessionId: String, text: String, undoText: String?): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxSetTextSuspend(moduleId, sessionId, text, undoText)
+    }
+
     fun ctxPaste(moduleId: String?, sessionId: String, keepPrefix: String, undoText: String?): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().ctxPaste(moduleId, sessionId, keepPrefix, undoText)
+    }
+
+    internal suspend fun ctxPasteSuspend(moduleId: String?, sessionId: String, keepPrefix: String, undoText: String?): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxPasteSuspend(moduleId, sessionId, keepPrefix, undoText)
     }
 
     fun ctxUndo(moduleId: String?, sessionId: String, currentText: String): String {
@@ -547,10 +688,22 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxUndo(moduleId, sessionId, currentText)
     }
 
+    internal suspend fun ctxUndoSuspend(moduleId: String?, sessionId: String, currentText: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxUndoSuspend(moduleId, sessionId, currentText)
+    }
+
     fun ctxFg(moduleId: String?, sessionId: String, precedingText: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().ctxFg(moduleId, sessionId, precedingText)
+    }
+
+    internal suspend fun ctxFgSuspend(moduleId: String?, sessionId: String, precedingText: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().ctxFgSuspend(moduleId, sessionId, precedingText)
     }
 
     fun ctxWorking(sessionId: String, label: String) {
@@ -577,10 +730,30 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxCommitSend(safeOwner, moduleId, sessionId, sendRef, expectedText)
     }
 
+    internal suspend fun ctxCommitSendSuspend(
+        ownerId: String,
+        moduleId: String?,
+        sessionId: String,
+        sendRef: Int,
+        expectedText: String
+    ): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        if (sendRef <= 0 || sessionId.isBlank()) return errJson(CODE_INVALID_ARGS, "invalid_args")
+        val safeOwner = ownerId.ifBlank { ScreenBridge.DEFAULT_OWNER_ID }
+        return sessionActionsProvider().ctxCommitSendSuspend(safeOwner, moduleId, sessionId, sendRef, expectedText)
+    }
+
     fun showDialog(moduleId: String?, specJson: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().showDialog(moduleId, specJson)
+    }
+
+    internal suspend fun showDialogSuspend(moduleId: String?, specJson: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().showDialogSuspend(moduleId, specJson)
     }
 
     fun jobSchedule(moduleId: String?, specJson: String): String {

@@ -63,7 +63,7 @@ internal class ModuleCommandRunner(
                 session = created
                 LogBuffer.log("Session", "start id=${created.id.take(8)} mod=${match.moduleId} cmd=${match.commandName} kind=${created.fingerprint.kind ?: "none"} hasReply=${created.hasReplyContext} hasPfp=${created.fingerprint.hasPfp}")
                 val ctxJson = ctx.buildCtxJson(created, match, sourcePkg, precedingText, precedingText, precedingText, "", originData.regionBounds, null)
-                when (val result = ctx.moduleRuntime.executeCommand(match.cmdId, match.moduleId, ctxJson)) {
+                when (val result = ctx.moduleRuntime.executeCommandSuspend(match.cmdId, match.moduleId, ctxJson)) {
                     is ModuleCommandResult.Blocked -> ctx.sessionManager.discard(created.id)
                     is ModuleCommandResult.Failed -> {
                         ctx.sessionManager.discard(created.id)
@@ -193,7 +193,7 @@ internal class ModuleCommandRunner(
 
                 val ctxJson = ctx.buildCtxJson(created, match, sourcePkg, span.argsText, span.raw, span.before, span.after, originData.regionBounds, originDump)
                 ctx.floatingPillOverlay.scheduleWorking(created.id, ctx.service.getString(R.string.overlay_working))
-                when (val result = ctx.moduleRuntime.executeCommand(match.cmdId, match.moduleId, ctxJson)) {
+                when (val result = ctx.moduleRuntime.executeCommandSuspend(match.cmdId, match.moduleId, ctxJson)) {
                     is ModuleCommandResult.Blocked -> LogBuffer.log("Cmd", "blocked mod=${match.moduleId} cmd=${match.commandName}")
                     is ModuleCommandResult.Failed -> {
                         LogBuffer.log("Cmd", "failed mod=${match.moduleId} cmd=${match.commandName} reason=${result.reason} autoPaused=${result.autoPaused}")
