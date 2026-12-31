@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import asyncio
-from enum import IntEnum
 import json
+from enum import IntEnum
 
 import pytest
-
 import sdk
 from sdk import dispatcher, notifications
 
@@ -67,13 +66,15 @@ def test_decorators_build_index_and_sync_async_dispatch(fake_bridge):
         res1 = json.loads(
             await dispatcher.dispatch_command(
                 sync_cmd["cmd_id"],
-                json.dumps({
-                    "id": "sess-1",
-                    "cmd": "hi",
-                    "raw": ".hi world",
-                    "text": "world",
-                    "package": "com.whatsapp",
-                }),
+                json.dumps(
+                    {
+                        "id": "sess-1",
+                        "cmd": "hi",
+                        "raw": ".hi world",
+                        "text": "world",
+                        "package": "com.whatsapp",
+                    }
+                ),
             )
         )
         assert res1["ok"] is True
@@ -118,7 +119,9 @@ def test_live_ctx_paused_and_context_changed_properties(fake_bridge):
 
         index = dispatcher.build_index(".")
         cmd_id = index["triggers"][0]["cmd_id"]
-        await dispatcher.dispatch_command(cmd_id, json.dumps({"id": "sess-live", "cmd": "check", "package": "com.whatsapp"}))
+        await dispatcher.dispatch_command(
+            cmd_id, json.dumps({"id": "sess-live", "cmd": "check", "package": "com.whatsapp"})
+        )
         assert observed == {
             "p1": False,
             "c1": False,
@@ -158,19 +161,21 @@ def test_message_text_input_filtered_flags_and_chat(fake_bridge):
         res = json.loads(
             await dispatcher.dispatch_command(
                 cmd_id,
-                json.dumps({
-                    "id": "s9",
-                    "cmd": "echo",
-                    "raw": ".echo -s -n 3 -5 hello world\n-notflag line2",
-                    "text": "-s -n 3 -5 hello world\n-notflag line2",
-                    "package": "com.whatsapp",
-                    "chat": {
-                        "key": "chat-42",
-                        "has_pfp": True,
-                        "photo_bounds": {"left": 10, "top": 20, "right": 90, "bottom": 100},
-                    },
-                    "reply": {"snippet": "quoted msg", "sender": "Alice"},
-                }),
+                json.dumps(
+                    {
+                        "id": "s9",
+                        "cmd": "echo",
+                        "raw": ".echo -s -n 3 -5 hello world\n-notflag line2",
+                        "text": "-s -n 3 -5 hello world\n-notflag line2",
+                        "package": "com.whatsapp",
+                        "chat": {
+                            "key": "chat-42",
+                            "has_pfp": True,
+                            "photo_bounds": {"left": 10, "top": 20, "right": 90, "bottom": 100},
+                        },
+                        "reply": {"snippet": "quoted msg", "sender": "Alice"},
+                    }
+                ),
             )
         )
         assert res["ok"] is True
@@ -252,13 +257,16 @@ def test_show_dialog_returns_selected_button_or_none(fake_bridge):
         assert await sdk.show_dialog("Cancelled") is None
 
         fake_bridge.next_responses["showDialog"] = fake_bridge._ok("ok")
-        assert await sdk.show_dialog(
-            "Notice",
-            "Body",
-            header={"text": "H", "label": "App"},
-            footer=None,
-            via="ime",
-        ) == "ok"
+        assert (
+            await sdk.show_dialog(
+                "Notice",
+                "Body",
+                header={"text": "H", "label": "App"},
+                footer=None,
+                via="ime",
+            )
+            == "ok"
+        )
         spec2 = [c[1][1] for c in fake_bridge.calls if c[0] == "showDialog"][-1]
         assert spec2["header"] == {"text": "H", "label": "App"}
         assert "footer" in spec2 and spec2["footer"] is None
@@ -311,15 +319,17 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
         res = json.loads(
             await dispatcher.dispatch_command(
                 cmd_id,
-                json.dumps({
-                    "id": "sn-1",
-                    "cmd": "ping_notif",
-                    "prefix": ".",
-                    "suffix": "$",
-                    "package": "com.whatsapp",
-                    "app_name": "WhatsApp",
-                    "chat": {"key": "Alice"},
-                }),
+                json.dumps(
+                    {
+                        "id": "sn-1",
+                        "cmd": "ping_notif",
+                        "prefix": ".",
+                        "suffix": "$",
+                        "package": "com.whatsapp",
+                        "app_name": "WhatsApp",
+                        "chat": {"key": "Alice"},
+                    }
+                ),
             )
         )
         assert res["ok"] is True
@@ -333,7 +343,7 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
             "has_trigger": False,
         }
         show_spec = next(c[1][1] for c in fake_bridge.calls if c[0] == "showNotification")
-        assert show_spec["title"] == "ping_notif · WhatsApp · Alice"
+        assert show_spec["title"] == "ping_notif · Alice · WhatsApp"
         assert show_spec["body"] == "Hello body"
         assert "buttons" not in show_spec
         ctx_notifies = [c for c in fake_bridge.calls if c[0] == "ctxNotify"]
@@ -347,6 +357,7 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
 
 def test_pause_event_wakes_sleep_immediately(fake_bridge):
     import time
+
     from sdk import _state
 
     async def _run():
@@ -389,5 +400,10 @@ def test_sdk_log_forwards_structured_records_and_trace(fake_bridge):
     assert len(recs) == 4
     assert recs[0][0] == "my-plugin" and recs[0][1] == "INFO" and recs[0][2] == "hello world" and recs[0][3] is False
     assert recs[1][0] == "my-plugin" and recs[1][1] == "DEBUG" and "detail=7" in recs[1][2] and recs[1][3] is True
-    assert recs[2][0] == "my-plugin" and recs[2][1] == "ERROR" and "oops" in recs[2][2] and "ValueError: bad input" in recs[2][4]
+    assert (
+        recs[2][0] == "my-plugin"
+        and recs[2][1] == "ERROR"
+        and "oops" in recs[2][2]
+        and "ValueError: bad input" in recs[2][4]
+    )
     assert recs[3][0] == "custom" and recs[3][1] == "WARNING" and recs[3][2] == "heads up" and recs[3][3] is False

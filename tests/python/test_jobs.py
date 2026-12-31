@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 import sdk
 from sdk import loader
 
@@ -69,9 +68,9 @@ def test_jobs_client_schedule_validate_json_and_controls(fake_bridge):
         assert await sdk.jobs.resume(jid) is True
         assert await sdk.jobs.cancel(jid) is True
 
-        fake_bridge.next_responses["jobList"] = fake_bridge._ok([
-            {"id": "job-1", "task_id": "daily_digest", "kind": "cron", "value": "0 9 * * *", "run_count": 3}
-        ])
+        fake_bridge.next_responses["jobList"] = fake_bridge._ok(
+            [{"id": "job-1", "task_id": "daily_digest", "kind": "cron", "value": "0 9 * * *", "run_count": 3}]
+        )
         listed = await sdk.jobs.list()
         assert len(listed) == 1
         assert isinstance(listed[0], sdk.JobInfo)

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 from sdk import dispatcher, loader
 
@@ -38,7 +38,9 @@ def test_all_builtins_load_and_execute_smoke(fake_bridge, tmp_path: Path):
         exec_out = json.loads(
             await dispatcher.dispatch_command(
                 by_cmd["py"],
-                json.dumps({"id": "b2", "cmd": "py", "text": "2 + 3", "package": "com.whatsapp", "chat": {"key": "c1"}}),
+                json.dumps(
+                    {"id": "b2", "cmd": "py", "text": "2 + 3", "package": "com.whatsapp", "chat": {"key": "c1"}}
+                ),
             )
         )
         assert exec_out["ok"] is True
@@ -58,13 +60,15 @@ def test_exec_py_inserts_output_and_traceback_after_ctx_send(fake_bridge, tmp_pa
         out_ok = json.loads(
             await dispatcher.dispatch_command(
                 by_cmd["py"],
-                json.dumps({
-                    "id": "b3",
-                    "cmd": "py",
-                    "text": "await ctx.send('1')\nprint('after-send')",
-                    "package": "com.whatsapp",
-                    "chat": {"key": "Alice"},
-                }),
+                json.dumps(
+                    {
+                        "id": "b3",
+                        "cmd": "py",
+                        "text": "await ctx.send('1')\nprint('after-send')",
+                        "package": "com.whatsapp",
+                        "chat": {"key": "Alice"},
+                    }
+                ),
             )
         )
         assert out_ok["ok"] is True
@@ -75,13 +79,15 @@ def test_exec_py_inserts_output_and_traceback_after_ctx_send(fake_bridge, tmp_pa
         out_err = json.loads(
             await dispatcher.dispatch_command(
                 by_cmd["py"],
-                json.dumps({
-                    "id": "b4",
-                    "cmd": "py",
-                    "text": "await ctx.send('1')\n1 / 0",
-                    "package": "com.whatsapp",
-                    "chat": {"key": "Alice"},
-                }),
+                json.dumps(
+                    {
+                        "id": "b4",
+                        "cmd": "py",
+                        "text": "await ctx.send('1')\n1 / 0",
+                        "package": "com.whatsapp",
+                        "chat": {"key": "Alice"},
+                    }
+                ),
             )
         )
         assert out_err["ok"] is True
@@ -98,28 +104,34 @@ def test_now_img_uses_non_sticker_mime_and_commit_media(fake_bridge, tmp_path: P
         by_cmd = {t["cmd"]: t["cmd_id"] for t in res["triggers"]}
 
         fake_bridge.calls.clear()
-        fake_bridge.next_responses["nowPlaying"] = fake_bridge._ok({
-            "title": "Song",
-            "artist": "Artist",
-            "package": "com.spotify.music",
-            "app_name": "Spotify",
-            "state": "playing",
-            "position_ms": 1000,
-            "duration_ms": 60000,
-        })
+        fake_bridge.next_responses["nowPlaying"] = fake_bridge._ok(
+            {
+                "title": "Song",
+                "artist": "Artist",
+                "package": "com.spotify.music",
+                "app_name": "Spotify",
+                "state": "playing",
+                "position_ms": 1000,
+                "duration_ms": 60000,
+            }
+        )
         fake_bridge.next_responses["memRenderCard"] = fake_bridge._ok({"mem_id": "card-1", "size": 12345})
-        fake_bridge.next_responses["imeCommitMedia"] = fake_bridge._ok({"committed": True, "accepted_mimes": ["image/png"]})
+        fake_bridge.next_responses["imeCommitMedia"] = fake_bridge._ok(
+            {"committed": True, "accepted_mimes": ["image/png"]}
+        )
         out = json.loads(
             await dispatcher.dispatch_command(
                 by_cmd["now"],
-                json.dumps({
-                    "id": "n1",
-                    "cmd": "now",
-                    "raw": ".now -img$",
-                    "text": "-img",
-                    "package": "com.whatsapp",
-                    "chat": {"key": "Alice"},
-                }),
+                json.dumps(
+                    {
+                        "id": "n1",
+                        "cmd": "now",
+                        "raw": ".now -img$",
+                        "text": "-img",
+                        "package": "com.whatsapp",
+                        "chat": {"key": "Alice"},
+                    }
+                ),
             )
         )
         assert out["ok"] is True
@@ -135,16 +147,18 @@ def test_now_img_uses_non_sticker_mime_and_commit_media(fake_bridge, tmp_path: P
         out_fail = json.loads(
             await dispatcher.dispatch_command(
                 by_cmd["now"],
-                json.dumps({
-                    "id": "n2",
-                    "cmd": "now",
-                    "raw": ".now -stk$",
-                    "text": "-stk",
-                    "package": "com.whatsapp",
-                }),
+                json.dumps(
+                    {
+                        "id": "n2",
+                        "cmd": "now",
+                        "raw": ".now -stk$",
+                        "text": "-stk",
+                        "package": "com.whatsapp",
+                    }
+                ),
             )
         )
         assert out_fail["ok"] is True
-        assert any(c[0] == "toast" and "Sticker failed" in c[1][0] for c in fake_bridge.calls)
+        assert any(c[0] == "toast" and "Sticker insert failed" in c[1][0] for c in fake_bridge.calls)
 
     asyncio.run(_run())

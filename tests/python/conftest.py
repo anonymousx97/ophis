@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -185,7 +185,9 @@ class FakeHostBridge:
         self.calls.append(("ctxSend", (session_id, text, clear_input, mark_done, reply_json, confirm)))
         return self._pop_or("ctxSend", self._ok(True))
 
-    def ctxNotify(self, module_id: Any, session_id: str, text: str, clear_input: bool, mark_done: bool, edit_id: Any) -> str:
+    def ctxNotify(
+        self, module_id: Any, session_id: str, text: str, clear_input: bool, mark_done: bool, edit_id: Any
+    ) -> str:
         self.calls.append(("ctxNotify", (session_id, text, clear_input, mark_done, edit_id)))
         return self._pop_or("ctxNotify", self._ok("notif-1"))
 
