@@ -6,7 +6,7 @@ Adapters teach Rei how to read chat context, locate the composer/send button, sc
 - **On-device path:** `filesDir/python/adapters/com.whatsapp.py`
 - **Kotlin caller:** [`AppAdapterHost.kt`](../../app/src/main/java/com/anonymousx97/rei/session/AppAdapterHost.kt)
 
-`com.whatsapp.py` keeps the 5 Kotlin-invoked host hooks (`extract_context`, `confirm_send`, `before_send`, `click_send`, `before_insert`) as **module-level functions** and subclasses `sdk.Context` via `WhatsAppContext` (`CONTEXT_CLASS = WhatsAppContext`) purely for plugin-facing instance methods (`read_messages()`, `scroll()`, `find_messages()`, `find_message()`, `reply_to()`). When a command triggers in WhatsApp, `sdk.dispatcher` instantiates `WhatsAppContext` without extra Kotlin adapter bounces. (`sdk.loader.call_adapter()` still falls back to `@staticmethod` methods on `CONTEXT_CLASS` for custom adapters.)
+`com.whatsapp.py` keeps the 5 Kotlin-invoked host hooks (`extract_context`, `confirm_send`, `before_send`, `click_send`, `before_insert`) as `async def` **module-level functions** and subclasses `sdk.Context` via `WhatsAppContext` (`CONTEXT_CLASS = WhatsAppContext`) purely for plugin-facing instance methods (`await ctx.read_messages()`, `async for snap in ctx.scroll()`, `async for msg in ctx.find_messages()`, `await ctx.find_message()`, `await ctx.reply_to()`). When a command triggers in WhatsApp, `sdk.dispatcher` instantiates `WhatsAppContext` without extra Kotlin adapter bounces. (`sdk.loader.call_adapter()` still falls back to `@staticmethod` methods on `CONTEXT_CLASS` for custom adapters.)
 
 ---
 
@@ -73,11 +73,11 @@ Called by the host before inserting/sending a reply-scoped message. Scrolls back
 
 ## `WhatsAppContext(sdk.Context)` In-Session Methods (Called by Plugins on `ctx`)
 
-- `ctx.read_messages(snap=None) -> list[sdk.Message]` — parses visible rows ordered **newest → oldest** directly into `sdk.Message` objects (with `chat`, `bounds`, `sig`, and `reply_to_message` when quoted).
-- `ctx.scroll(steps=3, direction="backward") -> Iterator[sdk.Snapshot]` — scrolls `android:id/list` directly via `self.snapshot(include_ref=True)` and `node.scroll()`, using pause-aware `sdk.sleep_ms()`.
-- `ctx.find_messages(query=None, *, limit=None, search_limit=50, scroll=True, regex=False, budget_ms=None) -> Iterator[sdk.Message]` — yields deduplicated `sdk.Message` objects (each tagged with `msg.index`), using one snapshot per scroll step.
-- `ctx.find_message(query=None, **kwargs) -> sdk.Message | None` — convenience wrapper returning the first match or `None`.
-- `ctx.reply_to(message, text, clear_input=False, mark_done=False, confirm=True)` / `msg.reply(text, ..., confirm=True)` — delegates to `self.send(..., reply=message, confirm=confirm)`, triggering `before_insert()` swipe-to-reply + preview verification before sending.
+- `await ctx.read_messages(snap=None) -> list[sdk.Message]` — parses visible rows ordered **newest → oldest** directly into `sdk.Message` objects (with `chat`, `bounds`, `sig`, and `reply_to_message` when quoted).
+- `async for snap in ctx.scroll(steps=3, direction="backward")` (`AsyncIterator[sdk.Snapshot]`) — scrolls `android:id/list` directly via `await self.snapshot(include_ref=True)` and `await node.scroll()`, using pause-aware `await sdk.sleep_ms()`.
+- `async for msg in ctx.find_messages(query=None, *, limit=None, search_limit=50, scroll=True, regex=False, budget_ms=None)` (`AsyncIterator[sdk.Message]`) — yields deduplicated `sdk.Message` objects (each tagged with `msg.index`), using one snapshot per scroll step.
+- `await ctx.find_message(query=None, **kwargs) -> sdk.Message | None` — convenience wrapper returning the first match or `None`.
+- `await ctx.reply_to(message, text, clear_input=False, mark_done=False, confirm=True)` / `await msg.reply(text, ..., confirm=True)` — delegates to `await self.send(..., reply=message, confirm=confirm)`, triggering `before_insert()` swipe-to-reply + preview verification before sending.
 
 ---
 

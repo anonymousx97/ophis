@@ -49,9 +49,9 @@ s = sdk.app.session("com.whatsapp")
 
 
 @s.cmd("hello", match="end")
-def hello(ctx):
+async def hello(ctx):
     name = ctx.input.strip() or "world"
-    ctx.insert(f"Hello, {name}!")
+    await ctx.insert(f"Hello, {name}!")
 ```
 
 **On-device layout (`filesDir/python/`):**
@@ -110,7 +110,7 @@ global_s = sdk.app.session("*")
 
 ### `@s.cmd(name, *, prefix=None, suffix=None, match="start", auto_clear=True)`
 
-Registers a command handler. Both `def` and `async def` handlers are supported (async handlers are run via `asyncio.run(...)` on `Dispatchers.IO`).
+Registers a command handler. **Prefer `async def`** with `await` for all host-calling SDK methods (run directly on the `:python` `asyncio` event loop with zero per-waiter threads). Plain sync `def` handlers are still supported and are automatically wrapped in `asyncio.to_thread(...)` by `sdk.dispatcher`. For blocking libraries inside `async def` handlers (`yt-dlp`, `requests`, heavy disk/CPU work), use `await sdk.to_thread(fn, *args, **kwargs)`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -124,15 +124,11 @@ You can also call `s.cmd("ping", handler_fn)` directly instead of using it as a 
 
 ```python
 @s.cmd("echo", prefix=["!", "."], match="start")
-def echo(ctx):
-    ctx.insert(ctx.text)
+async def echo(ctx):
+    await ctx.insert(ctx.text)
 
 @s.cmd("py", suffix="$", match="start")
-def eval_py(ctx):
-    ...
-
-@s.cmd("fetch", match="start")
-async def fetch(ctx):
+async def eval_py(ctx):
     ...
 ```
 
@@ -170,12 +166,12 @@ Every command handler receives a `Context` instance bound to the triggering sess
 | `ctx.dump` | `Snapshot \| None` | Snapshot captured at trigger time, if available. |
 | `ctx.acted` | `bool` | `True` if the handler performed a mutating action (`insert`, `send`, `notify`, etc.). |
 
-### Live Properties
+### Live Properties & Checks
 
-| Property | Type | Description |
+| Member | Type | Description |
 | --- | --- | --- |
-| `ctx.paused` | `bool` | Checks live `HostBridge.isPaused()`. Poll this inside loops. |
-| `ctx.context_changed` | `bool` | `True` if the user left or switched away from the originating chat/screen. |
+| `ctx.paused` | `bool` | Lock-free cached pause state synced on every host `set_paused` frame. Poll this inside loops. |
+| `await ctx.is_context_changed()` | `bool` | Live async check returning `True` if the user left or switched away from the originating chat/screen. |
 
 ### Convenience Helpers (Delegating to `ctx.message` & `ctx.chat`)
 
@@ -195,7 +191,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 
 ### Output & Composer Actions (`ctx.invoke()`)
 
-> **Consistent error behavior:** All `ctx.*` methods route through `ctx.invoke()` and **always raise** the corresponding `SdkError` subclass on failure (hard permission errors, `context_mismatch`, `input_changed`, `reply_attach_failed`, etc.). Catch `SdkError` to notify or toast as desired.
+> **Async contract & errors:** All host-calling `ctx.*` and `sdk.*` methods are `async def` (use `await`). They route through `ctx.invoke()` / `_state.invoke()` and **always raise** the corresponding `SdkError` subclass on failure (hard permission errors, `context_mismatch`, `input_changed`, `reply_attach_failed`, etc.). `sdk.toast()`, `ctx.working()`, `ctx.stop_working()`, and `sdk.log.*` are non-blocking fire-and-forget (`call_nowait`). `sdk.sleep_ms()` / `sdk.sleep()` suspend on an `asyncio.Event` (0% CPU, instant `ServicePaused` wakeup). `ctx.working()` supports both `with` and `async with`. `ctx.scroll()` and `ctx.find_messages()` return `AsyncIterator` (`async for`).
 
 | Method | Returns | Description |
 | --- | --- | --- |
@@ -516,6 +512,25 @@ base_url = sdk.env.get("BASE_URL", "https://example.com")
 all_keys = sdk.env.keys()
 ```
 
+### `sdk.log` & `sdk.get_logger` (In-RAM Python Logging)
+
+Preconfigured Python `logging.Logger` bridged asynchronously (`call_nowait`, never blocking or writing to disk) into Kotlin's in-RAM `LogBuffer`. `DEBUG` records and exception tracebacks are always stored as `verbose=True` so toggling **Verbose** in **Console** reveals them retroactively without reproducing the error.
+
+```python
+import sdk
+
+sdk.log.info("started %s", "sync")
+sdk.log.debug("payload=%d", 42)          # includes caller module.func:line, verbose=True
+sdk.log.warning("retrying")
+try:
+    ...
+except Exception:
+    sdk.log.exception("failed")          # ERROR line + full traceback (verbose=True)
+
+log = sdk.get_logger("my-tag")           # child logger inheriting the same handler
+log.warning("custom tag")
+```
+
 ### `sdk.clipboard`, `sdk.toast` & `sdk.jobs_summary`
 
 | Call | Returns | Description |
@@ -728,7 +743,9 @@ All safety checks are enforced **in Kotlin (`HostBridge.kt`)**, never inside Pyt
 
 ## Low-Level Kotlin ↔ Python Bridge (Contributors)
 
-Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridge.kt), [`PythonWorkerClient.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonWorkerClient.kt), and [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonHost.kt) (running in `:python` via `PythonWorkerService` over an abstract Unix `LocalSocket`).
+Reference for the contract between [`HostBridge.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridge.kt), [`HostBridgeDispatcher.kt`](../app/src/main/java/com/anonymousx97/rei/py/HostBridgeDispatcher.kt), [`PythonWorkerClient.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonWorkerClient.kt), [`PyRpcChannel.kt`](../app/src/main/java/com/anonymousx97/rei/py/PyRpcChannel.kt), [`PythonHost.kt`](../app/src/main/java/com/anonymousx97/rei/py/PythonHost.kt), and bundled [`rei_rpc.py`](../app/src/main/python/rei_rpc.py) (running in `:python` via `PythonWorkerService` over an abstract Unix socket `\x00<socket_name>` with `SO_PEERCRED` UID verification, `16 MiB` line limit, and full-duplex coroutine / `asyncio` multiplexing so nested re-entrant calls cannot deadlock or hit a thread cap). All prompts (`MediaImeService` + `PromptOverlay`) and `imeCommitMedia` calls serialize FIFO under Kotlin's `ImeMediaCommiter.promptImeMutex` (acyclic with `uiWriteMutex`), and `PromptOverlay` keys pre-resolved anchors per `moduleId`.
+
+> **Build / ProGuard invariant:** Both `HostBridge` and `PythonHost` must stay `-keep` in [`app/proguard-rules.pro`](../app/proguard-rules.pro) because Chaquopy resolves their public methods dynamically from Python. `rei_rpc.py` lives directly under `app/src/main/python/` (outside `filesDir/python/sdk/`) so custom SDK edits cannot break IPC or bundled fallback. `BundlePythonSourcesTask` packs `sdk/*.py`, `builtins/*.py`, and `adapters/*.py` into `rei_bundled_py.zip` so leading-`_` files (`__init__.py`, `_state.py`) are always bundled for `ModuleStore` seeding/reset. `_ReiCustomSdkFinder` prefers `filesDir/python/sdk/` ahead of Chaquopy's `AssetFinder` and falls back cleanly on error.
 
 All `HostBridge` methods returning `String` emit JSON:
 - Success: `{"ok": true, "data": <value|null>}`
@@ -738,7 +755,7 @@ All `HostBridge` methods returning `String` emit JSON:
 | --- | --- |
 | Status | `isPaused()`, `isContextChanged(sessionId)`, `isPackageAllowed(moduleId?, packageName?)` |
 | Screen & Input | `snapshot(...)`, `nodeAction(...)`, `clearRefs(ownerId)`, `globalAction(...)`, `gesture(...)`, `screenshot(...)`, `dumpScreen(...)` |
-| Media & UI | `memInfo(memId)`, `memList()`, `memDelete(memId)`, `memShareUri(...)`, `memShareIntent(...)`, `memRenderCard(...)`, `nowPlaying(...)`, `imeCommitMedia(...)`, `clipboardSet(...)`, `clipboardLast()`, `jobsSummary()`, `toast(message)` |
+| Media & UI | `memInfo(memId)`, `memList()`, `memDelete(memId)`, `memShareUri(...)`, `memShareIntent(...)`, `memRenderCard(...)`, `nowPlaying(...)`, `imeCommitMedia(...)`, `clipboardSet(...)`, `clipboardLast()`, `jobsSummary()`, `toast(message)`, `logRecord(tag, level, message, verbose, trace?)` |
 | Storage | `storageList(path)`, `storageResolve(path)`, `storageReadMem(moduleId?, path)`, `storageWriteMedia(path, memId)` |
 | Bound Context | `ctxIsSameChat`, `ctxInsert`, `ctxSend`, `ctxCommitSend`, `ctxNotify`, `ctxClearInput`, `ctxSetText`, `ctxPaste`, `ctxUndo`, `ctxFg`, `ctxWorking`, `ctxStopWorking`, `showNotification`, `cancelNotification`, `showDialog` |
 | Jobs / Tasks | `jobSchedule`, `jobRunNow`, `jobList`, `jobCancel`, `jobSetPaused` |
