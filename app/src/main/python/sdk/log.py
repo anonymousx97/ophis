@@ -18,6 +18,7 @@ import logging
 import traceback
 
 from . import _state
+from .errors import ServicePaused
 
 LOGGER_NAME = "rei"
 
@@ -26,23 +27,27 @@ class _HostBridgeLogHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         try:
             _state.get_bridge()
-        except Exception:
+        except ServicePaused:
             return
         try:
             scope = _state.get_scope()
-            if record.name == LOGGER_NAME or record.name.startswith(f"{LOGGER_NAME}."):
-                suffix = record.name[len(LOGGER_NAME) + 1 :] if record.name != LOGGER_NAME else ""
-                tag = suffix or scope.module_id or record.module or "Py"
+            if record.name == LOGGER_NAME:
+                name = ""
             else:
-                tag = record.name or scope.module_id or record.module or "Py"
+                name = record.name.removeprefix(f"{LOGGER_NAME}.")
+            tag = name or scope.module_id or record.module or "Py"
 
             caller = f"{record.module}.{record.funcName}:{record.lineno}"
-            msg = f"{record.getMessage()} ({caller})" if record.levelno < logging.INFO or record.exc_info else record.getMessage()
+            msg = (
+                f"{record.getMessage()} ({caller})"
+                if record.levelno < logging.INFO or record.exc_info
+                else record.getMessage()
+            )
             verbose = record.levelno < logging.INFO
             trace = "".join(traceback.format_exception(*record.exc_info)).rstrip() if record.exc_info else None
             _state.invoke_nowait("logRecord", str(tag)[:32], record.levelname, str(msg)[:2000], bool(verbose), trace)
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 — logging must never raise into plugin code
+            return
 
 
 def install() -> logging.Logger:

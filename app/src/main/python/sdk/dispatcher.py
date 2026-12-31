@@ -82,6 +82,11 @@ def clear_module(module_id: str) -> None:
         _events[:] = [e for e in _events if e.module_id != module_id]
 
 
+def module_ids_for_bucket(is_builtin: bool) -> set[str]:
+    with _lock:
+        return {entry.module_id for entry in _commands.values() if entry.is_builtin == is_builtin}
+
+
 def register_command(
     *,
     module_id: str,
@@ -170,10 +175,6 @@ async def _invoke_callable(handler: Callable[..., Any], *args: Any, **kwargs: An
     return result
 
 
-async def _invoke_handler(handler: Callable[..., Any], arg: Any) -> Any:
-    return await _invoke_callable(handler, arg)
-
-
 async def dispatch_command(cmd_id: str, ctx_json: str) -> str:
     with _lock:
         entry = _commands.get(cmd_id)
@@ -183,7 +184,7 @@ async def dispatch_command(cmd_id: str, ctx_json: str) -> str:
     from . import loader
 
     meta = json.loads(ctx_json)
-    ctx_cls = await asyncio.to_thread(loader.get_context_class, str(meta.get("package") or ""))
+    ctx_cls = await asyncio.to_thread(loader.get_context_class, meta.get("package", ""))
     ctx = ctx_cls(meta=meta, module_id=entry.module_id)
     scope = _state.CallScope(
         owner_id=ctx.id,
@@ -196,7 +197,7 @@ async def dispatch_command(cmd_id: str, ctx_json: str) -> str:
 
     try:
         with _state.use_scope(scope, clear_refs=True):
-            returned = await _invoke_handler(entry.handler, ctx)
+            returned = await _invoke_callable(entry.handler, ctx)
         return json.dumps(
             {
                 "ok": True,
@@ -205,7 +206,7 @@ async def dispatch_command(cmd_id: str, ctx_json: str) -> str:
             },
             ensure_ascii=False,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — return command errors as JSON payload
         return _state.format_error_json(exc, include_err_type=True)
 
 
@@ -214,7 +215,7 @@ def _parse_event_payload(payload_json: str) -> Any:
         return None
     try:
         return json.loads(payload_json)
-    except Exception:
+    except (json.JSONDecodeError, TypeError):
         return payload_json
 
 
@@ -244,8 +245,8 @@ async def dispatch_event(package_name: str, event_name: str, payload_json: str) 
         )
         try:
             with _state.use_scope(scope, clear_refs=True):
-                await _invoke_handler(entry.handler, event_obj)
-        except Exception as exc:
+                await _invoke_callable(entry.handler, event_obj)
+        except Exception as exc:  # noqa: BLE001 — isolate failing event handlers
             errors.append(
                 {
                     "module_id": entry.module_id,

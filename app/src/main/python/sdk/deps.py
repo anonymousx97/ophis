@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -56,7 +57,7 @@ def _should_skip_marker(raw_req: str) -> bool:
     if ";" not in raw_req:
         return False
     marker = raw_req.split(";", 1)[1].lower()
-    if re.search(r'\bextra\s*==', marker):
+    if re.search(r"\bextra\s*==", marker):
         return True
     if re.search(r'\bsys_platform\s*==\s*["\'](win32|darwin|cygwin)["\']', marker):
         return True
@@ -65,9 +66,7 @@ def _should_skip_marker(raw_req: str) -> bool:
     if re.search(r'\bplatform_system\s*==\s*["\'](windows|darwin)["\']', marker):
         return True
     m_py = re.search(r'python_version\s*<\s*["\'](\d+)\.(\d+)["\']', marker)
-    if m_py and sys.version_info[:2] >= (int(m_py.group(1)), int(m_py.group(2))):
-        return True
-    return False
+    return bool(m_py and sys.version_info[:2] >= (int(m_py.group(1)), int(m_py.group(2))))
 
 
 def _pick_pure_python_wheel(urls: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -96,7 +95,7 @@ def _extract_wheel_safe(wheel_bytes: bytes, dest_dir: str) -> list[str]:
                 raise ValueError(f"Blocked unsafe archive path: {name!r}")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with zf.open(info, "r") as src, open(target, "wb") as dst:
-                dst.write(src.read())
+                shutil.copyfileobj(src, dst)
             extracted.append(name)
     return extracted
 
@@ -145,6 +144,79 @@ def _extract_sub_reqs(meta: dict[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
+_RESOLVE_ERRORS = (
+    json.JSONDecodeError,
+    TypeError,
+    urllib.error.URLError,
+    TimeoutError,
+    ValueError,
+    zipfile.BadZipFile,
+    OSError,
+    DependencyError,
+)
+
+
+def _fetch_and_apply_req(
+    raw: str,
+    is_root: bool,
+    *,
+    download_to: str | None,
+    timeout_s: float,
+    visited: set[str],
+    root_names: set[str],
+    queue: deque[tuple[str, bool, tuple[str, str | None, str | None] | None]],
+    installed: list[str],
+    requested: list[dict[str, Any]],
+    deps: list[dict[str, Any]],
+    errors: list[str],
+    parsed: tuple[str, str | None, str | None] | None = None,
+) -> int:
+    name, op, version = parsed if parsed is not None else _parse_req(raw)
+    if name in visited:
+        return 0
+    visited.add(name)
+
+    api_url = (
+        f"https://pypi.org/pypi/{name}/{version}/json"
+        if op == "==" and version
+        else f"https://pypi.org/pypi/{name}/json"
+    )
+    meta = _fetch_json(api_url, timeout_s)
+    found_ver = str((meta.get("info") or {}).get("version") or "")
+    if op == ">=" and version and _parse_version_tuple(found_ver) < _parse_version_tuple(version):
+        errors.append(f"{raw}: latest {found_ver} is older than required {version}")
+        return 0
+
+    wheel = _pick_pure_python_wheel(meta.get("urls") or [])
+    if wheel is None:
+        errors.append(f"{raw}: no pure-Python wheel found. {_NATIVE_GUIDANCE}")
+        return 0
+
+    filename = str(wheel.get("filename") or raw)
+    added_bytes = 0
+    if download_to is not None:
+        wheel_url = str(wheel.get("url") or "")
+        if not wheel_url.startswith("https://"):
+            errors.append(f"{raw}: refusing non-HTTPS wheel URL")
+            return 0
+        _extract_wheel_safe(_fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s), download_to)
+        installed.append(filename)
+    else:
+        added_bytes = int(wheel.get("size") or 0)
+        item = {
+            "name": str((meta.get("info") or {}).get("name") or name),
+            "version": found_ver,
+            "filename": filename,
+            "size_bytes": added_bytes,
+        }
+        (requested if (is_root or name in root_names) else deps).append(item)
+
+    for sub_spec, sub_name in _extract_sub_reqs(meta):
+        if sub_name not in visited:
+            queue.append((sub_spec, False, None))
+    return added_bytes
+
+
 def _resolve_reqs(
     reqs: list[str],
     *,
@@ -159,64 +231,37 @@ def _resolve_reqs(
     total_bytes = 0
     visited: set[str] = set()
     root_names: set[str] = set()
-    queue: deque[tuple[str, bool]] = deque()
+    queue: deque[tuple[str, bool, tuple[str, str | None, str | None] | None]] = deque()
     for raw in reqs:
         try:
-            root_names.add(_parse_req(raw)[0])
-        except ValueError:
-            pass
-        queue.append((raw, True))
+            parsed = _parse_req(raw)
+        except ValueError as exc:
+            errors.append(f"{raw}: {exc}")
+            continue
+        root_names.add(parsed[0])
+        queue.append((raw, True, parsed))
 
     while queue:
-        raw, is_root = queue.popleft()
+        raw, is_root, parsed = queue.popleft()
         if len(visited) >= MAX_PACKAGES:
             errors.append(f"stopped after {MAX_PACKAGES} packages limit")
             break
         try:
-            name, op, version = _parse_req(raw)
-            if name in visited:
-                continue
-            visited.add(name)
-
-            api_url = (
-                f"https://pypi.org/pypi/{name}/{version}/json"
-                if op == "==" and version
-                else f"https://pypi.org/pypi/{name}/json"
+            total_bytes += _fetch_and_apply_req(
+                raw,
+                is_root,
+                download_to=download_to,
+                timeout_s=timeout_s,
+                visited=visited,
+                root_names=root_names,
+                queue=queue,
+                installed=installed,
+                requested=requested,
+                deps=deps,
+                errors=errors,
+                parsed=parsed,
             )
-            meta = _fetch_json(api_url, timeout_s)
-            found_ver = str((meta.get("info") or {}).get("version") or "")
-            if op == ">=" and version and _parse_version_tuple(found_ver) < _parse_version_tuple(version):
-                errors.append(f"{raw}: latest {found_ver} is older than required {version}")
-                continue
-
-            wheel = _pick_pure_python_wheel(meta.get("urls") or [])
-            if wheel is None:
-                errors.append(f"{raw}: no pure-Python wheel found. {_NATIVE_GUIDANCE}")
-                continue
-
-            filename = str(wheel.get("filename") or raw)
-            if download_to is not None:
-                wheel_url = str(wheel.get("url") or "")
-                if not wheel_url.startswith("https://"):
-                    errors.append(f"{raw}: refusing non-HTTPS wheel URL")
-                    continue
-                _extract_wheel_safe(_fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s), download_to)
-                installed.append(filename)
-            else:
-                size = int(wheel.get("size") or 0)
-                total_bytes += size
-                item = {
-                    "name": str((meta.get("info") or {}).get("name") or name),
-                    "version": found_ver,
-                    "filename": filename,
-                    "size_bytes": size,
-                }
-                (requested if (is_root or name in root_names) else deps).append(item)
-
-            for sub_spec, sub_name in _extract_sub_reqs(meta):
-                if sub_name not in visited:
-                    queue.append((sub_spec, False))
-        except (urllib.error.URLError, TimeoutError, ValueError, zipfile.BadZipFile, OSError, DependencyError) as exc:
+        except _RESOLVE_ERRORS as exc:
             errors.append(f"{raw}: {exc}")
 
     if download_to is not None:
@@ -253,9 +298,9 @@ def preview_reqs_json(reqs_json: str) -> str:
     try:
         reqs = json.loads(reqs_json) if reqs_json else []
         if not isinstance(reqs, list):
-            raise ValueError("reqs_json must be a JSON array")
+            raise TypeError("reqs_json must be a JSON array")
         result = preview_reqs([str(r) for r in reqs])
-    except Exception as exc:
+    except _RESOLVE_ERRORS as exc:
         result = {"ok": False, "requested": [], "deps": [], "total_bytes": 0, "errors": [str(exc)]}
     return json.dumps(result)
 
@@ -264,8 +309,8 @@ def install_reqs_json(reqs_json: str, packages_dir: str | None = None) -> str:
     try:
         reqs = json.loads(reqs_json) if reqs_json else []
         if not isinstance(reqs, list):
-            raise ValueError("reqs_json must be a JSON array")
+            raise TypeError("reqs_json must be a JSON array")
         result = install_reqs([str(r) for r in reqs], packages_dir=packages_dir)
-    except Exception as exc:
+    except _RESOLVE_ERRORS as exc:
         result = {"ok": False, "installed": [], "errors": [str(exc)]}
     return json.dumps(result)

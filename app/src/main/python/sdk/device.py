@@ -22,55 +22,55 @@ class DeviceClient:
         )
 
     async def get_volume(self, stream: str = "music") -> dict[str, Any]:
-        return dict(await self._call("get_volume", str(stream)) or {})
+        return await self._call("get_volume", stream)
 
     async def set_volume(self, stream: str, level: int) -> bool:
-        return bool(await self._call("set_volume", {"stream": str(stream), "level": int(level)}))
+        return bool(await self._call("set_volume", {"stream": stream, "level": level}))
 
     async def get_ringer_mode(self) -> str:
-        return str(await self._call("get_ringer_mode") or "normal")
+        return await self._call("get_ringer_mode")
 
     async def set_ringer_mode(self, mode: str) -> bool:
-        return bool(await self._call("set_ringer_mode", str(mode)))
+        return bool(await self._call("set_ringer_mode", mode))
 
     async def get_dnd(self) -> str:
-        return str(await self._call("get_dnd") or "off")
+        return await self._call("get_dnd")
 
     async def set_dnd(self, mode: str) -> bool:
-        return bool(await self._call("set_dnd", str(mode)))
+        return bool(await self._call("set_dnd", mode))
 
     async def get_brightness(self) -> int:
-        return int(await self._call("get_brightness") or 0)
+        return await self._call("get_brightness")
 
     async def set_brightness(self, level: int) -> bool:
-        return bool(await self._call("set_brightness", int(level)))
+        return bool(await self._call("set_brightness", level))
 
     async def get_auto_brightness(self) -> bool:
         return bool(await self._call("get_auto_brightness"))
 
     async def set_auto_brightness(self, enabled: bool) -> bool:
-        return bool(await self._call("set_auto_brightness", bool(enabled)))
+        return bool(await self._call("set_auto_brightness", enabled))
 
     async def get_screen_timeout(self) -> int:
-        return int(await self._call("get_screen_timeout") or 0)
+        return await self._call("get_screen_timeout")
 
     async def set_screen_timeout(self, seconds: int) -> bool:
-        return bool(await self._call("set_screen_timeout", int(seconds)))
+        return bool(await self._call("set_screen_timeout", seconds))
 
     async def get_auto_rotate(self) -> bool:
         return bool(await self._call("get_auto_rotate"))
 
     async def set_auto_rotate(self, enabled: bool) -> bool:
-        return bool(await self._call("set_auto_rotate", bool(enabled)))
+        return bool(await self._call("set_auto_rotate", enabled))
 
     async def set_flashlight(self, enabled: bool) -> bool:
-        return bool(await self._call("set_flashlight", bool(enabled)))
+        return bool(await self._call("set_flashlight", enabled))
 
     async def get_battery(self) -> dict[str, Any]:
-        return dict(await self._call("get_battery") or {})
+        return await self._call("get_battery")
 
     async def get_network(self) -> dict[str, Any]:
-        return dict(await self._call("get_network") or {})
+        return await self._call("get_network")
 
 
 device = DeviceClient()

@@ -45,7 +45,7 @@ class NotificationHandle:
     ) -> NotificationHandle:
         with _lock:
             prev = dict(_callbacks.get(str(self.id)) or {})
-        prev_spec = prev.get("spec") or {}
+        prev_spec = prev.get("spec", {})
         return await show_notification(
             title=prev_spec.get("title", "") if title is _UNSET else (title or ""),
             body=prev_spec.get("body", "") if body is _UNSET else (body or ""),
@@ -208,7 +208,7 @@ async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "")
     elif event_kind == "tap":
         cb = entry.get("on_tap")
     elif event_kind == "button":
-        cb = (entry.get("buttons") or {}).get(action_id)
+        cb = entry.get("buttons", {}).get(action_id)
     else:
         return json.dumps({"ok": False, "code": "invalid_event"})
 
@@ -225,5 +225,5 @@ async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "")
         with _state.use_scope(scope, clear_refs=True):
             await dispatcher._invoke_callable(cb)
         return json.dumps({"ok": True, "called": True})
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — return callback errors as JSON payload
         return _state.format_error_json(exc)

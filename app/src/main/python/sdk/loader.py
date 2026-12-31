@@ -8,12 +8,14 @@ import re
 import sys
 import threading
 import traceback
+from contextlib import suppress
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 from . import _state, dispatcher, notifications
 from .context import Context
+from .errors import SdkError
 
 CONFIG_KEYS = (
     "ID",
@@ -143,7 +145,7 @@ def read_meta(file_path: str | Path) -> dict[str, Any]:
 def read_meta_json(file_path: str) -> str:
     try:
         return json.dumps({"ok": True, "data": read_meta(file_path)}, ensure_ascii=False)
-    except Exception as exc:
+    except (OSError, UnicodeDecodeError, SyntaxError, ValueError) as exc:
         return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
 
 
@@ -174,7 +176,8 @@ def _iter_py_files(directory: Path) -> list[Path]:
 
 
 def _record_error(key: str, trace: str) -> None:
-    _errors[key] = trace[-_MAX_TRACE_CHARS:]
+    with _lock:
+        _errors[key] = trace[-_MAX_TRACE_CHARS:]
 
 
 def _toast_adapter_error_once(package_name: str, func_name: str, exc: Exception) -> None:
@@ -182,10 +185,8 @@ def _toast_adapter_error_once(package_name: str, func_name: str, exc: Exception)
     if key in _toasted_adapter_errors:
         return
     _toasted_adapter_errors.add(key)
-    try:
+    with suppress(SdkError, RuntimeError, OSError):
         _state.invoke_nowait("toast", f"Adapter error ({func_name}): {type(exc).__name__}")
-    except Exception:
-        pass
 
 
 def _discover_context_class(module: ModuleType) -> type[Context] | None:
@@ -214,7 +215,7 @@ def _load_bucket(
         err_key = f"{kind}:{path.stem}"
         try:
             meta = read_meta(path)
-        except Exception:
+        except Exception:  # noqa: BLE001 — isolate invalid module metadata
             _record_error(err_key, traceback.format_exc())
             continue
         meta["is_builtin"] = is_builtin
@@ -226,7 +227,7 @@ def _load_bucket(
             with dispatcher.registration_scope(meta["id"], is_builtin):
                 _exec_file(path, f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}")
             meta["loaded"] = True
-        except Exception:
+        except Exception:  # noqa: BLE001 — isolate broken module execution
             dispatcher.clear_module(meta["id"])
             _record_error(err_key, traceback.format_exc())
         out.append(meta)
@@ -239,7 +240,7 @@ def _scan_tasks(root: Path) -> list[dict[str, Any]]:
         err_key = f"task:{path.stem}"
         try:
             meta = read_meta(path)
-        except Exception:
+        except Exception:  # noqa: BLE001 — isolate invalid task metadata
             _record_error(err_key, traceback.format_exc())
             continue
         _task_paths[meta["id"]] = path
@@ -279,9 +280,7 @@ def _reload_scope_sync(scope: str, global_prefix: str = ".") -> str:
             folder = root / ("builtins" if is_builtin else "plugins")
             kind = "builtin" if is_builtin else "plugin"
             # Remove only commands/events registered by this bucket.
-            stale_ids = {
-                entry.module_id for entry in list(dispatcher._commands.values()) if entry.is_builtin == is_builtin
-            }
+            stale_ids = dispatcher.module_ids_for_bucket(is_builtin)
             for mid in stale_ids:
                 notifications.clear_module_callbacks(mid)
                 dispatcher.clear_module(mid)
@@ -383,7 +382,7 @@ def get_context_class(package_name: str) -> type[Context]:
         return Context
     try:
         loaded = _load_adapter_entry(package_name)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — fallback to base Context on adapter failure
         _record_error(f"adapter:{package_name}", traceback.format_exc())
         _toast_adapter_error_once(package_name, "load_context", exc)
         return Context
@@ -398,7 +397,7 @@ async def call_adapter(package_name: str, func_name: str, *args: Any) -> str | N
         return None
     try:
         loaded = await asyncio.to_thread(_load_adapter_entry, package_name)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — isolate adapter load failure
         _record_error(f"adapter:{package_name}", traceback.format_exc())
         _toast_adapter_error_once(package_name, func_name, exc)
         return None
@@ -429,7 +428,7 @@ async def call_adapter(package_name: str, func_name: str, *args: Any) -> str | N
         if isinstance(result, str):
             return result
         return json.dumps(result, ensure_ascii=False)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — isolate adapter hook failure
         _record_error(f"adapter:{package_name}", traceback.format_exc())
         _toast_adapter_error_once(package_name, func_name, exc)
         return None
@@ -449,12 +448,12 @@ def _resolve_task_path(task_id: str) -> Path | None:
     for path in _iter_py_files(tasks_dir):
         try:
             meta = read_meta(path)
-            if meta["id"] == task_id:
-                with _lock:
-                    _task_paths[task_id] = path
-                return path
-        except Exception:
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
             continue
+        if meta["id"] == task_id:
+            with _lock:
+                _task_paths[task_id] = path
+            return path
     return None
 
 
@@ -477,7 +476,7 @@ async def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json
     """Invoke `tasks/<task>.main(*args, **kwargs)` inside an isolated job CallScope."""
     try:
         module = await asyncio.to_thread(_load_task, task_id)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — return task load error as JSON payload
         trace = traceback.format_exc()
         _record_error(f"task:{task_id}", trace)
         return json.dumps(
@@ -493,8 +492,8 @@ async def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json
         args = json.loads(args_json) if args_json else []
         kwargs = json.loads(kwargs_json) if kwargs_json else {}
         if not isinstance(args, list) or not isinstance(kwargs, dict):
-            raise ValueError("Task args must be list and kwargs must be dict")
-    except Exception as exc:
+            raise TypeError("Task args must be list and kwargs must be dict")
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
         return json.dumps({"ok": False, "code": "invalid_args", "error": str(exc)})
 
     scope = _state.CallScope(
@@ -506,7 +505,7 @@ async def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json
         with _state.use_scope(scope, clear_refs=True):
             await dispatcher._invoke_callable(fn, *args, **kwargs)
         return json.dumps({"ok": True})
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — return task runtime error as JSON payload
         trace = traceback.format_exc()
         _record_error(f"task:{task_id}", trace)
         return _state.format_error_json(exc, trace=trace, max_trace_chars=_MAX_TRACE_CHARS)

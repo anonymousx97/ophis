@@ -17,6 +17,9 @@ Rei is an offline-first, sandboxed **Python 3.13** Accessibility bot for Android
 Clone this repository and open it in Android Studio (with JDK 21 and Python 3.13) or rely on **GitHub Actions** CI:
 
 ```bash
+# Python lint (mandatory whenever Python code is touched; uses ruff.toml, Python 3.13)
+ruff check app/src/main/python
+
 # Python SDK, built-ins, and adapter tests
 python -m pytest tests/python -v
 
@@ -67,7 +70,8 @@ app/src/main/python/
   adapters/   → Editable per-app adapters (e.g., com.whatsapp.py)
 ```
 
-Key engineering rules (see [`AGENTS.md`](AGENTS.md) for the full list):
+Key engineering rules (see [`AGENTS.md`](AGENTS.md), [`ANTI_STUPID.md`](ANTI_STUPID.md), and [`ANTI_STUPID_KT.md`](ANTI_STUPID_KT.md) for the full lists):
+- Run `ruff check app/src/main/python` whenever Python code is touched and ensure all rules in `ANTI_STUPID.md` / `ANTI_STUPID_KT.md` pass.
 - Keep the main thread non-blocking (no disk I/O, `prefs.all` scans, JSON parsing, `rootInActiveWindow` IPC, or Python calls on `AccessibilityService` callbacks or UI handlers).
 - Reuse existing helpers instead of duplicating logic.
 - Never log user text, transcripts, screenshots, API keys, or bearer tokens.

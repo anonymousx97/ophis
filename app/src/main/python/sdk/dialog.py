@@ -81,7 +81,7 @@ async def show_dialog(
         action="show_dialog",
         check_paused=True,
     )
-    return str(choice) if choice else None
+    return choice or None
 
 
 def parse_confirm_choice(raw: str | None, fallback_text: str) -> str:
@@ -97,7 +97,7 @@ def parse_confirm_choice(raw: str | None, fallback_text: str) -> str:
                     choice = str(parsed.get("choice") or "reject")
                     if "text" in parsed and parsed["text"] is not None:
                         text = str(parsed["text"])
-            except Exception:
+            except (json.JSONDecodeError, TypeError):
                 choice = "reject"
         else:
             choice = stripped
@@ -111,7 +111,7 @@ def format_reply_details(reply: dict[str, Any] | str | None) -> str | None:
     if isinstance(reply, str) and reply:
         try:
             rep = json.loads(reply)
-        except Exception:
+        except (json.JSONDecodeError, TypeError):
             return None
     else:
         rep = reply if isinstance(reply, dict) else None

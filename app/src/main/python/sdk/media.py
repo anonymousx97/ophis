@@ -7,6 +7,10 @@ from . import _state
 from .types import MemEntry
 
 
+def _compact(items: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in items.items() if v is not None and v != ""}
+
+
 async def _render_spec(spec: dict[str, Any], action: str) -> dict[str, Any]:
     scope = _state.get_scope()
     data = await _state.invoke(
@@ -82,29 +86,30 @@ class MemClient:
         mime_type: str | None = None,
         max_bytes: int = 0,
     ) -> dict[str, Any]:
-        """Render a generic RAM card (JPEG or WebP, optional square fit) from a JSON spec."""
-        fmt = str(format or "jpeg").lower()
-        opt = {
-            "fit_square": int(fit_square) if fit_square else None,
-            "mime_type": str(mime_type) if mime_type else None,
-            "max_bytes": int(max_bytes) if max_bytes > 0 else None,
-            "meta": str(meta) if meta is not None else None,
-            "badge": str(badge) if badge is not None else None,
-            "progress": float(progress) if progress is not None else None,
-            "total": float(total) if total is not None else None,
-            "time_left": str(time_left) if time_left is not None else None,
-            "time_right": str(time_right) if time_right is not None else None,
-            "art_mem_id": str(art_mem_id) if art_mem_id else None,
-            "icon_mem_id": str(icon_mem_id) if icon_mem_id else None,
-            "fallback_glyph": str(fallback_glyph) if fallback_glyph else None,
-        }
+        """Render a generic RAM card (JPEG, PNG, or WebP, optional square fit) from a JSON spec."""
+        fmt = (format or "jpeg").lower()
         spec: dict[str, Any] = {
-            "title": str(title),
-            "subtitle": str(subtitle),
-            "quality": int(quality),
+            "title": title,
+            "subtitle": subtitle,
+            "quality": quality,
             "format": fmt,
-            "display_name": str(display_name) if display_name else ("card.webp" if fmt == "webp" else "card.jpg"),
-            **{k: v for k, v in opt.items() if v is not None},
+            **_compact(
+                {
+                    "display_name": display_name,
+                    "fit_square": fit_square,
+                    "mime_type": mime_type,
+                    "max_bytes": max_bytes if max_bytes > 0 else None,
+                    "meta": meta,
+                    "badge": badge,
+                    "progress": progress,
+                    "total": total,
+                    "time_left": time_left,
+                    "time_right": time_right,
+                    "art_mem_id": art_mem_id,
+                    "icon_mem_id": icon_mem_id,
+                    "fallback_glyph": fallback_glyph,
+                }
+            ),
         }
         return await _render_spec(spec, "mem.render_card")
 
@@ -126,24 +131,25 @@ class MemClient:
         max_bytes: int = 0,
     ) -> dict[str, Any]:
         """Render a custom multi-layer card from pure Python bounds/style dicts (no APK rebuild)."""
-        fmt = str(format or "webp").lower()
-        opt = {
-            "bg": str(bg) if bg else None,
-            "stroke": str(stroke) if stroke else None,
-            "stroke_w": float(stroke_w) if stroke else None,
-            "dominant_from": str(dominant_from) if dominant_from else None,
-            "mime_type": str(mime_type) if mime_type else None,
-            "max_bytes": int(max_bytes) if max_bytes > 0 else None,
-        }
+        fmt = (format or "webp").lower()
         spec: dict[str, Any] = {
             "layers": layers,
-            "width": int(width),
-            "height": int(height),
-            "radius": float(radius),
+            "width": width,
+            "height": height,
+            "radius": radius,
             "format": fmt,
-            "quality": int(quality),
-            "display_name": str(display_name) if display_name else ("card.webp" if fmt == "webp" else "card.jpg"),
-            **{k: v for k, v in opt.items() if v is not None},
+            "quality": quality,
+            **_compact(
+                {
+                    "display_name": display_name,
+                    "bg": bg,
+                    "stroke": stroke,
+                    "stroke_w": stroke_w if stroke else None,
+                    "dominant_from": dominant_from,
+                    "mime_type": mime_type,
+                    "max_bytes": max_bytes if max_bytes > 0 else None,
+                }
+            ),
         }
         return await _render_spec(spec, "mem.render_layers")
 

@@ -4,10 +4,9 @@ import asyncio
 import inspect
 import json
 import threading
-import time
 import traceback
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -27,9 +26,10 @@ class CallScope:
     read_only: bool = False
 
 
+_DEFAULT_SCOPE = CallScope()
 _bridge: Any = None
 _root_dir: str = ""
-_current_scope: ContextVar[CallScope] = ContextVar("rei_scope", default=CallScope())
+_current_scope: ContextVar[CallScope | None] = ContextVar("rei_scope", default=None)
 _loop: asyncio.AbstractEventLoop | None = None
 _pause_event: asyncio.Event | None = None
 _pause_event_loop: asyncio.AbstractEventLoop | None = None
@@ -145,7 +145,7 @@ async def wait_for_pause(timeout_s: float, slice_s: float = 0.1) -> bool:
         try:
             await asyncio.wait_for(ev.wait(), timeout=timeout_s)
             return True
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return ev.is_set()
     remaining = timeout_s
     while remaining > 0:
@@ -168,7 +168,8 @@ def get_root_dir() -> str:
 
 
 def get_scope() -> CallScope:
-    return _current_scope.get()
+    scope = _current_scope.get()
+    return scope if scope is not None else _DEFAULT_SCOPE
 
 
 def invoke_nowait(method_name: str, *args: Any) -> None:
@@ -188,10 +189,8 @@ def use_scope(scope: CallScope, *, clear_refs: bool = False) -> Iterator[CallSco
     finally:
         _current_scope.reset(token)
         if clear_refs:
-            try:
+            with suppress(ServicePaused, RuntimeError, OSError):
                 invoke_nowait("clearRefs", scope.owner_id)
-            except Exception:
-                pass
 
 
 def format_error_json(

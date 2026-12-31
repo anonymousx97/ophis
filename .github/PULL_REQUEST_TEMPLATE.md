@@ -14,6 +14,8 @@
 
 ## Testing
 
+- [ ] `ruff check app/src/main/python` passes (if any `.py` file was touched)
+- [ ] Diff checked against `ANTI_STUPID.md` (Python) / `ANTI_STUPID_KT.md` (Kotlin) — all rules pass
 - [ ] `pytest tests/python -v` passes (or verified in CI)
 - [ ] Tested on a real device (or noted below why CI/preview APK testing is pending)
 - [ ] Verified Global Pause, App Allowlist, and `isPassword` blocking invariants still hold

@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import cached_property
-from typing import Any
+from typing import Any, Self
 
 from .errors import ActionFailed, AdapterError
 
@@ -15,7 +15,7 @@ class Command(str):
     prefix: str
     suffix: str | None
 
-    def __new__(cls, name: str, prefix: str = "", suffix: str | None = None) -> Command:
+    def __new__(cls, name: str, prefix: str = "", suffix: str | None = None) -> Self:
         obj = super().__new__(cls, str(name))
         obj.prefix = str(prefix or "")
         obj.suffix = str(suffix) if suffix else None
@@ -36,7 +36,7 @@ class ContextMatch(StrEnum):
     def from_raw(cls, value: Any) -> ContextMatch:
         if isinstance(value, cls):
             return value
-        text = str(value or "").strip().upper()
+        text = str(value).strip().upper()
         try:
             return cls(text)
         except ValueError:
@@ -192,8 +192,7 @@ class Chat:
         ctx: Any = None,
     ) -> Chat:
         if isinstance(data, cls):
-            if ctx is not None and data._ctx is None:
-                data._ctx = ctx
+            _rebind(data, ctx=ctx)
             if package and not data.package:
                 data.package = package
             return data
@@ -345,7 +344,7 @@ class Message:
         if isinstance(data.get("reply_to_message"), (dict, Message)):
             quoted = cls.from_reply_dict(data["reply_to_message"], chat=chat, ctx=ctx)
         elif data.get("quoted_text") or data.get("quoted_sender"):
-            q_text = str(data.get("quoted_text") or "")
+            q_text = data.get("quoted_text", "")
             quoted = cls(text=q_text, input=q_text, sender=_opt_str(data, "quoted_sender"), chat=chat, _ctx=ctx)
         return cls(
             text=text,
@@ -394,12 +393,12 @@ class MemEntry:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> MemEntry:
         return cls(
-            id=str(data.get("id") or ""),
-            mime=str(data.get("mime") or ""),
-            name=str(data.get("name") or ""),
-            size=int(data.get("size") or 0),
-            created_at=int(data.get("created_at") or 0),
-            expires_at=int(data.get("expires_at") or 0),
+            id=data.get("id", ""),
+            mime=data.get("mime", ""),
+            name=data.get("name", ""),
+            size=data.get("size", 0),
+            created_at=data.get("created_at", 0),
+            expires_at=data.get("expires_at", 0),
         )
 
 
@@ -414,9 +413,9 @@ class StorageEntry:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StorageEntry:
         return cls(
-            name=str(data.get("name") or ""),
-            path=str(data.get("path") or ""),
+            name=data.get("name", ""),
+            path=data.get("path", ""),
             dir=bool(data.get("dir", False)),
-            size=int(data.get("size") or 0),
-            mtime=int(data.get("mtime") or 0),
+            size=data.get("size", 0),
+            mtime=data.get("mtime", 0),
         )

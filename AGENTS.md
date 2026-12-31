@@ -29,6 +29,7 @@ Minimal, offline-first, sandboxed **Python 3.13 Accessibility bot** (fork of Swi
 
 ## Build & Test Environment (Remote CI Only)
 - This repo runs lint, unit tests, `pytest tests/python/`, and APK builds on **GitHub Actions** (`lint`, `test`, `preview-apk` on feature branches).
+- **Mandatory Python check:** Whenever any `.py` file under `app/src/main/python/` or `tests/python/` is touched, run `ruff check app/src/main/python` (uses repo `ruff.toml`, `target-version = "py313"`) once on the directory and fix all errors. Also review the diff against `ANTI_STUPID.md` — every rule in it must pass before finishing.
 - **Triggering a preview APK build:** PRs touching `app/**` auto-build `Rei-preview-pr<N>`. On `main`, update `preview.txt` with the current ISO-8601 timestamp (e.g. `2026-12-29T19:21:25+05:30`) and include it in the commit — `.github/workflows/build.yml` sets `RUN_PREVIEW=true` whenever `preview.txt` changes.
 - Do **not** delete the Gradle wrapper jar (CI needs it to run `./gradlew`).
 - When verifying edits without a local Android SDK/JDK/Gradle setup, carefully check imports, Kotlin types, syntax, API 23+ guards, and XML by reading the live files directly, then summarize changes so CI can verify.
@@ -43,6 +44,7 @@ Minimal, offline-first, sandboxed **Python 3.13 Accessibility bot** (fork of Swi
 
 ## Code Style & Anti-Bloat Rules
 - Keep code tiny and direct, matching the existing codebase's concise Kotlin style.
+- **Follow `ANTI_STUPID.md` (Python) and `ANTI_STUPID_KT.md` (Kotlin) strictly** — verify every edit against the relevant rules before replying (contract-first parsing, no falsy `0`/`False` drops, no wrapper bloat / `C901` gymnastics, lock symmetry, ANR/cancellation/disposal hygiene, and `ruff check app/src/main/python`).
 - **Target ~100–200 lines per file:** Keep files small, focused, and readable — do not exceed ~200 lines unless truly necessary. Split cohesive UI dialogs/cards, helpers, or executors into subpackages matching `ui/modules/`, `ui/settings/`, `ui/tasks/`, and `service/assistant/`.
 - **No unnecessary dependencies:** Use Android built-ins (`org.json`, `HttpURLConnection`, Coroutines, AndroidX, Compose). Do not add OkHttp, Retrofit, Gson, Moshi, Ktor, Hilt, Dagger, Koin, or extra helper frameworks.
 - **No speculative abstractions:** No unused interfaces, single-use wrappers, or boilerplate. Add tiny `internal` interfaces only when needed to unit-test Android-dependent logic.

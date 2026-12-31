@@ -77,7 +77,7 @@ class Node:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Node:
-        raw_children = data.get("children") or []
+        raw_children = data.get("children", [])
         return cls(
             depth=int(data.get("depth", 0)),
             ref=data.get("ref"),
@@ -89,7 +89,7 @@ class Node:
             desc=data.get("desc"),
             hint=data.get("hint"),
             bounds=Bounds.from_dict(data.get("bounds")) or Bounds(),
-            actions=list(data.get("actions") or []),
+            actions=list(data.get("actions", ())),
             clickable=bool(data.get("clickable", False)),
             long_clickable=bool(data.get("longClickable", data.get("long_clickable", False))),
             editable=bool(data.get("editable", False)),
@@ -269,27 +269,22 @@ async def sleep(seconds: float) -> None:
     await sleep_ms(seconds * 1000.0)
 
 
+def _match_attr(node: Node, key: str, expected: Any) -> bool:
+    if key in ("text_contains", "desc_contains", "id_contains"):
+        actual = getattr(node, key.removesuffix("_contains"), None)
+        return isinstance(actual, str) and isinstance(expected, str) and expected in actual
+    if key == "class":
+        return node.cls == expected
+    actual = getattr(node, key, None)
+    return (bool(actual) is expected) if isinstance(expected, bool) else (actual == expected)
+
+
 def _node_matches(node: Node, query: dict[str, Any] | Callable[[Node], bool]) -> bool:
     if callable(query):
         return bool(query(node))
     if not isinstance(query, dict):
         return False
-    for key, expected in query.items():
-        if key in ("text_contains", "desc_contains", "id_contains"):
-            actual = getattr(node, key.removesuffix("_contains"), None)
-            if not isinstance(actual, str) or not isinstance(expected, str) or expected not in actual:
-                return False
-        elif key == "class":
-            if node.cls != expected:
-                return False
-        else:
-            actual = getattr(node, key, None)
-            if isinstance(expected, bool):
-                if bool(actual) is not expected:
-                    return False
-            elif actual != expected:
-                return False
-    return True
+    return all(_match_attr(node, key, expected) for key, expected in query.items())
 
 
 def _find_in_tree(node: Node, query: dict[str, Any] | Callable[[Node], bool]) -> Node | None:

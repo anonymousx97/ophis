@@ -24,17 +24,17 @@ class JobInfo:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> JobInfo:
         return cls(
-            id=str(data.get("id") or ""),
-            task_id=str(data.get("task_id") or ""),
-            kind=str(data.get("kind") or ""),
-            value=str(data.get("value") or ""),
+            id=data.get("id", ""),
+            task_id=data.get("task_id", ""),
+            kind=data.get("kind", ""),
+            value=data.get("value", ""),
             enabled=bool(data.get("enabled", True)),
             paused=bool(data.get("paused", False)),
-            next_run_at=int(data["next_run_at"]) if isinstance(data.get("next_run_at"), (int, float)) else None,
-            last_run_at=int(data["last_run_at"]) if isinstance(data.get("last_run_at"), (int, float)) else None,
-            run_count=int(data.get("run_count") or 0),
-            last_error=str(data["last_error"]) if data.get("last_error") else None,
-            source=str(data.get("source") or "plugin"),
+            next_run_at=data.get("next_run_at"),
+            last_run_at=data.get("last_run_at"),
+            run_count=data.get("run_count", 0),
+            last_error=data.get("last_error"),
+            source=data.get("source", "plugin"),
         )
 
 
@@ -69,26 +69,25 @@ class JobsClient:
         allow_multiple: bool = False,
         id: str | None = None,
     ) -> str:
-        clean_task = str(task_id or "").strip()
+        clean_task = task_id.strip()
         if not clean_task:
             raise ValueError("task_id must be a non-empty string")
         raw_modes = {
-            "every": str(int(every_s)) if every_s is not None else None,
-            "after": str(int(after_s)) if after_s is not None else None,
-            "at": str(float(at)) if at is not None else None,
-            "cron": str(cron).strip() if cron is not None else None,
-            "event": str(event).strip() if event is not None else None,
-            "on_launch": str(on_launch).strip() if on_launch is not None else None,
-            "on_leave": str(on_leave).strip() if on_leave is not None else None,
+            "every": every_s,
+            "after": after_s,
+            "at": at,
+            "cron": cron.strip() if cron is not None else None,
+            "event": event.strip() if event is not None else None,
+            "on_launch": on_launch.strip() if on_launch is not None else None,
+            "on_leave": on_leave.strip() if on_leave is not None else None,
         }
         chosen = [(k, v) for k, v in raw_modes.items() if v is not None]
-        if len(chosen) != 1 or not chosen[0][1]:
+        if len(chosen) != 1 or chosen[0][1] == "":
             raise ValueError("Provide exactly one of every_s, after_s, at, cron, event, on_launch, or on_leave")
-        kind, value = chosen[0]
-        if kind == "every" and int(value) <= 0:
-            raise ValueError("every_s must be positive")
-        if kind == "after" and int(value) <= 0:
-            raise ValueError("after_s must be positive")
+        kind, raw_val = chosen[0]
+        if kind in ("every", "after") and int(raw_val) <= 0:
+            raise ValueError(f"{kind}_s must be positive")
+        value = str(float(raw_val)) if kind == "at" else str(raw_val)
 
         args_json, kwargs_json = _dump_json_args(args, kwargs)
         spec: dict[str, Any] = {
@@ -113,7 +112,7 @@ class JobsClient:
         )
 
     async def run(self, task_id: str, *args: Any, **kwargs: Any) -> bool:
-        clean_task = str(task_id or "").strip()
+        clean_task = task_id.strip()
         if not clean_task:
             raise ValueError("task_id must be a non-empty string")
         args_json, kwargs_json = _dump_json_args(args, kwargs)

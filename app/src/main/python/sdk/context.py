@@ -3,7 +3,7 @@ from __future__ import annotations
 import inspect
 import json
 from collections.abc import AsyncIterator, Callable
-from typing import Any
+from typing import Any, Self
 
 from . import _state, notifications, screen
 from .errors import ActionFailed, AdapterError, ContextMismatch
@@ -23,13 +23,13 @@ class _WorkingGuard:
         self._stopped = True
         _state.invoke_nowait("ctxStopWorking", self._session_id)
 
-    def __enter__(self) -> _WorkingGuard:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
         self()
 
-    async def __aenter__(self) -> _WorkingGuard:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
@@ -72,12 +72,12 @@ class Context:
         self.package: str = str(meta["package"])
         self.app_name: str = str(meta.get("app_name") or self.package)
         self.cmd: Command = Command(
-            str(meta["cmd"]),
-            prefix=str(meta.get("prefix") or ""),
+            meta["cmd"],
+            prefix=meta.get("prefix", ""),
             suffix=meta.get("suffix"),
         )
-        self.before: str = str(meta.get("before") or "")
-        self.after: str = str(meta.get("after") or "")
+        self.before: str = meta.get("before", "")
+        self.after: str = meta.get("after", "")
         self.chat: Chat = Chat.from_dict(meta.get("chat"), package=self.package, ctx=self)
         self.reply_to_message: Message | None = Message.from_reply_dict(
             meta.get("reply"),
@@ -85,8 +85,8 @@ class Context:
             ctx=self,
         )
         self.is_reply: bool = bool(meta.get("is_reply", False)) or self.reply_to_message is not None
-        args_text = str(meta.get("text") or "")
-        raw_text = str(meta["raw"]) if meta.get("raw") is not None else args_text
+        args_text = meta.get("text", "")
+        raw_text = meta["raw"] if meta.get("raw") is not None else args_text
         self.message: Message = Message(
             text=raw_text,
             input=args_text,
@@ -228,9 +228,7 @@ class Context:
         )
 
     def _build_notify_title(self) -> str:
-        return " · ".join(
-            dict.fromkeys(p for raw in (self.cmd, self.app_name, self.chat.key) if (p := str(raw or "").strip()))
-        )
+        return " · ".join(p for raw in (self.cmd, self.chat.key, self.app_name) if raw and (p := raw.strip()))
 
     async def notify(
         self,

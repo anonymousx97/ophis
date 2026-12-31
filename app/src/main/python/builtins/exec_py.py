@@ -61,7 +61,7 @@ async def exec_py(ctx):
                 result_text = repr(value)
         except SendRejected:
             rejected = True
-        except Exception:
+        except Exception:  # noqa: BLE001 — user snippet errors are returned in output
             result_text = traceback.format_exc().strip()
 
     stdout_text = buf.getvalue().strip()
@@ -71,12 +71,7 @@ async def exec_py(ctx):
         # Kotlin already saved the real draft text to the deferred notification.
         return
 
-    if ctx.acted:
-        if body:
-            await ctx.insert(body)
-        return
-
-    if silent:
+    if ctx.acted or silent:
         if body:
             await ctx.insert(body)
         return

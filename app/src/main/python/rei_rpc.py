@@ -9,17 +9,31 @@ asyncio event loop with zero per-waiter OS threads.
 from __future__ import annotations
 
 import asyncio
+import gc
+import importlib
 import json
 import os
 import socket
 import struct
 import threading
 import traceback
+from contextlib import suppress
 from typing import Any
 
 MAX_FRAME_BYTES = 16 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 120.0
 _SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
+_SDK_ASYNC: dict[str, tuple[str, str]] = {
+    "dispatch_command": ("sdk.dispatcher", "dispatch_command"),
+    "dispatch_event": ("sdk.dispatcher", "dispatch_event"),
+    "dispatch_notification_callback": ("sdk.notifications", "dispatch_callback"),
+    "run_task": ("sdk.loader", "run_task"),
+    "reload_all": ("sdk.loader", "reload_all"),
+    "reload_scope": ("sdk.loader", "reload_scope"),
+}
+_SDK_SYNC: dict[str, tuple[str, str]] = {
+    "read_meta": ("sdk.loader", "read_meta_json"),
+}
 
 
 def _err_json(code: str, reason: str = "") -> str:
@@ -124,10 +138,8 @@ class _RpcClient:
         if running is self._loop:
             self._enqueue_frame(frame)
         else:
-            try:
+            with suppress(RuntimeError):
                 self._loop.call_soon_threadsafe(self._enqueue_frame, frame)
-            except RuntimeError:
-                pass
 
     def emit_log(self, tag: str, msg: str, verbose: bool = False) -> None:
         self.call_nowait("log", [str(tag), str(msg), bool(verbose)])
@@ -142,7 +154,7 @@ class _RpcClient:
         self._enqueue_frame({"t": "req", "id": req_id, "m": method, "a": args})
         try:
             return await asyncio.wait_for(fut, timeout=timeout_s)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self._pending.pop(req_id, None)
             return {"t": "res", "ok": False, "e": "rpc_timeout"}
         except asyncio.CancelledError:
@@ -164,10 +176,27 @@ class _RpcClient:
                     break
                 self._writer.write(data)
                 await self._writer.drain()
-        except Exception:
+        except (OSError, asyncio.CancelledError, RuntimeError):
             pass
         finally:
             self.close()
+
+    def _handle_frame(self, msg: dict[str, Any]) -> None:
+        msg_type = msg.get("t")
+        if msg_type == "res":
+            req_id = int(msg.get("id", -1))
+            fut = self._pending.pop(req_id, None)
+            if fut is not None and not fut.done():
+                fut.set_result(msg)
+        elif msg_type == "req":
+            req_id = int(msg.get("id", 0))
+            method = msg.get("m", "")
+            args = msg.get("a")
+            if not isinstance(args, list):
+                args = []
+            task = self._loop.create_task(self._handle_incoming(req_id, method, args))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
 
     async def _reader_loop(self) -> None:
         try:
@@ -180,24 +209,11 @@ class _RpcClient:
                     continue
                 try:
                     msg = json.loads(text)
-                except Exception:
+                except (json.JSONDecodeError, ValueError, TypeError):
                     continue
-                msg_type = msg.get("t")
-                if msg_type == "res":
-                    req_id = int(msg.get("id", -1))
-                    fut = self._pending.pop(req_id, None)
-                    if fut is not None and not fut.done():
-                        fut.set_result(msg)
-                elif msg_type == "req":
-                    req_id = int(msg.get("id", 0))
-                    method = str(msg.get("m") or "")
-                    args = msg.get("a")
-                    if not isinstance(args, list):
-                        args = []
-                    task = self._loop.create_task(self._handle_incoming(req_id, method, args))
-                    self._tasks.add(task)
-                    task.add_done_callback(self._tasks.discard)
-        except Exception:
+                if isinstance(msg, dict):
+                    self._handle_frame(msg)
+        except (OSError, asyncio.CancelledError, RuntimeError):
             pass
         finally:
             self.close()
@@ -212,10 +228,14 @@ class _RpcClient:
             if req_id > 0 and not self._closed:
                 self._enqueue_frame({"t": "res", "id": req_id, "ok": False, "e": "paused"})
             raise
-        except Exception as exc:
-            self.emit_log("Python", f"rpc {method} error: {type(exc).__name__}: {exc}", False)
-            for line in traceback.format_exc().rstrip().splitlines():
-                self.emit_log("Python", line, True)
+        except Exception as exc:  # noqa: BLE001 — RPC boundary reports errors over IPC
+            self.bridge.logRecord(
+                "Python",
+                "ERROR",
+                f"rpc {method} error: {type(exc).__name__}: {exc}",
+                False,
+                traceback.format_exc().rstrip(),
+            )
             resp = {"t": "res", "id": req_id, "ok": False, "e": str(exc) or type(exc).__name__}
         if req_id > 0 and not self._closed:
             self._enqueue_frame(resp)
@@ -225,132 +245,71 @@ class _RpcClient:
             return []
         return [str(x) for x in items if x]
 
-    async def _dispatch(self, method: str, a: list[Any]) -> Any:
-        def arg_str(idx: int, default: str = "") -> str:
-            return default if idx >= len(a) or a[idx] is None else str(a[idx])
+    def _sync_sdk_state(self, paused: bool, *, set_loop: bool = False) -> None:
+        with suppress(ImportError, AttributeError, RuntimeError):
+            from sdk import _state
 
-        def arg_int(idx: int, default: int = 0) -> int:
-            return default if idx >= len(a) or a[idx] is None else int(a[idx])
+            if set_loop:
+                _state.set_loop(self._loop)
+            _state.set_paused(paused)
 
-        def arg_bool(idx: int, default: bool = False) -> bool:
-            return default if idx >= len(a) or a[idx] is None else bool(a[idx])
+    def _rpc_set_paused(self, a: list[Any]) -> bool:
+        paused = bool(a[0]) if a else False
+        self.bridge.set_paused_cache(paused)
+        self._sync_sdk_state(paused)
+        if paused:
+            self.fail_all_pending("paused")
+        return True
 
-        if method == "set_paused":
-            paused = arg_bool(0, False)
-            self.bridge.set_paused_cache(paused)
-            try:
-                import sdk._state as _state
+    async def _rpc_sdk_init(self, a: list[Any], *, reload: bool) -> dict[str, bool]:
+        diverged = self._java_str_list(a[0] if a else [])
+        initial_paused = bool(a[1]) if len(a) > 1 else False
+        self.bridge.set_paused_cache(initial_paused)
+        fn = self._host.reloadSdkForRpc if reload else self._host.bootstrapSdkForRpc
+        ok = await asyncio.to_thread(fn, self.bridge, diverged)
+        if ok:
+            self._sync_sdk_state(initial_paused, set_loop=True)
+        return {"ok": bool(ok), "fallback": bool(self._host.isUsingFallbackSdk())}
 
-                _state.set_paused(paused)
-            except Exception:
-                pass
-            if paused:
-                self.fail_all_pending("paused")
-            return True
+    async def _rpc_call_sdk(self, a: list[Any]) -> str | None:
+        mod = importlib.import_module(a[0])
+        fn = getattr(mod, a[1])
+        extra = a[2] if len(a) > 2 else ()
+        res = fn(*extra)
+        if asyncio.iscoroutine(res):
+            res = await res
+        return None if res is None else str(res)
 
-        if method == "bootstrap_sdk":
-            diverged = self._java_str_list(a[0] if len(a) > 0 else [])
-            initial_paused = arg_bool(1, False)
-            self.bridge.set_paused_cache(initial_paused)
-            ok = await asyncio.to_thread(self._host.bootstrapSdkForRpc, self.bridge, diverged)
-            if ok:
-                try:
-                    import sdk._state as _state
+    async def _rpc_deps(self, a: list[Any], *, install: bool) -> str:
+        from sdk import deps
 
-                    _state.set_loop(self._loop)
-                    _state.set_paused(initial_paused)
-                except Exception:
-                    pass
-            return {"ok": bool(ok), "fallback": bool(self._host.isUsingFallbackSdk())}
-
-        if method == "reload_sdk":
-            diverged = self._java_str_list(a[0] if len(a) > 0 else [])
-            initial_paused = arg_bool(1, False)
-            self.bridge.set_paused_cache(initial_paused)
-            ok = await asyncio.to_thread(self._host.reloadSdkForRpc, self.bridge, diverged)
-            if ok:
-                try:
-                    import sdk._state as _state
-
-                    _state.set_loop(self._loop)
-                    _state.set_paused(initial_paused)
-                except Exception:
-                    pass
-            return {"ok": bool(ok), "fallback": bool(self._host.isUsingFallbackSdk())}
-
-        if method == "dispatch_command":
-            import sdk.dispatcher as dispatcher
-
-            return await dispatcher.dispatch_command(arg_str(0), arg_str(1))
-
-        if method == "dispatch_event":
-            import sdk.dispatcher as dispatcher
-
-            return await dispatcher.dispatch_event(arg_str(0), arg_str(1), arg_str(2))
-
-        if method == "dispatch_notification_callback":
-            import sdk.notifications as notifications
-
-            return await notifications.dispatch_callback(arg_int(0), arg_str(1), arg_str(2))
-
-        if method == "run_task":
-            import sdk.loader as loader
-
-            return await loader.run_task(arg_str(0), arg_str(1), arg_str(2, "[]"), arg_str(3, "{}"))
-
-        if method == "call_adapter":
-            import sdk.loader as loader
-
-            extra = a[2] if len(a) > 2 and isinstance(a[2], list) else []
-            return await loader.call_adapter(arg_str(0), arg_str(1), *extra)
-
-        if method == "call_sdk":
-            import importlib
-
-            mod = importlib.import_module(arg_str(0))
-            fn = getattr(mod, arg_str(1))
-            extra = a[2] if len(a) > 2 and isinstance(a[2], list) else []
-            res = fn(*extra)
-            if asyncio.iscoroutine(res):
-                res = await res
-            return None if res is None else (res if isinstance(res, str) else str(res))
-
-        if method == "reload_all":
-            import sdk.loader as loader
-
-            return await loader.reload_all(arg_str(0, "."))
-
-        if method == "reload_scope":
-            import sdk.loader as loader
-
-            return await loader.reload_scope(arg_str(0, "all"), arg_str(1, "."))
-
-        if method == "read_meta":
-            import sdk.loader as loader
-
-            return await asyncio.to_thread(loader.read_meta_json, arg_str(0))
-
-        if method == "eval_repl":
-            return await asyncio.to_thread(self._host.evalReplJson, arg_str(0))
-
-        if method == "preview_reqs":
-            import sdk.deps as deps
-
-            reqs_json = json.dumps(self._java_str_list(a[0] if len(a) > 0 else []))
-            return await asyncio.to_thread(deps.preview_reqs_json, reqs_json)
-
-        if method == "install_reqs":
-            import sdk.deps as deps
-
-            reqs_json = json.dumps(self._java_str_list(a[0] if len(a) > 0 else []))
+        reqs_json = json.dumps(self._java_str_list(a[0] if a else []))
+        if install:
             return await asyncio.to_thread(deps.install_reqs_json, reqs_json, str(self._host.packagesDir.getPath()))
+        return await asyncio.to_thread(deps.preview_reqs_json, reqs_json)
 
+    async def _dispatch(self, method: str, a: list[Any]) -> Any:
+        if target := _SDK_ASYNC.get(method):
+            return await getattr(importlib.import_module(target[0]), target[1])(*a)
+        if target := _SDK_SYNC.get(method):
+            return await asyncio.to_thread(getattr(importlib.import_module(target[0]), target[1]), *a)
+        if method == "eval_repl":
+            return await asyncio.to_thread(self._host.evalReplJson, *a)
         if method == "collect_garbage":
-            import gc
-
             await asyncio.to_thread(gc.collect)
             return True
+        if method == "call_adapter":
+            from sdk import loader
 
+            return await loader.call_adapter(a[0], a[1], *(a[2] if len(a) > 2 else ()))
+        if method == "call_sdk":
+            return await self._rpc_call_sdk(a)
+        if method == "set_paused":
+            return self._rpc_set_paused(a)
+        if method in ("bootstrap_sdk", "reload_sdk"):
+            return await self._rpc_sdk_init(a, reload=(method == "reload_sdk"))
+        if method in ("preview_reqs", "install_reqs"):
+            return await self._rpc_deps(a, install=(method == "install_reqs"))
         return None
 
     def close(self) -> None:
@@ -358,16 +317,12 @@ class _RpcClient:
             return
         self._closed = True
         self.fail_all_pending("worker_died")
-        try:
+        with suppress(asyncio.QueueFull, RuntimeError):
             self._write_queue.put_nowait(None)
-        except Exception:
-            pass
         for task in list(self._tasks):
             task.cancel()
-        try:
+        with suppress(OSError, RuntimeError):
             self._writer.close()
-        except Exception:
-            pass
 
 
 _active_lock = threading.Lock()
@@ -381,10 +336,8 @@ def stop() -> None:
         loop = _active_loop
         stop_ev = _active_stop
     if loop is not None and stop_ev is not None:
-        try:
+        with suppress(RuntimeError):
             loop.call_soon_threadsafe(stop_ev.set)
-        except RuntimeError:
-            pass
 
 
 async def _serve_async(socket_name: str, host: Any, expected_uid: int) -> None:
@@ -419,7 +372,7 @@ async def _serve_async(socket_name: str, host: Any, expected_uid: int) -> None:
         writer_task = asyncio.create_task(client._writer_loop())
         stop_task = asyncio.create_task(stop_ev.wait())
 
-        done, pending = await asyncio.wait(
+        _done, pending = await asyncio.wait(
             {reader_task, writer_task, stop_task},
             return_when=asyncio.FIRST_COMPLETED,
         )
@@ -432,10 +385,8 @@ async def _serve_async(socket_name: str, host: Any, expected_uid: int) -> None:
             if _active_loop is loop:
                 _active_loop = None
                 _active_stop = None
-        try:
+        with suppress(OSError):
             sock.close()
-        except Exception:
-            pass
 
 
 def serve(socket_name: str, host: Any, expected_uid: int = -1) -> None:
