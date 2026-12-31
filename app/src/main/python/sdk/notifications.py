@@ -28,7 +28,7 @@ class NotificationHandle:
     def __init__(self, notif_id: int) -> None:
         self.id = int(notif_id)
 
-    def edit(
+    async def edit(
         self,
         *,
         title: str | None = _UNSET,
@@ -46,7 +46,7 @@ class NotificationHandle:
         with _lock:
             prev = dict(_callbacks.get(str(self.id)) or {})
         prev_spec = prev.get("spec") or {}
-        return show_notification(
+        return await show_notification(
             title=prev_spec.get("title", "") if title is _UNSET else (title or ""),
             body=prev_spec.get("body", "") if body is _UNSET else (body or ""),
             sub_text=prev_spec.get("sub_text") if sub_text is _UNSET else sub_text,
@@ -61,9 +61,9 @@ class NotificationHandle:
             notif_id=self.id,
         )
 
-    def cancel(self) -> bool:
+    async def cancel(self) -> bool:
         clear_callbacks(self.id)
-        return bool(_state.invoke("cancelNotification", self.id, action="cancel_notification"))
+        return bool(await _state.invoke("cancelNotification", self.id, action="cancel_notification"))
 
     def __str__(self) -> str:
         return str(self.id)
@@ -95,7 +95,7 @@ def clear_module_callbacks(module_id: str) -> None:
             _callbacks.pop(nid, None)
 
 
-def show_notification(
+async def show_notification(
     title: str,
     body: str = "",
     *,
@@ -176,7 +176,7 @@ def show_notification(
         }
 
     try:
-        posted = _state.invoke(
+        posted = await _state.invoke(
             "showNotification",
             scope.module_id,
             json.dumps(spec, ensure_ascii=False),
@@ -192,8 +192,10 @@ def show_notification(
     return NotificationHandle(nid)
 
 
-def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "") -> str:
-    """Invoked by Kotlin SessionActionReceiver on a background thread."""
+async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "") -> str:
+    """Invoked by Kotlin SessionActionReceiver on the asyncio RPC loop."""
+    from . import dispatcher
+
     key = str(notif_id)
     with _lock:
         entry = _callbacks.get(key)
@@ -221,7 +223,7 @@ def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "") -> st
     )
     try:
         with _state.use_scope(scope, clear_refs=True):
-            cb()
+            await dispatcher._invoke_callable(cb)
         return json.dumps({"ok": True, "called": True})
     except Exception as exc:
         return _state.format_error_json(exc)

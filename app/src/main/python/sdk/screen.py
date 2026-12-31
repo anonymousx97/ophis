@@ -108,16 +108,16 @@ class Node:
     def has_action(self, action_id: int) -> bool:
         return action_id in self.actions
 
-    def click(self) -> bool:
+    async def click(self) -> bool:
         if self.ref is None:
             return False
-        return node_action(self.ref, ACTIONS.CLICK)
+        return await node_action(self.ref, ACTIONS.CLICK)
 
-    def scroll(self, direction: str = "forward") -> bool:
+    async def scroll(self, direction: str = "forward") -> bool:
         if self.ref is None:
             return False
         action = ACTIONS.SCROLL_BACKWARD if direction in ("backward", "up", "prev") else ACTIONS.SCROLL_FORWARD
-        return node_action(self.ref, action)
+        return await node_action(self.ref, action)
 
     def __str__(self) -> str:
         data = {k: v for k, v in self.__dict__.items() if v not in (None, False, [], {})}
@@ -166,7 +166,7 @@ def _require_writable(action: str, allow_adapter: bool = False) -> _state.CallSc
     return scope
 
 
-def snapshot(
+async def snapshot(
     raw: bool = False,
     tree: bool = False,
     max_nodes: int = 600,
@@ -176,7 +176,7 @@ def snapshot(
 ) -> Snapshot:
     scope = _state.get_scope()
     pkg = expected_package if expected_package is not None else scope.expected_package
-    data = _state.invoke(
+    data = await _state.invoke(
         "snapshot",
         scope.owner_id,
         scope.module_id,
@@ -194,10 +194,10 @@ def snapshot(
     return snap
 
 
-def node_action(ref: int, action_id: int, args: dict[str, Any] | None = None) -> bool:
+async def node_action(ref: int, action_id: int, args: dict[str, Any] | None = None) -> bool:
     scope = _require_writable("node_action", allow_adapter=True)
     args_json = json.dumps(args, ensure_ascii=False) if args else None
-    result = _state.invoke(
+    result = await _state.invoke(
         "nodeAction",
         scope.owner_id,
         scope.module_id,
@@ -210,63 +210,63 @@ def node_action(ref: int, action_id: int, args: dict[str, Any] | None = None) ->
     return bool(result)
 
 
-def global_action(action_id: int) -> bool:
+async def global_action(action_id: int) -> bool:
     scope = _require_writable("global_action")
-    return bool(_state.invoke("globalAction", scope.module_id, int(action_id), action="global_action"))
+    return bool(await _state.invoke("globalAction", scope.module_id, int(action_id), action="global_action"))
 
 
-def gesture(strokes: list[list[list[float | int]]], duration_ms: int = 100) -> bool:
+async def gesture(strokes: list[list[list[float | int]]], duration_ms: int = 100) -> bool:
     scope = _require_writable("gesture", allow_adapter=True)
     strokes_json = json.dumps(strokes)
-    return bool(_state.invoke("gesture", scope.module_id, strokes_json, int(duration_ms), action="gesture"))
+    return bool(await _state.invoke("gesture", scope.module_id, strokes_json, int(duration_ms), action="gesture"))
 
 
-def tap(x: float, y: float, duration_ms: int = 50) -> bool:
-    return gesture([[[x, y]]], duration_ms=duration_ms)
+async def tap(x: float, y: float, duration_ms: int = 50) -> bool:
+    return await gesture([[[x, y]]], duration_ms=duration_ms)
 
 
-def long_press(x: float, y: float, duration_ms: int = 600) -> bool:
-    return gesture([[[x, y]]], duration_ms=duration_ms)
+async def long_press(x: float, y: float, duration_ms: int = 600) -> bool:
+    return await gesture([[[x, y]]], duration_ms=duration_ms)
 
 
-def swipe(
+async def swipe(
     x1: float,
     y1: float,
     x2: float,
     y2: float,
     duration_ms: int = 300,
 ) -> bool:
-    return gesture([[[x1, y1], [x2, y2]]], duration_ms=duration_ms)
+    return await gesture([[[x1, y1], [x2, y2]]], duration_ms=duration_ms)
 
 
-def screenshot(bounds: Bounds | dict[str, int] | None = None, quality: int = 80) -> str:
+async def screenshot(bounds: Bounds | dict[str, int] | None = None, quality: int = 80) -> str:
     scope = _require_writable("screenshot")
     bounds_dict = bounds.to_dict() if isinstance(bounds, Bounds) else bounds
     bounds_json = json.dumps(bounds_dict) if bounds_dict else None
-    data = _state.invoke("screenshot", scope.module_id, bounds_json, int(quality), action="screenshot")
+    data = await _state.invoke("screenshot", scope.module_id, bounds_json, int(quality), action="screenshot")
     if isinstance(data, dict) and data.get("mem_id"):
         return str(data["mem_id"])
     raise ActionFailed(action="screenshot", cmd=scope.cmd, chat=scope.chat, reason="missing_mem_id")
 
 
-def dump() -> int:
+async def dump() -> int:
     scope = _state.get_scope()
-    return int(_state.invoke("dumpScreen", scope.module_id, scope.owner_id, action="dump"))
+    return int(await _state.invoke("dumpScreen", scope.module_id, scope.owner_id, action="dump"))
 
 
-def sleep_ms(ms: float) -> None:
+async def sleep_ms(ms: float) -> None:
     remaining_s = max(0.0, float(ms) / 1000.0)
     if remaining_s <= 0.0:
         return
-    if _state.wait_for_pause(remaining_s, slice_s=SLEEP_SLICE_MS / 1000.0):
+    if await _state.wait_for_pause(remaining_s, slice_s=SLEEP_SLICE_MS / 1000.0):
         scope = _state.get_scope()
         raise ServicePaused(action="sleep", cmd=scope.cmd, chat=scope.chat)
 
 
-def sleep(seconds: float) -> None:
+async def sleep(seconds: float) -> None:
     if seconds <= 0:
         return
-    sleep_ms(seconds * 1000.0)
+    await sleep_ms(seconds * 1000.0)
 
 
 def _node_matches(node: Node, query: dict[str, Any] | Callable[[Node], bool]) -> bool:
@@ -302,8 +302,8 @@ def _find_in_tree(node: Node, query: dict[str, Any] | Callable[[Node], bool]) ->
     return None
 
 
-def find(query: dict[str, Any] | Callable[[Node], bool], snap: Snapshot | None = None) -> Node | None:
-    current = snap if snap is not None else snapshot()
+async def find(query: dict[str, Any] | Callable[[Node], bool], snap: Snapshot | None = None) -> Node | None:
+    current = snap if snap is not None else await snapshot()
     if current.nodes is not None:
         for node in current.nodes:
             if _node_matches(node, query):
@@ -314,7 +314,7 @@ def find(query: dict[str, Any] | Callable[[Node], bool], snap: Snapshot | None =
     return None
 
 
-def wait_for(
+async def wait_for(
     query: dict[str, Any] | Callable[[Node], bool],
     timeout_ms: int = 1000,
     interval_ms: int = 100,
@@ -323,11 +323,11 @@ def wait_for(
     max_ms = max(0, int(timeout_ms))
     start = time.monotonic()
     while True:
-        hit = find(query)
+        hit = await find(query)
         if hit is not None:
             return hit
         elapsed_ms = (time.monotonic() - start) * 1000.0
         if elapsed_ms >= max_ms:
             scope = _state.get_scope()
             raise WaitTimeout(action="wait_for", cmd=scope.cmd, chat=scope.chat, reason="timeout")
-        sleep_ms(min(step_ms, max_ms - elapsed_ms))
+        await sleep_ms(min(step_ms, max_ms - elapsed_ms))

@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -395,9 +395,9 @@ def _parse_state(snap: sdk.Snapshot | None) -> _ChatState | None:
     )
 
 
-def _capture_state() -> _ChatState | None:
+async def _capture_state() -> _ChatState | None:
     try:
-        snap = sdk.snapshot(raw=False, tree=False)
+        snap = await sdk.snapshot(raw=False, tree=False)
     except SdkError:
         return None
     return _parse_state(snap)
@@ -484,9 +484,9 @@ def _rows_to_messages(
     return out
 
 
-def _find_send_node() -> sdk.Node | None:
+async def _find_send_node() -> sdk.Node | None:
     try:
-        snap = sdk.snapshot(raw=False, tree=False, max_nodes=1500)
+        snap = await sdk.snapshot(raw=False, tree=False, max_nodes=1500)
     except SdkError:
         return None
     if snap.package != PKG or not snap.nodes:
@@ -497,7 +497,7 @@ def _find_send_node() -> sdk.Node | None:
     )
 
 
-def extract_context(snap_json: str | None = None) -> dict[str, Any] | None:
+async def extract_context(snap_json: str | None = None) -> dict[str, Any] | None:
     """Host hook: extract chat fingerprint, photo bounds, and reply preview.
 
     Reuses `snap_json` when Kotlin already captured the screen snapshot for this command.
@@ -506,7 +506,7 @@ def extract_context(snap_json: str | None = None) -> dict[str, Any] | None:
         parsed = _as_dict(snap_json)
         state = _parse_state(sdk.screen.parse_snapshot(parsed)) if parsed is not None else None
     else:
-        state = _capture_state()
+        state = await _capture_state()
     if state is None:
         return None
     reply_json = json.dumps(state.reply_meta, ensure_ascii=False) if state.reply_meta is not None else None
@@ -524,14 +524,14 @@ def extract_context(snap_json: str | None = None) -> dict[str, Any] | None:
     }
 
 
-def confirm_send(
+async def confirm_send(
     trigger: str,
     text: str,
     chat_label: str,
     reply: dict[str, Any] | str | None = None,
 ) -> str:
     """Host hook: delegate WhatsApp confirmation prompt to shared `default_confirm_send`."""
-    return sdk.dialog.default_confirm_send(
+    return await sdk.dialog.default_confirm_send(
         trigger,
         text,
         chat_label,
@@ -541,15 +541,15 @@ def confirm_send(
     )
 
 
-def before_send() -> dict[str, Any] | None:
+async def before_send() -> dict[str, Any] | None:
     """Host hook: capture pre-write action button state (e.g. Mic vs Send) before Kotlin writes text."""
-    node = _find_send_node()
+    node = await _find_send_node()
     if node is None:
         return None
     return {"view_id": node.id, "desc": node.desc, "bounds": node.bounds.to_dict()}
 
 
-def click_send(
+async def click_send(
     session_id: str,
     module_id: str,
     expected_text: str,
@@ -566,12 +566,12 @@ def click_send(
 
     while True:
         try:
-            sdk.sleep_ms(SEND_INITIAL_DELAY_MS if first_attempt else SEND_POLL_MS)
+            await sdk.sleep_ms(SEND_INITIAL_DELAY_MS if first_attempt else SEND_POLL_MS)
         except ServicePaused:
             return "paused"
         first_attempt = False
 
-        node = _find_send_node()
+        node = await _find_send_node()
         if node is None or node.ref is None:
             last_reason = "no_send_button"
         else:
@@ -588,7 +588,7 @@ def click_send(
                 last_reason = "send_button_unchanged"
             else:
                 try:
-                    _state.invoke(
+                    await _state.invoke(
                         "ctxCommitSend",
                         scope.owner_id,
                         module_id,
@@ -614,7 +614,7 @@ def click_send(
             return last_reason
 
 
-def before_insert(
+async def before_insert(
     origin_key: str,
     origin_kind: str,
     reply: dict[str, Any] | str | None,
@@ -632,7 +632,7 @@ def before_insert(
     ok_kind = _norm(origin_kind)
     budget = max(0, min(MAX_SCROLL_BUDGET_MS, int(budget_ms)))
 
-    state = _capture_state()
+    state = await _capture_state()
     if not r_snippet:
         if not _same_chat(ok_key, state):
             return "context_lost"
@@ -660,13 +660,13 @@ def before_insert(
             )
             if swipe is not None:
                 try:
-                    swiped = sdk.gesture(swipe, duration_ms=SWIPE_DURATION_MS)
+                    swiped = await sdk.gesture(swipe, duration_ms=SWIPE_DURATION_MS)
                 except SdkError:
                     return "warn:attach_failed"
                 if not swiped:
                     return "warn:attach_failed"
-                sdk.sleep_ms(VERIFY_DELAY_MS)
-                verify = _capture_state()
+                await sdk.sleep_ms(VERIFY_DELAY_MS)
+                verify = await _capture_state()
                 if not _same_chat(ok_key, verify):
                     return "context_lost"
                 if verify and _matches_preview(r_sender, r_snippet, verify.reply_meta):
@@ -684,7 +684,7 @@ def before_insert(
         ):
             return "warn:not_found"
         try:
-            scrolled = list_node.scroll("backward")
+            scrolled = await list_node.scroll("backward")
         except SdkError:
             return "warn:not_found"
         if not scrolled:
@@ -693,9 +693,9 @@ def before_insert(
         scrolls += 1
         new_top = None
         for _ in range(2):
-            sdk.sleep_ms(SCROLL_SETTLE_MS)
+            await sdk.sleep_ms(SCROLL_SETTLE_MS)
             elapsed_ms += SCROLL_SETTLE_MS
-            state = _capture_state()
+            state = await _capture_state()
             if not _same_chat(ok_key, state):
                 return "context_lost"
             new_top = _top_key(state.rows)
@@ -709,14 +709,14 @@ def before_insert(
 class WhatsAppContext(sdk.Context):
     """WhatsApp-specific Context subclass with direct single-hop reads & scrolling."""
 
-    def read_messages(self, snap: sdk.Snapshot | None = None) -> list[sdk.Message]:
-        current = snap if snap is not None else self.snapshot(raw=False, tree=False, include_ref=True)
+    async def read_messages(self, snap: sdk.Snapshot | None = None) -> list[sdk.Message]:
+        current = snap if snap is not None else await self.snapshot(raw=False, tree=False, include_ref=True)
         state = _parse_state(current)
         if state is None:
             return []
         return _rows_to_messages(state, chat=self.chat, ctx=self)
 
-    def scroll(self, steps: int = 3, direction: str = "backward") -> Iterator[sdk.Snapshot]:
+    async def scroll(self, steps: int = 3, direction: str = "backward") -> AsyncIterator[sdk.Snapshot]:
         infinite = steps == -1
         max_steps = None if infinite else max(1, int(steps))
         norm_dir = "forward" if direction in ("forward", "down", "next") else "backward"
@@ -724,11 +724,11 @@ class WhatsAppContext(sdk.Context):
         step = 0
 
         while max_steps is None or step < max_steps:
-            if self.paused or self.context_changed:
+            if self.paused or await self.is_context_changed():
                 return
             step += 1
             if prev_snap is None:
-                prev_snap = self.snapshot(raw=False, tree=False, include_ref=True)
+                prev_snap = await self.snapshot(raw=False, tree=False, include_ref=True)
                 yield prev_snap
                 continue
 
@@ -736,18 +736,18 @@ class WhatsAppContext(sdk.Context):
                 (n for n in (prev_snap.nodes or []) if n.id == ID_LIST and n.scrollable and n.ref is not None),
                 None,
             )
-            if list_node is None or not list_node.scroll(norm_dir):
+            if list_node is None or not await list_node.scroll(norm_dir):
                 return
-            sdk.sleep_ms(SCROLL_SETTLE_MS)
-            if self.paused or self.context_changed:
+            await sdk.sleep_ms(SCROLL_SETTLE_MS)
+            if self.paused or await self.is_context_changed():
                 return
-            next_snap = self.snapshot(raw=False, tree=False, include_ref=True)
+            next_snap = await self.snapshot(raw=False, tree=False, include_ref=True)
             if _content_sig(next_snap) == _content_sig(prev_snap):
                 return
             prev_snap = next_snap
             yield next_snap
 
-    def find_messages(
+    async def find_messages(
         self,
         query: str | None = None,
         *,
@@ -756,7 +756,7 @@ class WhatsAppContext(sdk.Context):
         scroll: bool = True,
         regex: bool = False,
         budget_ms: int | None = None,
-    ) -> Iterator[sdk.Message]:
+    ) -> AsyncIterator[sdk.Message]:
         pattern = re.compile(query) if (regex and query) else None
         max_matches = limit if (isinstance(limit, int) and limit > 0) else None
         max_scanned = None if search_limit == -1 else max(0, int(search_limit))
@@ -770,23 +770,25 @@ class WhatsAppContext(sdk.Context):
         seen: set[str] = set()
         scanned = 0
         matched = 0
-        pages: Iterator[sdk.Snapshot] = (
-            self.scroll(steps=-1, direction="backward")
-            if scroll
-            else iter((self.snapshot(raw=False, tree=False, include_ref=True),))
+
+        async def _single_page() -> AsyncIterator[sdk.Snapshot]:
+            yield await self.snapshot(raw=False, tree=False, include_ref=True)
+
+        pages: AsyncIterator[sdk.Snapshot] = (
+            self.scroll(steps=-1, direction="backward") if scroll else _single_page()
         )
 
-        for snap in pages:
+        async for snap in pages:
             if max_matches is not None and matched >= max_matches:
                 return
             if max_scanned is not None and scanned >= max_scanned:
                 return
-            if self.paused or self.context_changed:
+            if self.paused or await self.is_context_changed():
                 return
             if deadline is not None and time.monotonic() >= deadline:
                 return
 
-            for msg in self.read_messages(snap):
+            for msg in await self.read_messages(snap):
                 if max_scanned is not None and scanned >= max_scanned:
                     return
                 sig = msg.sig or f"{msg.sender or ''}\x1f{msg.text}\x1f{msg.time or ''}"
@@ -802,7 +804,7 @@ class WhatsAppContext(sdk.Context):
                 if max_matches is not None and matched >= max_matches:
                     return
 
-    def reply_to(
+    async def reply_to(
         self,
         message: sdk.Message,
         text: str,
@@ -814,7 +816,7 @@ class WhatsAppContext(sdk.Context):
             raise ActionFailed(action="reply", cmd=self.cmd, chat=self.chat, reason="invalid_reply")
         # Delegates through HostBridge.ctxSend so Pause, Allowlist, STRONG chat match,
         # optional confirmation dialog, and before_insert() swipe-to-reply are enforced in Kotlin.
-        return self.send(text, clear_input=clear_input, mark_done=mark_done, reply=message, confirm=confirm)
+        return await self.send(text, clear_input=clear_input, mark_done=mark_done, reply=message, confirm=confirm)
 
 
 CONTEXT_CLASS = WhatsAppContext

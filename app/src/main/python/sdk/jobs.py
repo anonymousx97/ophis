@@ -53,7 +53,7 @@ def _dump_json_args(args: tuple[Any, ...] | list[Any], kwargs: dict[str, Any] | 
 class JobsClient:
     """Client for Kotlin's reboot-safe AlarmManager task scheduler (`filesDir/python/tasks/`)."""
 
-    def schedule(
+    async def schedule(
         self,
         task_id: str,
         *,
@@ -103,7 +103,7 @@ class JobsClient:
             spec["id"] = str(id).strip()
         scope = _state.get_scope()
         return str(
-            _state.invoke(
+            await _state.invoke(
                 "jobSchedule",
                 scope.module_id,
                 json.dumps(spec, ensure_ascii=False),
@@ -112,14 +112,14 @@ class JobsClient:
             )
         )
 
-    def run(self, task_id: str, *args: Any, **kwargs: Any) -> bool:
+    async def run(self, task_id: str, *args: Any, **kwargs: Any) -> bool:
         clean_task = str(task_id or "").strip()
         if not clean_task:
             raise ValueError("task_id must be a non-empty string")
         args_json, kwargs_json = _dump_json_args(args, kwargs)
         scope = _state.get_scope()
         return bool(
-            _state.invoke(
+            await _state.invoke(
                 "jobRunNow",
                 scope.module_id,
                 clean_task,
@@ -130,18 +130,18 @@ class JobsClient:
             )
         )
 
-    def list(self) -> list[JobInfo]:
-        raw = _state.invoke("jobList", action="jobs.list") or []
+    async def list(self) -> list[JobInfo]:
+        raw = await _state.invoke("jobList", action="jobs.list") or []
         return [JobInfo.from_dict(item) for item in raw if isinstance(item, dict)]
 
-    def cancel(self, job_id: str) -> bool:
-        return bool(_state.invoke("jobCancel", str(job_id), action="jobs.cancel"))
+    async def cancel(self, job_id: str) -> bool:
+        return bool(await _state.invoke("jobCancel", str(job_id), action="jobs.cancel"))
 
-    def pause(self, job_id: str) -> bool:
-        return bool(_state.invoke("jobSetPaused", str(job_id), True, action="jobs.pause"))
+    async def pause(self, job_id: str) -> bool:
+        return bool(await _state.invoke("jobSetPaused", str(job_id), True, action="jobs.pause"))
 
-    def resume(self, job_id: str) -> bool:
-        return bool(_state.invoke("jobSetPaused", str(job_id), False, action="jobs.resume"))
+    async def resume(self, job_id: str) -> bool:
+        return bool(await _state.invoke("jobSetPaused", str(job_id), False, action="jobs.resume"))
 
 
 jobs = JobsClient()

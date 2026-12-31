@@ -32,7 +32,7 @@ def _format_caption(info: dict) -> str:
     return f"🎵 {head}"
 
 
-def _render_card(
+async def _render_card(
     info: dict,
     art_id: str | None,
     icon_id: str | None,
@@ -181,7 +181,7 @@ def _render_card(
         }
     )
 
-    return sdk.mem.render_layers(
+    return await sdk.mem.render_layers(
         layers,
         width=512,
         height=512,
@@ -197,12 +197,12 @@ def _render_card(
 
 
 @s.cmd("now", suffix="$", match="start")
-def now_playing(ctx):
+async def now_playing(ctx):
     want_stk = "-stk" in ctx.flags
     want_img = "-img" in ctx.flags
 
     try:
-        info = sdk.now_playing(include_art=(want_img or want_stk))
+        info = await sdk.now_playing(include_art=(want_img or want_stk))
 
         if not info:
             sdk.toast("Nothing playing right now")
@@ -218,7 +218,7 @@ def now_playing(ctx):
     caption = _format_caption(info)
 
     if not want_img and not want_stk:
-        ctx.insert(caption)
+        await ctx.insert(caption)
         return
 
     art_id = info.get("art_mem_id")
@@ -227,7 +227,7 @@ def now_playing(ctx):
     mime_type = "image/webp.wasticker" if want_stk else "image/webp"
 
     try:
-        card = _render_card(
+        card = await _render_card(
             info,
             art_id,
             icon_id,
@@ -237,11 +237,11 @@ def now_playing(ctx):
         card_id = card.get("mem_id")
 
         if not card_id:
-            ctx.insert(caption)
+            await ctx.insert(caption)
             sdk.toast("Card render failed")
             return
 
-        sdk.commit_media(
+        await sdk.commit_media(
             card_id,
             mime_type=mime_type,
             target_package=ctx.package,
@@ -258,6 +258,6 @@ def now_playing(ctx):
         for mid in (art_id, icon_id):
             if mid:
                 try:
-                    sdk.mem.delete(mid)
+                    await sdk.mem.delete(mid)
                 except SdkError:
                     pass

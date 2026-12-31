@@ -7,9 +7,9 @@ from . import _state
 from .types import MemEntry
 
 
-def _render_spec(spec: dict[str, Any], action: str) -> dict[str, Any]:
+async def _render_spec(spec: dict[str, Any], action: str) -> dict[str, Any]:
     scope = _state.get_scope()
-    data = _state.invoke(
+    data = await _state.invoke(
         "memRenderCard",
         scope.module_id,
         json.dumps(spec, ensure_ascii=False),
@@ -19,21 +19,21 @@ def _render_spec(spec: dict[str, Any], action: str) -> dict[str, Any]:
 
 
 class MemClient:
-    def info(self, mem_id: str) -> MemEntry:
-        data = _state.invoke("memInfo", mem_id, action="mem.info")
+    async def info(self, mem_id: str) -> MemEntry:
+        data = await _state.invoke("memInfo", mem_id, action="mem.info")
         return MemEntry.from_dict(data if isinstance(data, dict) else {"id": mem_id})
 
-    def list(self) -> list[MemEntry]:
-        raw = _state.invoke("memList", action="mem.list") or []
+    async def list(self) -> list[MemEntry]:
+        raw = await _state.invoke("memList", action="mem.list") or []
         return [MemEntry.from_dict(item) for item in raw if isinstance(item, dict)]
 
-    def delete(self, mem_id: str) -> bool:
-        return bool(_state.invoke("memDelete", mem_id, action="mem.delete"))
+    async def delete(self, mem_id: str) -> bool:
+        return bool(await _state.invoke("memDelete", mem_id, action="mem.delete"))
 
-    def share_uri(self, mem_id: str, target_package: str | None = None) -> str:
+    async def share_uri(self, mem_id: str, target_package: str | None = None) -> str:
         scope = _state.get_scope()
         return str(
-            _state.invoke(
+            await _state.invoke(
                 "memShareUri",
                 scope.module_id,
                 mem_id,
@@ -42,7 +42,7 @@ class MemClient:
             )
         )
 
-    def share(
+    async def share(
         self,
         mem_id: str,
         target_package: str | None = None,
@@ -51,7 +51,7 @@ class MemClient:
         """Launch ACTION_SEND with a RAM-only MemStore entry and optional caption."""
         scope = _state.get_scope()
         return bool(
-            _state.invoke(
+            await _state.invoke(
                 "memShareIntent",
                 scope.module_id,
                 mem_id,
@@ -61,7 +61,7 @@ class MemClient:
             )
         )
 
-    def render_card(
+    async def render_card(
         self,
         title: str,
         subtitle: str = "",
@@ -106,9 +106,9 @@ class MemClient:
             "display_name": str(display_name) if display_name else ("card.webp" if fmt == "webp" else "card.jpg"),
             **{k: v for k, v in opt.items() if v is not None},
         }
-        return _render_spec(spec, "mem.render_card")
+        return await _render_spec(spec, "mem.render_card")
 
-    def render_layers(
+    async def render_layers(
         self,
         layers: list[dict[str, Any]],
         *,
@@ -145,14 +145,14 @@ class MemClient:
             "display_name": str(display_name) if display_name else ("card.webp" if fmt == "webp" else "card.jpg"),
             **{k: v for k, v in opt.items() if v is not None},
         }
-        return _render_spec(spec, "mem.render_layers")
+        return await _render_spec(spec, "mem.render_layers")
 
 
 class ClipboardClient:
-    def set(self, text: str) -> bool:
+    async def set(self, text: str) -> bool:
         scope = _state.get_scope()
         return bool(
-            _state.invoke(
+            await _state.invoke(
                 "clipboardSet",
                 scope.module_id,
                 scope.session_id,
@@ -161,8 +161,8 @@ class ClipboardClient:
             )
         )
 
-    def last(self) -> str | None:
-        return _state.invoke("clipboardLast", action="clipboard.last")
+    async def last(self) -> str | None:
+        return await _state.invoke("clipboardLast", action="clipboard.last")
 
 
 mem = MemClient()
@@ -172,17 +172,17 @@ clipboard = ClipboardClient()
 def toast(message: Any) -> None:
     text = str(message)
     if text:
-        _state.get_bridge().toast(text)
+        _state.invoke_nowait("toast", text)
 
 
-def jobs_summary() -> str:
-    return str(_state.invoke("jobsSummary", action="sessions.summary") or "No active jobs")
+async def jobs_summary() -> str:
+    return str(await _state.invoke("jobsSummary", action="sessions.summary") or "No active jobs")
 
 
-def now_playing(include_art: bool = False) -> dict[str, Any] | None:
+async def now_playing(include_art: bool = False) -> dict[str, Any] | None:
     """Read raw active media metadata (and optional MemStore art/icon handles)."""
     scope = _state.get_scope()
-    data = _state.invoke(
+    data = await _state.invoke(
         "nowPlaying",
         scope.module_id,
         bool(include_art),
@@ -191,7 +191,7 @@ def now_playing(include_art: bool = False) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def commit_media(
+async def commit_media(
     mem_id: str,
     mime_type: str = "image/webp.wasticker",
     target_package: str | None = None,
@@ -199,7 +199,7 @@ def commit_media(
 ) -> dict[str, Any]:
     """Swap to the headless Media IME, commit a MemStore URI via commitContent(), and revert."""
     scope = _state.get_scope()
-    data = _state.invoke(
+    data = await _state.invoke(
         "imeCommitMedia",
         scope.module_id,
         str(mem_id),

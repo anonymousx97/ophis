@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from . import _state, deps, dialog, dispatcher, errors, loader, notifications
@@ -41,6 +42,11 @@ def init(bridge: Any, root_dir: str) -> None:
     from .log import install as _install_log
 
     _install_log()
+
+
+async def to_thread(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    """Run a blocking callable (e.g. yt-dlp, requests, disk I/O) off the asyncio loop."""
+    return await asyncio.to_thread(fn, *args, **kwargs)
 
 
 __all__ = [
@@ -97,6 +103,7 @@ __all__ = [
     "storage",
     "swipe",
     "tap",
+    "to_thread",
     "toast",
     "wait_for",
 ]

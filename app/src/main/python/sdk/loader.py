@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import importlib.util
 import json
 import re
@@ -182,7 +183,7 @@ def _toast_adapter_error_once(package_name: str, func_name: str, exc: Exception)
         return
     _toasted_adapter_errors.add(key)
     try:
-        _state.get_bridge().toast(f"Adapter error ({func_name}): {type(exc).__name__}")
+        _state.invoke_nowait("toast", f"Adapter error ({func_name}): {type(exc).__name__}")
     except Exception:
         pass
 
@@ -246,11 +247,11 @@ def _scan_tasks(root: Path) -> list[dict[str, Any]]:
     return tasks_out
 
 
-def reload_scope(scope: str, global_prefix: str = ".") -> str:
+def _reload_scope_sync(scope: str, global_prefix: str = ".") -> str:
     """Reload only one tab scope: `plugins`, `builtins`, `adapters`, `tasks`, or `all`."""
     norm = str(scope or "all").strip().lower()
     if norm == "all":
-        return reload_all(global_prefix)
+        return _reload_all_sync(global_prefix)
     root = Path(_state.get_root_dir())
 
     with _lock:
@@ -301,10 +302,10 @@ def reload_scope(scope: str, global_prefix: str = ".") -> str:
                 ensure_ascii=False,
             )
 
-    return reload_all(global_prefix)
+    return _reload_all_sync(global_prefix)
 
 
-def reload_all(global_prefix: str = ".") -> str:
+def _reload_all_sync(global_prefix: str = ".") -> str:
     root = Path(_state.get_root_dir())
 
     with _lock:
@@ -335,6 +336,14 @@ def reload_all(global_prefix: str = ".") -> str:
             },
             ensure_ascii=False,
         )
+
+
+async def reload_scope(scope: str, global_prefix: str = ".") -> str:
+    return await asyncio.to_thread(_reload_scope_sync, scope, global_prefix)
+
+
+async def reload_all(global_prefix: str = ".") -> str:
+    return await asyncio.to_thread(_reload_all_sync, global_prefix)
 
 
 def get_error_trace(module_id: str) -> str | None:
@@ -383,12 +392,12 @@ def get_context_class(package_name: str) -> type[Context]:
     return loaded[1]
 
 
-def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
+async def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
     read_only = ADAPTER_HOOK_READ_ONLY.get(func_name)
     if read_only is None:
         return None
     try:
-        loaded = _load_adapter_entry(package_name)
+        loaded = await asyncio.to_thread(_load_adapter_entry, package_name)
     except Exception as exc:
         _record_error(f"adapter:{package_name}", traceback.format_exc())
         _toast_adapter_error_once(package_name, func_name, exc)
@@ -414,7 +423,7 @@ def call_adapter(package_name: str, func_name: str, *args: Any) -> str | None:
     )
     try:
         with _state.use_scope(scope, clear_refs=True):
-            result = fn(*args)
+            result = await dispatcher._invoke_callable(fn, *args)
         if result is None:
             return None
         if isinstance(result, str):
@@ -464,10 +473,10 @@ def _load_task(task_id: str) -> ModuleType | None:
         return module
 
 
-def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json: str = "{}") -> str:
+async def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json: str = "{}") -> str:
     """Invoke `tasks/<task>.main(*args, **kwargs)` inside an isolated job CallScope."""
     try:
-        module = _load_task(task_id)
+        module = await asyncio.to_thread(_load_task, task_id)
     except Exception as exc:
         trace = traceback.format_exc()
         _record_error(f"task:{task_id}", trace)
@@ -495,7 +504,7 @@ def run_task(job_id: str, task_id: str, args_json: str = "[]", kwargs_json: str 
     )
     try:
         with _state.use_scope(scope, clear_refs=True):
-            dispatcher._invoke_handler(lambda _: fn(*args, **kwargs), None)
+            await dispatcher._invoke_callable(fn, *args, **kwargs)
         return json.dumps({"ok": True})
     except Exception as exc:
         trace = traceback.format_exc()

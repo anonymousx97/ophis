@@ -160,16 +160,21 @@ def build_index(global_prefix: str = ".") -> dict[str, Any]:
     return {"triggers": triggers, "events": events_out}
 
 
-def _invoke_handler(handler: Callable[..., Any], arg: Any) -> Any:
+async def _invoke_callable(handler: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run coroutine/awaitable handlers on the loop; auto-wrap sync callables via asyncio.to_thread."""
     if inspect.iscoroutinefunction(handler):
-        return asyncio.run(handler(arg))
-    result = handler(arg)
-    if inspect.iscoroutine(result):
-        return asyncio.run(result)
+        return await handler(*args, **kwargs)
+    result = await asyncio.to_thread(handler, *args, **kwargs)
+    if inspect.isawaitable(result):
+        return await result
     return result
 
 
-def dispatch_command(cmd_id: str, ctx_json: str) -> str:
+async def _invoke_handler(handler: Callable[..., Any], arg: Any) -> Any:
+    return await _invoke_callable(handler, arg)
+
+
+async def dispatch_command(cmd_id: str, ctx_json: str) -> str:
     with _lock:
         entry = _commands.get(cmd_id)
     if entry is None:
@@ -178,7 +183,7 @@ def dispatch_command(cmd_id: str, ctx_json: str) -> str:
     from . import loader
 
     meta = json.loads(ctx_json)
-    ctx_cls = loader.get_context_class(str(meta.get("package") or ""))
+    ctx_cls = await asyncio.to_thread(loader.get_context_class, str(meta.get("package") or ""))
     ctx = ctx_cls(meta=meta, module_id=entry.module_id)
     scope = _state.CallScope(
         owner_id=ctx.id,
@@ -191,7 +196,7 @@ def dispatch_command(cmd_id: str, ctx_json: str) -> str:
 
     try:
         with _state.use_scope(scope, clear_refs=True):
-            returned = _invoke_handler(entry.handler, ctx)
+            returned = await _invoke_handler(entry.handler, ctx)
         return json.dumps(
             {
                 "ok": True,
@@ -213,7 +218,7 @@ def _parse_event_payload(payload_json: str) -> Any:
         return payload_json
 
 
-def dispatch_event(package_name: str, event_name: str, payload_json: str) -> str:
+async def dispatch_event(package_name: str, event_name: str, payload_json: str) -> str:
     with _lock:
         targets = [
             e
@@ -239,7 +244,7 @@ def dispatch_event(package_name: str, event_name: str, payload_json: str) -> str
         )
         try:
             with _state.use_scope(scope, clear_refs=True):
-                _invoke_handler(entry.handler, event_obj)
+                await _invoke_handler(entry.handler, event_obj)
         except Exception as exc:
             errors.append(
                 {

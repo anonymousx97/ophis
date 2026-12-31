@@ -16,9 +16,6 @@ import java.io.BufferedInputStream
 import java.io.Closeable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.SynchronousQueue
-import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,16 +25,15 @@ import kotlin.coroutines.resume
 /**
  * Full-duplex multiplexed newline-delimited JSON RPC channel over an abstract Unix [LocalSocket].
  *
- * The reader thread never blocks on handler execution: incoming requests run on a bounded pool
- * and incoming responses complete pending futures, so arbitrarily nested re-entrant calls
- * (`p1 -> p2 -> p1 -> p2 -> p1`) cannot deadlock.
+ * The reader thread never blocks on handler execution: incoming requests run on a coroutine
+ * scope (`Dispatchers.IO`) and incoming responses complete pending futures, so arbitrarily
+ * nested re-entrant calls (`p1 -> p2 -> p1 -> p2 -> p1`) cannot deadlock or hit a thread cap.
  */
 internal class PyRpcChannel(
     private val socket: LocalSocket,
     private val threadPrefix: String,
-    private val onRequest: (method: String, args: JSONArray) -> Any?,
-    private val onClosed: () -> Unit = {},
-    private val onRequestSuspend: (suspend (method: String, args: JSONArray) -> Any?)? = null
+    private val onRequestSuspend: suspend (method: String, args: JSONArray) -> Any?,
+    private val onClosed: () -> Unit = {}
 ) : Closeable {
 
     companion object {
@@ -48,10 +44,6 @@ internal class PyRpcChannel(
             null -> JSONObject.NULL
             is Boolean, is Int, is Long, is Double, is Float, is String, is JSONObject, is JSONArray -> value
             else -> value.toString()
-        }
-
-        fun decodeArgList(arr: JSONArray): Array<Any?> = Array(arr.length()) { idx ->
-            if (arr.isNull(idx)) null else arr.get(idx)
         }
 
         fun optStringOrNull(arr: JSONArray, idx: Int): String? =
@@ -76,21 +68,7 @@ internal class PyRpcChannel(
     private val nextId = AtomicLong(1L)
     private val closed = AtomicBoolean(false)
     private val pending = ConcurrentHashMap<Long, CompletableFuture<JSONObject>>()
-    private val rpcScope: CoroutineScope? =
-        if (onRequestSuspend != null) CoroutineScope(SupervisorJob() + Dispatchers.IO) else null
-    private val workerPool: ThreadPoolExecutor? =
-        if (onRequestSuspend == null) {
-            ThreadPoolExecutor(
-                2,
-                24,
-                30L,
-                TimeUnit.SECONDS,
-                SynchronousQueue(),
-                backgroundThreadFactory("${threadPrefix}Work")
-            ).apply { allowCoreThreadTimeOut(true) }
-        } else {
-            null
-        }
+    private val rpcScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val readerThread = backgroundThreadFactory("${threadPrefix}Read").newThread {
         readLoop()
@@ -202,8 +180,7 @@ internal class PyRpcChannel(
             socket.close()
         } catch (_: Throwable) {
         }
-        rpcScope?.cancel()
-        workerPool?.shutdownNow()
+        rpcScope.cancel()
         try {
             onClosed()
         } catch (_: Throwable) {
@@ -241,39 +218,17 @@ internal class PyRpcChannel(
     }
 
     private fun dispatchIncoming(id: Long, method: String, args: JSONArray) {
-        val suspendHandler = onRequestSuspend
-        val scope = rpcScope
-        if (suspendHandler != null && scope != null) {
-            scope.launch {
-                if (closed.get()) return@launch
-                val response = try {
-                    okResponse(id, suspendHandler(method, args))
-                } catch (ce: CancellationException) {
-                    if (id > 0L && !closed.get()) writeResponse(id, failResponse(id, "paused"))
-                    throw ce
-                } catch (e: Throwable) {
-                    failResponse(id, e.message ?: e.javaClass.simpleName)
-                }
-                if (id > 0L && !closed.get()) writeResponse(id, response)
-            }
-            return
-        }
-        val pool = workerPool ?: return
-        val task = Runnable {
-            if (closed.get()) return@Runnable
+        rpcScope.launch {
+            if (closed.get()) return@launch
             val response = try {
-                okResponse(id, onRequest(method, args))
+                okResponse(id, onRequestSuspend(method, args))
+            } catch (ce: CancellationException) {
+                if (id > 0L && !closed.get()) writeResponse(id, failResponse(id, "paused"))
+                throw ce
             } catch (e: Throwable) {
                 failResponse(id, e.message ?: e.javaClass.simpleName)
             }
             if (id > 0L && !closed.get()) writeResponse(id, response)
-        }
-        try {
-            pool.execute(task)
-        } catch (_: RejectedExecutionException) {
-            if (id > 0L && !closed.get()) {
-                writeResponse(id, failResponse(id, "rpc_overloaded"))
-            }
         }
     }
 

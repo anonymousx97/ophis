@@ -355,19 +355,6 @@ internal class PythonWorkerClient(
             rpc = PyRpcChannel(
                 socket = clientSocket,
                 threadPrefix = "ReiPyC",
-                onRequest = { method, args ->
-                    when (method) {
-                        "hello", "log" -> handleControlRequest(method, args)
-                        "host" -> dispatcher.dispatch(
-                            PyRpcChannel.optString(args, 0, ""),
-                            args.optJSONArray(1) ?: JSONArray()
-                        )
-                        else -> null
-                    }
-                },
-                onClosed = {
-                    if (channel === rpc) handleWorkerDisconnect()
-                },
                 onRequestSuspend = { method, args ->
                     when (method) {
                         "hello", "log" -> handleControlRequest(method, args)
@@ -378,6 +365,9 @@ internal class PythonWorkerClient(
                         }
                         else -> null
                     }
+                },
+                onClosed = {
+                    if (channel === rpc) handleWorkerDisconnect()
                 }
             )
             serverSocket = server

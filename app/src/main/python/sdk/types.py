@@ -159,17 +159,17 @@ class Chat:
     def title(self) -> str | None:
         return self.key
 
-    def is_same(self) -> ContextMatch:
+    async def is_same(self) -> ContextMatch:
         if self._ctx is None:
             return ContextMatch.MISMATCH
-        return self._ctx.is_same_chat()
+        return await self._ctx.is_same_chat()
 
-    def screenshot_photo(self, quality: int = 80) -> str | None:
+    async def screenshot_photo(self, quality: int = 80) -> str | None:
         if self.photo_bounds is None or not self.photo_bounds.is_valid():
             return None
         from . import screen
 
-        return screen.screenshot(bounds=self.photo_bounds.to_dict(), quality=quality)
+        return await screen.screenshot(bounds=self.photo_bounds.to_dict(), quality=quality)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -265,15 +265,15 @@ class Message:
         next_idx = idx + 1
         return tokens[next_idx] if next_idx < len(tokens) else None
 
-    def reply(self, text: str, clear_input: bool = False, mark_done: bool = False, confirm: bool = True) -> Any:
+    async def reply(self, text: str, clear_input: bool = False, mark_done: bool = False, confirm: bool = True) -> Any:
         if self._ctx is None:
             raise AdapterError(action="reply", reason="message_not_bound")
-        return self._ctx.reply_to(self, text, clear_input=clear_input, mark_done=mark_done, confirm=confirm)
+        return await self._ctx.reply_to(self, text, clear_input=clear_input, mark_done=mark_done, confirm=confirm)
 
-    def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
+    async def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
         if self._ctx is None:
             raise ActionFailed(action="insert", reason="message_not_bound")
-        return self._ctx.insert(text, clear_input=clear_input, mark_done=mark_done)
+        return await self._ctx.insert(text, clear_input=clear_input, mark_done=mark_done)
 
     def to_reply_dict(self) -> dict[str, str]:
         if not self.text:

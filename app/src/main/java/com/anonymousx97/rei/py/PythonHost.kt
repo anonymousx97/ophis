@@ -196,6 +196,30 @@ internal class PythonHost(context: Context) {
      * Imports `sdk` (preferring editable `filesDir/python/sdk/` if present) and calls
      * `sdk.init(hostBridge, rootDir)`. Falls back to APK-bundled `sdk/` if custom edits fail.
      */
+    fun setLogSinkForRpc(pyCallback: PyObject?) {
+        logSink = if (pyCallback == null) {
+            null
+        } else {
+            { tag, msg, verbose ->
+                try {
+                    pyCallback.call(tag, msg, verbose)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    fun bootstrapSdkForRpc(bridge: Any, divergedSdkFiles: PyObject?): Boolean =
+        bootstrapSdk(bridge, divergedSdkFiles?.asList()?.mapNotNull { it?.toString() }.orEmpty())
+
+    fun reloadSdkForRpc(bridge: Any, divergedSdkFiles: PyObject?): Boolean =
+        reloadSdk(bridge, divergedSdkFiles?.asList()?.mapNotNull { it?.toString() }.orEmpty())
+
+    fun evalReplJson(code: String): String {
+        val (ok, text) = evalRepl(code)
+        return org.json.JSONObject().put("ok", ok).put("text", text).toString()
+    }
+
     fun bootstrapSdk(hostBridge: Any, divergedSdkFiles: List<String> = emptyList()): Boolean {
         if (!ensureStarted()) return false
         return synchronized(initLock) {

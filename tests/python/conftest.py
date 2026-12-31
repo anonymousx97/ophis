@@ -40,6 +40,22 @@ class FakeHostBridge:
     def _pop_or(self, method: str, default: str) -> str:
         return self.next_responses.pop(method, default)
 
+    @property
+    def paused_cache(self) -> bool:
+        return self.paused
+
+    async def is_paused(self) -> bool:
+        return self.paused
+
+    async def is_context_changed(self, session_id: str) -> bool:
+        return self.context_changed
+
+    def call_nowait(self, method: str, *args: Any) -> None:
+        getattr(self, method)(*args)
+
+    async def call(self, method: str, *args: Any, timeout_s: float = 120.0) -> Any:
+        return getattr(self, method)(*args)
+
     def isPaused(self) -> bool:
         return self.paused
 

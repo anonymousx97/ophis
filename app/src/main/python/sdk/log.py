@@ -25,7 +25,7 @@ LOGGER_NAME = "rei"
 class _HostBridgeLogHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         try:
-            bridge = _state.get_bridge()
+            _state.get_bridge()
         except Exception:
             return
         try:
@@ -40,7 +40,7 @@ class _HostBridgeLogHandler(logging.Handler):
             msg = f"{record.getMessage()} ({caller})" if record.levelno < logging.INFO or record.exc_info else record.getMessage()
             verbose = record.levelno < logging.INFO
             trace = "".join(traceback.format_exception(*record.exc_info)).rstrip() if record.exc_info else None
-            bridge.logRecord(str(tag)[:32], record.levelname, str(msg)[:2000], bool(verbose), trace)
+            _state.invoke_nowait("logRecord", str(tag)[:32], record.levelname, str(msg)[:2000], bool(verbose), trace)
         except Exception:
             pass
 

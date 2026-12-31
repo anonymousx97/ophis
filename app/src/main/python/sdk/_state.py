@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import inspect
 import json
 import threading
 import time
@@ -28,49 +30,131 @@ class CallScope:
 _bridge: Any = None
 _root_dir: str = ""
 _current_scope: ContextVar[CallScope] = ContextVar("rei_scope", default=CallScope())
-_pause_event = threading.Event()
+_loop: asyncio.AbstractEventLoop | None = None
+_pause_event: asyncio.Event | None = None
+_pause_event_loop: asyncio.AbstractEventLoop | None = None
+_paused_flag = False
 _pause_synced = False
+_thread_pause = threading.Event()
 
 
 def configure(bridge: Any, root_dir: str) -> None:
-    global _bridge, _root_dir, _pause_synced
+    global _bridge, _root_dir, _pause_synced, _paused_flag
     _bridge = bridge
     _root_dir = root_dir
-    _pause_event.clear()
+    _paused_flag = False
     _pause_synced = False
+    _thread_pause.clear()
+    _sync_async_pause_event(False)
+
+
+def set_loop(loop: asyncio.AbstractEventLoop | None) -> None:
+    global _loop, _pause_event, _pause_event_loop
+    _loop = loop
+    if loop is not None:
+        _pause_event = asyncio.Event()
+        _pause_event_loop = loop
+        if _paused_flag:
+            _pause_event.set()
+    else:
+        _pause_event = None
+        _pause_event_loop = None
+
+
+def _get_pause_event() -> asyncio.Event:
+    global _pause_event, _pause_event_loop
+    running = asyncio.get_running_loop()
+    if _pause_event is None or _pause_event_loop is not running:
+        _pause_event = asyncio.Event()
+        _pause_event_loop = running
+        if _paused_flag:
+            _pause_event.set()
+    return _pause_event
+
+
+def _sync_async_pause_event(paused: bool) -> None:
+    ev = _pause_event
+    ev_loop = _pause_event_loop
+    if ev is None or ev_loop is None:
+        return
+
+    def _apply() -> None:
+        if paused:
+            ev.set()
+        else:
+            ev.clear()
+
+    try:
+        running = asyncio.get_running_loop()
+    except RuntimeError:
+        running = None
+    if running is ev_loop:
+        _apply()
+    else:
+        try:
+            ev_loop.call_soon_threadsafe(_apply)
+        except RuntimeError:
+            pass
 
 
 def set_paused(paused: bool) -> None:
-    global _pause_synced
+    global _pause_synced, _paused_flag
     _pause_synced = True
-    if paused:
-        _pause_event.set()
+    _paused_flag = bool(paused)
+    if _paused_flag:
+        _thread_pause.set()
     else:
-        _pause_event.clear()
+        _thread_pause.clear()
+    _sync_async_pause_event(_paused_flag)
 
 
-def is_paused() -> bool:
-    if _pause_event.is_set():
+def is_paused_cached() -> bool:
+    """Non-blocking cached pause check safe for sync properties (updated on every set_paused frame)."""
+    if _paused_flag:
+        return True
+    bridge = _bridge
+    if bridge is not None and hasattr(bridge, "paused_cache"):
+        cached = bridge.paused_cache
+        if cached is not None:
+            return bool(cached)
+    return False
+
+
+async def is_paused() -> bool:
+    if _paused_flag:
         return True
     if _pause_synced:
         return False
-    return bool(get_bridge().isPaused())
+    bridge = get_bridge()
+    if hasattr(bridge, "is_paused"):
+        return bool(await bridge.is_paused())
+    res = bridge.isPaused()
+    if inspect.isawaitable(res):
+        return bool(await res)
+    return bool(res)
 
 
-def wait_for_pause(timeout_s: float, slice_s: float = 0.1) -> bool:
-    """Block for `timeout_s` or return True immediately when paused (0 Hz polling when synced)."""
+async def wait_for_pause(timeout_s: float, slice_s: float = 0.1) -> bool:
+    """Suspend for `timeout_s` at 0% CPU or return True immediately when paused."""
     if timeout_s <= 0:
-        return is_paused()
+        return await is_paused()
     if _pause_synced:
-        return _pause_event.wait(timeout_s)
+        ev = _get_pause_event()
+        if ev.is_set():
+            return True
+        try:
+            await asyncio.wait_for(ev.wait(), timeout=timeout_s)
+            return True
+        except asyncio.TimeoutError:
+            return ev.is_set()
     remaining = timeout_s
     while remaining > 0:
-        if is_paused():
+        if await is_paused():
             return True
         chunk = min(remaining, slice_s)
-        time.sleep(chunk)
+        await asyncio.sleep(chunk)
         remaining -= chunk
-    return is_paused()
+    return await is_paused()
 
 
 def get_bridge() -> Any:
@@ -87,6 +171,15 @@ def get_scope() -> CallScope:
     return _current_scope.get()
 
 
+def invoke_nowait(method_name: str, *args: Any) -> None:
+    """Fire-and-forget bridge call (safe from sync, async, and worker threads)."""
+    bridge = get_bridge()
+    if hasattr(bridge, "call_nowait"):
+        bridge.call_nowait(method_name, *args)
+        return
+    getattr(bridge, method_name)(*args)
+
+
 @contextmanager
 def use_scope(scope: CallScope, *, clear_refs: bool = False) -> Iterator[CallScope]:
     token = _current_scope.set(scope)
@@ -96,7 +189,7 @@ def use_scope(scope: CallScope, *, clear_refs: bool = False) -> Iterator[CallSco
         _current_scope.reset(token)
         if clear_refs:
             try:
-                get_bridge().clearRefs(scope.owner_id)
+                invoke_nowait("clearRefs", scope.owner_id)
             except Exception:
                 pass
 
@@ -121,9 +214,13 @@ def format_error_json(
     return json.dumps(payload, ensure_ascii=False)
 
 
-def call_raw(method_name: str, *args: Any, action: str = "") -> dict[str, Any]:
+async def call_raw(method_name: str, *args: Any, action: str = "") -> dict[str, Any]:
     bridge = get_bridge()
-    raw = getattr(bridge, method_name)(*args)
+    if hasattr(bridge, "call") and callable(bridge.call):
+        raw = await bridge.call(method_name, *args)
+    else:
+        res = getattr(bridge, method_name)(*args)
+        raw = await res if inspect.isawaitable(res) else res
     if raw is None:
         return {"ok": False, "code": "action_failed", "reason": "empty_response"}
     if isinstance(raw, dict):
@@ -131,19 +228,18 @@ def call_raw(method_name: str, *args: Any, action: str = "") -> dict[str, Any]:
     return json.loads(raw)
 
 
-def invoke(
+async def invoke(
     method_name: str,
     *args: Any,
     action: str = "",
     check_paused: bool = False,
 ) -> Any:
-    """Single bridge invocation path: checks pause when requested and always raises SdkError."""
-    bridge = get_bridge()
+    """Single async bridge invocation path: checks pause when requested and always raises SdkError."""
     scope = get_scope()
     act = action or method_name
-    if check_paused and is_paused():
+    if check_paused and await is_paused():
         raise ServicePaused(action=act, cmd=scope.cmd, chat=scope.chat)
-    payload = call_raw(method_name, *args, action=act)
+    payload = await call_raw(method_name, *args, action=act)
     if payload.get("ok"):
         return payload.get("data")
     raise_for_error(

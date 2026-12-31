@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import inspect
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from . import _state, notifications, screen
@@ -20,12 +21,18 @@ class _WorkingGuard:
         if self._stopped:
             return
         self._stopped = True
-        _state.get_bridge().ctxStopWorking(self._session_id)
+        _state.invoke_nowait("ctxStopWorking", self._session_id)
 
     def __enter__(self) -> _WorkingGuard:
         return self
 
     def __exit__(self, *_exc: object) -> None:
+        self()
+
+    async def __aenter__(self) -> _WorkingGuard:
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
         self()
 
 
@@ -34,8 +41,8 @@ class NotifyHandle:
         self.id = notif_id
         self._ctx = ctx
 
-    def edit(self, text: str, clear_input: bool = False, mark_done: bool = False) -> NotifyHandle:
-        self._ctx.notify_context_changed(text, clear_input=clear_input, mark_done=mark_done, edit_id=self.id)
+    async def edit(self, text: str, clear_input: bool = False, mark_done: bool = False) -> NotifyHandle:
+        await self._ctx.notify_context_changed(text, clear_input=clear_input, mark_done=mark_done, edit_id=self.id)
         return self
 
     def __str__(self) -> str:
@@ -95,11 +102,14 @@ class Context:
 
     @property
     def paused(self) -> bool:
-        return _state.is_paused()
+        return _state.is_paused_cached()
 
-    @property
-    def context_changed(self) -> bool:
-        return bool(_state.get_bridge().isContextChanged(self.id))
+    async def is_context_changed(self) -> bool:
+        bridge = _state.get_bridge()
+        if hasattr(bridge, "is_context_changed"):
+            return bool(await bridge.is_context_changed(self.id))
+        res = bridge.isContextChanged(self.id)
+        return bool(await res if inspect.isawaitable(res) else res)
 
     @property
     def text(self) -> str:
@@ -144,7 +154,7 @@ class Context:
     def task_id(self) -> str:
         return f"{self.chat.key or self.package}-{self.id}"
 
-    def invoke(
+    async def invoke(
         self,
         method_name: str,
         *args: Any,
@@ -153,11 +163,11 @@ class Context:
         check_paused: bool = True,
         check_context: bool = False,
     ) -> Any:
-        """Centralized bridge invocation for Context methods; always raises SdkError on failure."""
+        """Centralized async bridge invocation for Context methods; always raises SdkError on failure."""
         act = action or method_name
-        if check_context and self.context_changed:
+        if check_context and await self.is_context_changed():
             raise ContextMismatch(action=act, cmd=self.cmd, chat=self.chat, reason="context_changed")
-        result = _state.invoke(method_name, *args, action=act, check_paused=check_paused)
+        result = await _state.invoke(method_name, *args, action=act, check_paused=check_paused)
         if mutates:
             self._acted = True
         return result
@@ -183,8 +193,8 @@ class Context:
         }
         return json.dumps(data, indent=2, ensure_ascii=False, default=str)
 
-    def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
-        return self.invoke(
+    async def insert(self, text: str, clear_input: bool = False, mark_done: bool = False) -> Any:
+        return await self.invoke(
             "ctxInsert",
             self._module_id,
             self.id,
@@ -195,7 +205,7 @@ class Context:
             mutates=True,
         )
 
-    def send(
+    async def send(
         self,
         text: str,
         clear_input: bool = False,
@@ -204,7 +214,7 @@ class Context:
         confirm: bool = True,
     ) -> Any:
         reply_json = _encode_reply(reply)
-        return self.invoke(
+        return await self.invoke(
             "ctxSend",
             self._module_id,
             self.id,
@@ -222,7 +232,7 @@ class Context:
             dict.fromkeys(p for raw in (self.cmd, self.app_name, self.chat.key) if (p := str(raw or "").strip()))
         )
 
-    def notify(
+    async def notify(
         self,
         body: str,
         *,
@@ -238,7 +248,7 @@ class Context:
         notif_id: notifications.NotificationHandle | int | None = None,
     ) -> notifications.NotificationHandle:
         """Show a notification with title auto-filled from trigger/cmd, app name, and window title."""
-        return notifications.show_notification(
+        return await notifications.show_notification(
             title=self._build_notify_title(),
             body=str(body),
             sub_text=sub_text,
@@ -253,7 +263,7 @@ class Context:
             notif_id=notif_id,
         )
 
-    def notify_context_changed(
+    async def notify_context_changed(
         self,
         text: str,
         clear_input: bool = False,
@@ -262,7 +272,7 @@ class Context:
     ) -> NotifyHandle:
         """Save RAM-only text to a deferred Insert/Copy notification marked as chat changed."""
         raw_edit = edit_id.id if isinstance(edit_id, NotifyHandle) else edit_id
-        notif_id = self.invoke(
+        notif_id = await self.invoke(
             "ctxNotify",
             self._module_id,
             self.id,
@@ -283,12 +293,12 @@ class Context:
             )
         return NotifyHandle(str(notif_id), self)
 
-    def clear_input(self) -> bool:
-        return bool(self.invoke("ctxClearInput", self._module_id, self.id, action="clear_input", mutates=True))
+    async def clear_input(self) -> bool:
+        return bool(await self.invoke("ctxClearInput", self._module_id, self.id, action="clear_input", mutates=True))
 
-    def set_text(self, text: str, undo_text: str | None = None) -> bool:
+    async def set_text(self, text: str, undo_text: str | None = None) -> bool:
         return bool(
-            self.invoke(
+            await self.invoke(
                 "ctxSetText",
                 self._module_id,
                 self.id,
@@ -299,9 +309,9 @@ class Context:
             )
         )
 
-    def paste(self, keep_prefix: str = "", undo_text: str | None = None) -> bool:
+    async def paste(self, keep_prefix: str = "", undo_text: str | None = None) -> bool:
         return bool(
-            self.invoke(
+            await self.invoke(
                 "ctxPaste",
                 self._module_id,
                 self.id,
@@ -312,9 +322,9 @@ class Context:
             )
         )
 
-    def undo(self, current_text: str = "") -> bool:
+    async def undo(self, current_text: str = "") -> bool:
         return bool(
-            self.invoke(
+            await self.invoke(
                 "ctxUndo",
                 self._module_id,
                 self.id,
@@ -324,8 +334,8 @@ class Context:
             )
         )
 
-    def fg(self, preceding_text: str = "") -> Any:
-        return self.invoke(
+    async def fg(self, preceding_text: str = "") -> Any:
+        return await self.invoke(
             "ctxFg",
             self._module_id,
             self.id,
@@ -335,14 +345,14 @@ class Context:
         )
 
     def working(self, label: str = "Working…") -> _WorkingGuard:
-        _state.get_bridge().ctxWorking(self.id, str(label))
+        _state.invoke_nowait("ctxWorking", self.id, str(label))
         return _WorkingGuard(self.id)
 
     def stop_working(self) -> None:
-        _state.get_bridge().ctxStopWorking(self.id)
+        _state.invoke_nowait("ctxStopWorking", self.id)
 
-    def is_same_chat(self) -> ContextMatch:
-        raw = self.invoke(
+    async def is_same_chat(self) -> ContextMatch:
+        raw = await self.invoke(
             "ctxIsSameChat",
             self._module_id,
             self.id,
@@ -351,7 +361,7 @@ class Context:
         )
         return ContextMatch.from_raw(raw)
 
-    def snapshot(
+    async def snapshot(
         self,
         raw: bool = False,
         tree: bool = False,
@@ -359,7 +369,7 @@ class Context:
         max_depth: int = 40,
         include_ref: bool = True,
     ) -> screen.Snapshot:
-        return screen.snapshot(
+        return await screen.snapshot(
             raw=raw,
             tree=tree,
             max_nodes=max_nodes,
@@ -382,10 +392,10 @@ class Context:
             reason=reason,
         )
 
-    def read_messages(self, snap: screen.Snapshot | None = None) -> list[Message]:
+    async def read_messages(self, snap: screen.Snapshot | None = None) -> list[Message]:
         raise self._no_adapter("read_messages")
 
-    def scroll(self, steps: int = 3, direction: str = "backward") -> Iterator[screen.Snapshot]:
+    def scroll(self, steps: int = 3, direction: str = "backward") -> AsyncIterator[screen.Snapshot]:
         raise self._no_adapter("scroll")
 
     def find_messages(
@@ -397,14 +407,16 @@ class Context:
         scroll: bool = True,
         regex: bool = False,
         budget_ms: int | None = None,
-    ) -> Iterator[Message]:
+    ) -> AsyncIterator[Message]:
         raise self._no_adapter("find_messages")
 
-    def find_message(self, query: str | None = None, **kwargs: Any) -> Message | None:
+    async def find_message(self, query: str | None = None, **kwargs: Any) -> Message | None:
         kwargs["limit"] = 1
-        return next(self.find_messages(query, **kwargs), None)
+        async for msg in self.find_messages(query, **kwargs):
+            return msg
+        return None
 
-    def reply_to(
+    async def reply_to(
         self,
         message: Message,
         text: str,

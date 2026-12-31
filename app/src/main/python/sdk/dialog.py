@@ -18,7 +18,7 @@ class DialogButton:
     primary: bool = False
 
 
-def show_dialog(
+async def show_dialog(
     title: str,
     body: str = "",
     *,
@@ -74,7 +74,7 @@ def show_dialog(
     if norm_via in ("ime", "overlay"):
         spec["via"] = norm_via
     scope = _state.get_scope()
-    choice = _state.invoke(
+    choice = await _state.invoke(
         "showDialog",
         scope.module_id,
         json.dumps(spec, ensure_ascii=False),
@@ -124,7 +124,7 @@ def format_reply_details(reply: dict[str, Any] | str | None) -> str | None:
     return f"Replying to {sender}: {snippet[:120]}" if sender else f"Replying to: {snippet[:120]}"
 
 
-def default_confirm_send(
+async def default_confirm_send(
     trigger: str,
     text: str,
     chat_label: str,
@@ -134,7 +134,7 @@ def default_confirm_send(
     timeout_ms: int = 30_000,
 ) -> str:
     """Shared send confirmation prompt used by default and app adapters."""
-    raw = show_dialog(
+    raw = await show_dialog(
         title=trigger,
         subtitle=chat_label or default_subtitle,
         body=text,
