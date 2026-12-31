@@ -159,20 +159,47 @@ android {
     }
 }
 
-val bundlePythonSources = tasks.register<org.gradle.api.tasks.bundling.Zip>("bundlePythonSources") {
-    archiveFileName.set("rei_bundled_py.zip")
-    destinationDirectory.set(layout.buildDirectory.dir("generated/bundled_py"))
-    from("src/main/python") {
-        include("sdk/*.py", "builtins/*.py", "adapters/*.py")
-        exclude("**/__pycache__/**", "**/*.pyc")
+abstract class BundlePythonSourcesTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.InputDirectory
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    abstract val pythonDir: org.gradle.api.file.DirectoryProperty
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outputDir: org.gradle.api.file.DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun bundle() {
+        val srcRoot = pythonDir.get().asFile
+        val outRoot = outputDir.get().asFile
+        outRoot.mkdirs()
+        val outZip = java.io.File(outRoot, "rei_bundled_py.zip")
+        java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(outZip))).use { zos ->
+            for (sub in listOf("sdk", "builtins", "adapters")) {
+                val dir = java.io.File(srcRoot, sub)
+                if (!dir.isDirectory) continue
+                val files = dir.listFiles().orEmpty()
+                    .filter { it.isFile && it.extension == "py" }
+                    .sortedBy { it.name }
+                for (file in files) {
+                    val entry = java.util.zip.ZipEntry("$sub/${file.name}").apply { time = 0L }
+                    zos.putNextEntry(entry)
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+        }
     }
 }
 
 androidComponents {
     onVariants { variant ->
+        val taskName = "bundlePythonSources${variant.name.replaceFirstChar { it.uppercase() }}"
+        val bundleTask = tasks.register<BundlePythonSourcesTask>(taskName) {
+            pythonDir.set(layout.projectDirectory.dir("src/main/python"))
+        }
         variant.sources.resources?.addGeneratedSourceDirectory(
-            bundlePythonSources,
-            org.gradle.api.tasks.bundling.Zip::getDestinationDirectory
+            bundleTask,
+            BundlePythonSourcesTask::outputDir
         )
     }
 }
