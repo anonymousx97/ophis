@@ -117,7 +117,7 @@ def test_now_img_uses_non_sticker_mime_and_commit_media(fake_bridge, tmp_path: P
         )
         fake_bridge.next_responses["memRenderCard"] = fake_bridge._ok({"mem_id": "card-1", "size": 12345})
         fake_bridge.next_responses["imeCommitMedia"] = fake_bridge._ok(
-            {"committed": True, "accepted_mimes": ["image/png"]}
+            {"committed": True, "accepted_mimes": ["image/jpeg"]}
         )
         out = json.loads(
             await dispatcher.dispatch_command(
@@ -136,9 +136,11 @@ def test_now_img_uses_non_sticker_mime_and_commit_media(fake_bridge, tmp_path: P
         )
         assert out["ok"] is True
         render_spec = next(json.loads(c[1][1]) for c in fake_bridge.calls if c[0] == "memRenderCard")
-        assert render_spec["format"] == "png"
-        assert render_spec["mime_type"] == "image/png"
-        assert any(c[0] == "imeCommitMedia" and c[1][2] == "image/png" for c in fake_bridge.calls)
+        assert render_spec["format"] == "jpeg"
+        assert render_spec["mime_type"] == "image/jpeg"
+        assert render_spec["display_name"] == "now_playing.jpg"
+        assert render_spec["radius"] == 0
+        assert any(c[0] == "imeCommitMedia" and c[1][2] == "image/jpeg" for c in fake_bridge.calls)
 
         # Render failure must not raise UnboundLocalError inside except SdkError.
         fake_bridge.calls.clear()

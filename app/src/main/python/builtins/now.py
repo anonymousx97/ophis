@@ -224,14 +224,14 @@ class Track:
 
     async def render_card(self, *, as_image: bool) -> tuple[dict, str]:
         if as_image:
-            fmt, mime_type, display_name, max_bytes = "png", "image/png", "now_playing.png", 0
+            fmt, mime_type, display_name, radius, max_bytes = "jpeg", "image/jpeg", "now_playing.jpg", 0, 0
         else:
-            fmt, mime_type, display_name, max_bytes = "webp", "image/webp.wasticker", "now_playing.webp", 95_000
+            fmt, mime_type, display_name, radius, max_bytes = "webp", "image/webp.wasticker", "now_playing.webp", 56, 95_000
         card = await sdk.mem.render_layers(
             self.build_layers(),
             width=SIZE,
             height=SIZE,
-            radius=56,
+            radius=radius,
             bg="dominant_dark",
             dominant_from=self.art_mem_id,
             format=fmt,
