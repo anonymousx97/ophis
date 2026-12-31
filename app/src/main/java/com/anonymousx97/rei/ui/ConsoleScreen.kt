@@ -58,7 +58,47 @@ private val ERROR_LINE_REGEX = Regex(
     RegexOption.IGNORE_CASE
 )
 
+private val LOG_BADGE_REGEX = Regex(
+    """\[(bundled|custom|user|diverged|disabled|rejected|fallback|shadowed)]|Trigger \[[^\]]+](?: \.\.\. \[[^\]]+])?:|\b(builtins|user):"""
+)
+
 private fun isErrorLogLine(line: String): Boolean = ERROR_LINE_REGEX.containsMatchIn(line)
+
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendStyledLogLine(
+    line: String,
+    isError: Boolean,
+    errorColor: androidx.compose.ui.graphics.Color,
+    normalColor: androidx.compose.ui.graphics.Color,
+    primaryColor: androidx.compose.ui.graphics.Color,
+    tertiaryColor: androidx.compose.ui.graphics.Color,
+    mutedColor: androidx.compose.ui.graphics.Color
+) {
+    if (isError) {
+        withStyle(SpanStyle(color = errorColor)) { append(line) }
+        return
+    }
+    var cursor = 0
+    for (match in LOG_BADGE_REGEX.findAll(line)) {
+        val start = match.range.first
+        val end = match.range.last + 1
+        if (start > cursor) {
+            withStyle(SpanStyle(color = normalColor)) { append(line.substring(cursor, start)) }
+        }
+        val token = match.value
+        val style = when (match.groupValues[1]) {
+            "rejected" -> SpanStyle(color = errorColor, fontWeight = FontWeight.Bold)
+            "diverged", "fallback", "shadowed" -> SpanStyle(color = tertiaryColor, fontWeight = FontWeight.Bold)
+            "disabled" -> SpanStyle(color = mutedColor, fontWeight = FontWeight.Bold)
+            "bundled", "custom", "user" -> SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)
+            else -> SpanStyle(color = normalColor, fontWeight = FontWeight.Bold)
+        }
+        withStyle(style) { append(token) }
+        cursor = end
+    }
+    if (cursor < line.length) {
+        withStyle(SpanStyle(color = normalColor)) { append(line.substring(cursor)) }
+    }
+}
 
 private fun filterLogLines(raw: String, activeFilters: Set<String>): List<String> {
     if (raw.isEmpty()) return emptyList()
@@ -119,13 +159,22 @@ internal fun ConsoleScreen(
     val filteredLines = remember(logText, activeFilters) { filterLogLines(logText, activeFilters) }
     val errorColor = MaterialTheme.colorScheme.error
     val normalColor = MaterialTheme.colorScheme.onSurface
-    val coloredLogs = remember(filteredLines, errorColor, normalColor) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val coloredLogs = remember(filteredLines, errorColor, normalColor, primaryColor, tertiaryColor, mutedColor) {
         buildAnnotatedString {
             filteredLines.forEachIndexed { idx, line ->
                 if (idx > 0) append('\n')
-                withStyle(SpanStyle(color = if (isErrorLogLine(line)) errorColor else normalColor)) {
-                    append(line)
-                }
+                appendStyledLogLine(
+                    line = line,
+                    isError = isErrorLogLine(line),
+                    errorColor = errorColor,
+                    normalColor = normalColor,
+                    primaryColor = primaryColor,
+                    tertiaryColor = tertiaryColor,
+                    mutedColor = mutedColor
+                )
             }
         }
     }

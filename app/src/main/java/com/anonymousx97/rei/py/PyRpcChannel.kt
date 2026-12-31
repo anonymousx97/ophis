@@ -8,8 +8,8 @@ import java.io.BufferedInputStream
 import java.io.Closeable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -68,10 +68,10 @@ internal class PyRpcChannel(
     private val pending = ConcurrentHashMap<Long, CompletableFuture<JSONObject>>()
     private val workerPool = ThreadPoolExecutor(
         2,
-        12,
+        24,
         30L,
         TimeUnit.SECONDS,
-        LinkedBlockingQueue(64),
+        SynchronousQueue(),
         backgroundThreadFactory("${threadPrefix}Work")
     ).apply { allowCoreThreadTimeOut(true) }
 

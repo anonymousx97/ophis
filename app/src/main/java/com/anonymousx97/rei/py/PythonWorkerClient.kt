@@ -229,6 +229,9 @@ internal class PythonWorkerClient(
 
     private fun callWorkerStr(method: String, args: JSONArray, trackActive: Boolean = false): String? {
         val ch = ensureConnected() ?: return null
+        if (!sdkReady && method != "bootstrap_sdk" && method != "reload_sdk") {
+            return HostBridge.errJson("worker_respawned", "worker_not_bootstrapped")
+        }
         if (trackActive) activeCalls.incrementAndGet()
         return try {
             val res = ch.call(method, args)

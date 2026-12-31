@@ -520,6 +520,24 @@ class ReiApp : Application() {
         }
         deviceController = DeviceController(this)
         moduleRuntime.onTasksReloaded = { tasks -> taskScheduler.reconcileDeclaredTasks(tasks) }
+        moduleRuntime.onWorkerRespawn = {
+            if (securityGuard.isPaused()) {
+                false
+            } else {
+                val cmdMgr = CommandManager(this)
+                val sync = moduleRuntime.store.syncDefaultsOnAppUpdate()
+                val divergedSdk = com.anonymousx97.rei.module.logBundledSyncResult(sync)
+                val ok = pythonHost.bootstrapSdk(divergedSdk)
+                if (ok) {
+                    moduleRuntime.reloadAll(
+                        cmdMgr.getTriggerPrefixes(),
+                        cmdMgr.getClosingTrigger(),
+                        divergedFiles = sync.diverged
+                    )
+                }
+                ok
+            }
+        }
         backendExecutor.execute {
             BackupIo.cleanupTempDir(noBackupFilesDir)
             taskScheduler.warmIndex()

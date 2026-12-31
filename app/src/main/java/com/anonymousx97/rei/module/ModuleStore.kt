@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.zip.ZipInputStream
 
 sealed class ModuleInstallResult {
     data class Success(val config: ModuleConfig) : ModuleInstallResult()
@@ -152,7 +153,7 @@ class ModuleStore(val pythonRoot: File) {
         for ((dirName, dir, mapping) in groups) {
             for ((fileName, resourcePath) in mapping) {
                 val relKey = "$dirName/$fileName"
-                val apkBytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
+                val apkBytes = readBundledBytes(resourcePath)
                 if (apkBytes == null) {
                     missingResources.add(relKey)
                     continue
@@ -211,8 +212,7 @@ class ModuleStore(val pythonRoot: File) {
 
     internal fun computeApkBundledHash(relPath: String): String? {
         val resourcePath = bundledResourceMap()[relPath] ?: return null
-        val bytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
-            ?: return null
+        val bytes = readBundledBytes(resourcePath) ?: return null
         return sha256Hex(bytes)
     }
 
@@ -444,9 +444,24 @@ class ModuleStore(val pythonRoot: File) {
         }
     }
 
+    private fun readBundledBytes(resourcePath: String): ByteArray? {
+        ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { return it.readBytes() }
+        val entryName = resourcePath.removePrefix("/")
+        val zipStream = ModuleStore::class.java.getResourceAsStream("/rei_bundled_py.zip") ?: return null
+        return zipStream.use { stream ->
+            ZipInputStream(stream).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    if (entry.name == entryName) return@use zis.readBytes()
+                    zis.closeEntry()
+                }
+                null
+            }
+        }
+    }
+
     private fun resetFileFromResourceLocked(dir: File, fileName: String, resourcePath: String): Boolean {
-        val bytes = ModuleStore::class.java.getResourceAsStream(resourcePath)?.use { it.readBytes() }
-            ?: return false
+        val bytes = readBundledBytes(resourcePath) ?: return false
         return writeTextConfined(dir, File(dir, fileName), bytes) == null
     }
 

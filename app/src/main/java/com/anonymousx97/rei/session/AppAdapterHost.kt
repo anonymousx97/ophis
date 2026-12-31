@@ -122,7 +122,18 @@ internal class AppAdapterHost(
             logAdapterErrorIfAny(pkg, "click_send")
             return false to "no_send_adapter"
         }
-        return if (result == "sent") true to null else false to result
+        val trimmed = result.trim()
+        if (trimmed == "sent") return true to null
+        if (trimmed.startsWith("{")) {
+            val code = try {
+                val obj = org.json.JSONObject(trimmed)
+                obj.optString("code", "").ifBlank { obj.optString("reason", "send_click_failed") }
+            } catch (_: Exception) {
+                "send_click_failed"
+            }
+            return false to code
+        }
+        return false to trimmed
     }
 
     private fun logAdapterErrorIfAny(pkg: String, fn: String) {

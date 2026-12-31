@@ -310,10 +310,16 @@ internal class SessionSendOps(
                 true to null
             } else {
                 val failReason = reason ?: "send_click_failed"
-                ctx.deferSendNotification(effectiveSession, finalOutput, failReason)
-                if (markDone) ctx.markLiveSessionDone(sessionId, live)
-                ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, failReason))
-                false to failReason
+                if (failReason == "paused" || failReason == "worker_died" || failReason == "service_disconnected") {
+                    if (markDone) ctx.markLiveSessionDone(sessionId, live)
+                    ctx.showToast(ctx.service.getString(R.string.toast_session_paused))
+                    false to "paused"
+                } else {
+                    ctx.deferSendNotification(effectiveSession, finalOutput, failReason)
+                    if (markDone) ctx.markLiveSessionDone(sessionId, live)
+                    ctx.showToast(ctx.service.getString(R.string.toast_send_failed_reason, failReason))
+                    false to failReason
+                }
             }
         }
     }

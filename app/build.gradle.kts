@@ -159,6 +159,24 @@ android {
     }
 }
 
+val bundlePythonSources = tasks.register<org.gradle.api.tasks.bundling.Zip>("bundlePythonSources") {
+    archiveFileName.set("rei_bundled_py.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/bundled_py"))
+    from("src/main/python") {
+        include("sdk/*.py", "builtins/*.py", "adapters/*.py")
+        exclude("**/__pycache__/**", "**/*.pyc")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.resources?.addGeneratedSourceDirectory(
+            bundlePythonSources,
+            org.gradle.api.tasks.bundling.Zip::getDestinationDirectory
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

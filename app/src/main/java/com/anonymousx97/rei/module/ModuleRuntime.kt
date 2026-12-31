@@ -123,6 +123,7 @@ internal class ModuleRuntime(
     @Volatile
     private var cacheInitialized = false
     var onTasksReloaded: ((org.json.JSONArray) -> Unit)? = null
+    var onWorkerRespawn: (() -> Boolean)? = null
 
     fun isBuiltinModule(moduleId: String): Boolean = store.isBuiltinId(moduleId)
 
@@ -607,7 +608,8 @@ internal class ModuleRuntime(
     fun executeCommand(
         cmdId: String,
         moduleId: String,
-        ctxJson: String
+        ctxJson: String,
+        allowRespawnRetry: Boolean = true
     ): ModuleCommandResult {
         if (securityGuard.isPaused()) return ModuleCommandResult.Blocked
         val raw = pythonHost.dispatchCommand(cmdId, ctxJson)
@@ -638,6 +640,19 @@ internal class ModuleRuntime(
                 }
                 if (code == HostBridge.CODE_PAUSED || code == HostBridge.CODE_SERVICE_DISCONNECTED || code == "worker_died") {
                     // Host pause / worker kill / disconnect is not a plugin bug; never auto-pause.
+                    return ModuleCommandResult.Blocked
+                }
+                if (allowRespawnRetry && (code == "worker_respawned" || code == "missing_command")) {
+                    val cmdName = cachedTriggers.firstOrNull { it.cmdId == cmdId }?.commandName
+                    if (onWorkerRespawn?.invoke() == true) {
+                        val refreshed = cachedTriggers.firstOrNull {
+                            it.moduleId == moduleId && (cmdName == null || it.commandName == cmdName)
+                        }
+                        if (refreshed != null) {
+                            LogBuffer.log("Python", "worker respawned -> reloaded and retrying mod=$moduleId cmd=${refreshed.commandName}")
+                            return executeCommand(refreshed.cmdId, moduleId, ctxJson, allowRespawnRetry = false)
+                        }
+                    }
                     return ModuleCommandResult.Blocked
                 }
                 val errType = obj.optNonNullString("err_type")
@@ -788,11 +803,11 @@ internal class ModuleRuntime(
                     else -> userLoaded.add(file)
                 }
             }
-            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (bundled): ${bundled.joinToString(", ")}")
-            if (divergedLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (diverged): ${divergedLoaded.joinToString(", ")}")
-            if (userLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (user): ${userLoaded.joinToString(", ")}")
-            if (disabled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (disabled): ${disabled.joinToString(", ")}")
-            if (rejected.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey (rejected): ${rejected.joinToString(", ")}")
+            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [bundled]: ${bundled.joinToString(", ")}")
+            if (divergedLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [diverged]: ${divergedLoaded.joinToString(", ")}")
+            if (userLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [user]: ${userLoaded.joinToString(", ")}")
+            if (disabled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [disabled]: ${disabled.joinToString(", ")}")
+            if (rejected.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [rejected]: ${rejected.joinToString(", ")}")
         }
         obj.optJSONArray("adapters")?.let { arr ->
             val bundled = ArrayList<String>()
@@ -809,9 +824,9 @@ internal class ModuleRuntime(
                     else -> user.add(file)
                 }
             }
-            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (bundled): ${bundled.joinToString(", ")}")
-            if (divergedAdapters.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (diverged): ${divergedAdapters.joinToString(", ")}")
-            if (user.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters (user): ${user.joinToString(", ")}")
+            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [bundled]: ${bundled.joinToString(", ")}")
+            if (divergedAdapters.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [diverged]: ${divergedAdapters.joinToString(", ")}")
+            if (user.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [user]: ${user.joinToString(", ")}")
         }
         obj.optJSONArray("tasks")?.let { arr ->
             val tasks = ArrayList<String>()
@@ -820,7 +835,7 @@ internal class ModuleRuntime(
                 val file = item.optString("file", "")
                 if (file.isNotEmpty()) tasks.add(file)
             }
-            if (tasks.isNotEmpty()) LogBuffer.logVerbose("Modules", "tasks (user): ${tasks.joinToString(", ")}")
+            if (tasks.isNotEmpty()) LogBuffer.logVerbose("Modules", "tasks [user]: ${tasks.joinToString(", ")}")
         }
     }
 
