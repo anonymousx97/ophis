@@ -121,6 +121,9 @@ class RemoteHostBridge internal constructor(private val channel: PyRpcChannel) {
 
     fun toast(message: String) = callNoWait("toast", message)
 
+    fun logRecord(tag: String, level: String, message: String, verbose: Boolean, trace: String?) =
+        callNoWait("logRecord", tag, level, message, verbose, trace)
+
     fun storageList(path: String): String = callStr("storageList", path)
 
     fun storageResolve(path: String): String = callStr("storageResolve", path)

@@ -88,6 +88,7 @@ class ModuleStore(val pythonRoot: File) {
             "errors.py",
             "jobs.py",
             "loader.py",
+            "log.py",
             "media.py",
             "notifications.py",
             "screen.py",

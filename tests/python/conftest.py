@@ -134,6 +134,9 @@ class FakeHostBridge:
     def toast(self, message: str) -> None:
         self.calls.append(("toast", (message,)))
 
+    def logRecord(self, tag: str, level: str, message: str, verbose: bool, trace: Any) -> None:
+        self.calls.append(("logRecord", (tag, level, message, verbose, trace)))
+
     def storageList(self, path: str) -> str:
         return self._pop_or("storageList", self._ok([]))
 

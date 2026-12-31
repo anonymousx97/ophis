@@ -422,6 +422,15 @@ class HostBridge internal constructor(
         sessionActionsProvider().toast(message.take(MAX_TOAST_CHARS))
     }
 
+    fun logRecord(tag: String, level: String, message: String, verbose: Boolean, trace: String?) {
+        val safeTag = tag.trim().ifEmpty { "Py" }.take(32)
+        val safeLevel = level.trim().uppercase().ifEmpty { "INFO" }
+        val safeMsg = message.take(2_000)
+        val formatted = if (safeLevel == "INFO") safeMsg else "$safeLevel: $safeMsg"
+        if (verbose) LogBuffer.logVerbose(safeTag, formatted) else LogBuffer.log(safeTag, formatted)
+        if (!trace.isNullOrBlank()) LogBuffer.logTrace(safeTag, trace)
+    }
+
     // ---- Confined external storage ----
 
     fun storageList(path: String): String {

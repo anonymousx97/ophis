@@ -52,6 +52,16 @@ internal class HostBridgeDispatcher(private val bridge: HostBridge) {
             bridge.toast(optString(a, 0))
             true
         }
+        "logRecord" -> {
+            bridge.logRecord(
+                optString(a, 0, "Py"),
+                optString(a, 1, "INFO"),
+                optString(a, 2, ""),
+                optBool(a, 3, false),
+                optStringOrNull(a, 4)
+            )
+            true
+        }
         "storageList" -> bridge.storageList(optString(a, 0))
         "storageResolve" -> bridge.storageResolve(optString(a, 0))
         "storageReadMem" -> bridge.storageReadMem(optStringOrNull(a, 0), optString(a, 1))

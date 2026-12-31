@@ -344,3 +344,23 @@ def test_pause_event_wakes_sleep_immediately(fake_bridge):
     finally:
         t.join(timeout=1.0)
         _state.set_paused(False)
+
+
+def test_sdk_log_forwards_structured_records_and_trace(fake_bridge):
+    from sdk import _state
+
+    with _state.use_scope(_state.CallScope(owner_id="o1", module_id="my-plugin")):
+        sdk.log.info("hello %s", "world")
+        sdk.log.debug("detail=%d", 7)
+        try:
+            raise ValueError("bad input")
+        except ValueError:
+            sdk.log.exception("oops")
+        sdk.get_logger("custom").warning("heads up")
+
+    recs = [c[1] for c in fake_bridge.calls if c[0] == "logRecord"]
+    assert len(recs) == 4
+    assert recs[0][0] == "my-plugin" and recs[0][1] == "INFO" and recs[0][2] == "hello world" and recs[0][3] is False
+    assert recs[1][0] == "my-plugin" and recs[1][1] == "DEBUG" and "detail=7" in recs[1][2] and recs[1][3] is True
+    assert recs[2][0] == "my-plugin" and recs[2][1] == "ERROR" and "oops" in recs[2][2] and "ValueError: bad input" in recs[2][4]
+    assert recs[3][0] == "custom" and recs[3][1] == "WARNING" and recs[3][2] == "heads up" and recs[3][3] is False

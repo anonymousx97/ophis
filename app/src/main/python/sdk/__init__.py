@@ -9,6 +9,7 @@ from .device import device
 from .dialog import DialogButton, show_dialog
 from .env import env
 from .jobs import JobInfo, jobs
+from .log import get_logger, log
 from .media import clipboard, commit_media, jobs_summary, mem, now_playing, toast
 from .notifications import NotificationButton, NotificationHandle, show_notification
 from .screen import (
@@ -37,6 +38,9 @@ from .types import Bounds, Chat, Command, ContextMatch, Event, MemEntry, Message
 def init(bridge: Any, root_dir: str) -> None:
     """Initialize the Python SDK against Kotlin's HostBridge and filesDir/python/ root."""
     _state.configure(bridge, root_dir)
+    from .log import install as _install_log
+
+    _install_log()
 
 
 __all__ = [
@@ -72,11 +76,13 @@ __all__ = [
     "errors",
     "find",
     "gesture",
+    "get_logger",
     "global_action",
     "init",
     "jobs",
     "jobs_summary",
     "loader",
+    "log",
     "long_press",
     "mem",
     "node_action",
