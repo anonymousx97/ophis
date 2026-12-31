@@ -290,7 +290,6 @@
     <string name="storage_desc_denied" translatable="false">Not granted. Needed for plugins that read shared files or media.</string>
 
     <!-- Floating pills & deferred notification toggle -->
-    <string name="overlay_working" translatable="false">Working…</string>
     <string name="settings_deferred_notif_title" translatable="false">Deferred result notifications</string>
     <string name="settings_deferred_notif_desc" translatable="false">Show a silent notification alongside the floating Insert button.</string>
     <string name="session_action_send" translatable="false">Send</string>

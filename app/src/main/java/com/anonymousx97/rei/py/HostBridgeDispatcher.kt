@@ -1,6 +1,7 @@
 package com.anonymousx97.rei.py
 
 import com.anonymousx97.rei.py.PyRpcChannel.Companion.optBool
+import com.anonymousx97.rei.py.PyRpcChannel.Companion.optDouble
 import com.anonymousx97.rei.py.PyRpcChannel.Companion.optInt
 import com.anonymousx97.rei.py.PyRpcChannel.Companion.optLong
 import com.anonymousx97.rei.py.PyRpcChannel.Companion.optString
@@ -120,14 +121,10 @@ internal class HostBridgeDispatcher(private val bridge: HostBridge) {
         )
         "ctxUndo" -> bridge.ctxUndo(optStringOrNull(a, 0), optString(a, 1), optString(a, 2))
         "ctxFg" -> bridge.ctxFg(optStringOrNull(a, 0), optString(a, 1), optString(a, 2))
-        "ctxWorking" -> {
-            bridge.ctxWorking(optString(a, 0), optString(a, 1))
-            true
-        }
-        "ctxStopWorking" -> {
-            bridge.ctxStopWorking(optString(a, 0))
-            true
-        }
+        "ctxDisplay" -> bridge.ctxDisplay(
+            optString(a, 0), optString(a, 1), optDouble(a, 2, -1.0), optDouble(a, 3, -1.0)
+        )
+        "ctxDisplayHide" -> bridge.ctxDisplayHide(optString(a, 0))
         "ctxCommitSend" -> bridge.ctxCommitSend(
             optString(a, 0), optStringOrNull(a, 1), optString(a, 2), optInt(a, 3), optString(a, 4)
         )

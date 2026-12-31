@@ -54,15 +54,16 @@ async def exec_py(ctx):
     buf = io.StringIO()
     rejected = False
     result_text = ""
-    with ctx.working("executing"), redirect_stdout(buf), redirect_stderr(buf):
-        try:
-            value = await _run_localized(code, ctx)
-            if value is not None:
-                result_text = repr(value)
-        except SendRejected:
-            rejected = True
-        except Exception:  # noqa: BLE001 — user snippet errors are returned in output
-            result_text = traceback.format_exc().strip()
+    async with ctx.display():
+        with redirect_stdout(buf), redirect_stderr(buf):
+            try:
+                value = await _run_localized(code, ctx)
+                if value is not None:
+                    result_text = repr(value)
+            except SendRejected:
+                rejected = True
+            except Exception:  # noqa: BLE001 — user snippet errors are returned in output
+                result_text = traceback.format_exc().strip()
 
     stdout_text = buf.getvalue().strip()
     body = "\n\n".join(part for part in (stdout_text, result_text) if part).strip()

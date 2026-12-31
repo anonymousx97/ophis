@@ -279,7 +279,7 @@ internal class SessionContextOps(
 
     fun markLiveSessionDone(sessionId: String, live: SessionLiveState?) {
         live?.markedDone?.set(true)
-        floatingPillOverlay.dismissWorking(sessionId)
+        floatingPillOverlay.dismissDisplay(sessionId)
     }
 
     fun cancelActiveInsertJobs() {

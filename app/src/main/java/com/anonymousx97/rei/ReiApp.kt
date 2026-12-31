@@ -443,12 +443,13 @@ class ReiApp : Application() {
     }
 
     internal fun showCustomNotification(specJson: String): String {
-        val ok = SessionNotificationHelper.showCustom(this, specJson)
-        return if (ok) HostBridge.okJson(true) else HostBridge.errJson(HostBridge.CODE_ACTION_FAILED, "notification_failed")
+        val notifId = SessionNotificationHelper.showCustom(this, specJson)
+        return if (notifId != null) HostBridge.okJson(notifId)
+        else HostBridge.errJson(HostBridge.CODE_ACTION_FAILED, "notification_failed")
     }
 
     internal fun cancelCustomNotification(notifId: Int): String {
-        SessionNotificationHelper.cancel(this, notifId)
+        SessionNotificationHelper.cancelCustom(this, notifId)
         return HostBridge.okJson(true)
     }
 

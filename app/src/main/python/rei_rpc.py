@@ -95,12 +95,6 @@ class RpcBridge:
     def logRecord(self, tag: str, level: str, message: str, verbose: bool, trace: str | None = None) -> None:
         self.call_nowait("logRecord", tag, level, message, bool(verbose), trace)
 
-    def ctxWorking(self, session_id: str, label: str) -> None:
-        self.call_nowait("ctxWorking", session_id, label)
-
-    def ctxStopWorking(self, session_id: str) -> None:
-        self.call_nowait("ctxStopWorking", session_id)
-
 
 class _RpcClient:
     def __init__(

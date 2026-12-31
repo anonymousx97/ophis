@@ -393,6 +393,7 @@ class AssistantService : AccessibilityService() {
             )
             imeCommiter.attachRecoveryHook()
             imeCommiter.recoverPendingImeIfAny()
+            app.pythonHost.onWorkerDisconnected = { floatingPillOverlay.dismissAll() }
             promptOverlay.setReanchorCallback { pkg, deliver ->
                 if (isDestroyed || !::appRef.isInitialized) return@setReanchorCallback
                 try {
@@ -796,6 +797,7 @@ class AssistantService : AccessibilityService() {
         if (::appRef.isInitialized) {
             appRef.isRuntimeReady = false
             appRef.taskScheduler.onIndexChanged = null
+            appRef.pythonHost.onWorkerDisconnected = null
         }
         super.onDestroy()
         if (::securityGuard.isInitialized) securityGuard.unregisterListener(securityPrefsListener)

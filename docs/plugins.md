@@ -191,7 +191,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 
 ### Output & Composer Actions (`ctx.invoke()`)
 
-> **Async contract & errors:** All host-calling `ctx.*` and `sdk.*` methods are `async def` (use `await`). They route through `ctx.invoke()` / `_state.invoke()` and **always raise** the corresponding `SdkError` subclass on failure (hard permission errors, `context_mismatch`, `input_changed`, `reply_attach_failed`, etc.). `sdk.toast()`, `ctx.working()`, `ctx.stop_working()`, and `sdk.log.*` are non-blocking fire-and-forget (`call_nowait`). `sdk.sleep_ms()` / `sdk.sleep()` suspend on an `asyncio.Event` (0% CPU, instant `ServicePaused` wakeup). `ctx.working()` supports both `with` and `async with`. `ctx.scroll()` and `ctx.find_messages()` return `AsyncIterator` (`async for`).
+> **Async contract & errors:** All host-calling `ctx.*` and `sdk.*` methods are `async def` (use `await`). They route through `ctx.invoke()` / `_state.invoke()` and **always raise** the corresponding `SdkError` subclass on failure (hard permission errors, `context_mismatch`, `input_changed`, `reply_attach_failed`, etc.). `sdk.toast()` and `sdk.log.*` are non-blocking fire-and-forget (`call_nowait`). `sdk.sleep_ms()` / `sdk.sleep()` suspend on an `asyncio.Event` (0% CPU, instant `ServicePaused` wakeup). `ctx.display()` is an `async with` context manager whose `await display.show()`, `await display.progress()`, and `await display.hide()` methods update the floating pill live until hidden, the command ends, or `:python` disconnects. `ctx.scroll()` and `ctx.find_messages()` return `AsyncIterator` (`async for`).
 
 | Method | Returns | Description |
 | --- | --- | --- |
@@ -210,8 +210,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `ctx.working(label="Working…")` | `_WorkingGuard` | Shows a working indicator. Works as a context manager (`with ctx.working("Fetching…"):`) or manually (`stop = ctx.working(); ...; stop()`). |
-| `ctx.stop_working()` | `None` | Explicitly clears the working indicator for this session. |
+| `ctx.display(text=None)` | `DisplayHandle` | Async context manager (`async with ctx.display() as d:`). Defaults initial text to `"<cmd>: working..."` when omitted. Supports `await d.show(text)`, `await d.progress(text, current, total)`, and `await d.hide()`. Text is capped at 120 chars; 2 active commands stack vertically in order, and 3+ show the 1st plus `(+N-1)`. |
 | `ctx.is_same_chat()` | `ContextMatch` | Returns `ContextMatch.STRONG`, `AMBIGUOUS`, or `MISMATCH`. |
 
 ### Screen Snapshots & Adapter-Overridden Hooks
@@ -649,7 +648,7 @@ def download(ctx):
         "quiet": True,
     }
 
-    with ctx.working("Downloading…"):
+    async with ctx.display("Downloading…"):
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
             saved = ydl.prepare_filename(info)
@@ -671,13 +670,14 @@ s = sdk.app.session("*")
 def countdown(ctx):
     n = int(ctx.text_list[0]) if ctx.text_list else 5
     note = ctx.notify(f"Starting ({n}s)…")
-    with ctx.working("Counting down"):
+    async with ctx.display("Counting down") as d:
         for remaining in range(n, 0, -1):
-            if ctx.paused or ctx.context_changed:
-                note.edit("Cancelled.", mark_done=True)
+            if ctx.paused or await ctx.is_context_changed():
+                await note.edit("Cancelled.", mark_done=True)
                 return
-            note.edit(f"{remaining}s left…")
-            sdk.sleep(1)
+            await d.progress(f"{remaining}s left…", n - remaining, n)
+            await note.edit(f"{remaining}s left…")
+            await sdk.sleep(1)
     note.edit("Done!", mark_done=True)
 ```
 
@@ -757,7 +757,7 @@ All `HostBridge` methods returning `String` emit JSON:
 | Screen & Input | `snapshot(...)`, `nodeAction(...)`, `clearRefs(ownerId)`, `globalAction(...)`, `gesture(...)`, `screenshot(...)`, `dumpScreen(...)` |
 | Media & UI | `memInfo(memId)`, `memList()`, `memDelete(memId)`, `memShareUri(...)`, `memShareIntent(...)`, `memRenderCard(...)`, `nowPlaying(...)`, `imeCommitMedia(...)`, `clipboardSet(...)`, `clipboardLast()`, `jobsSummary()`, `toast(message)`, `logRecord(tag, level, message, verbose, trace?)` |
 | Storage | `storageList(path)`, `storageResolve(path)`, `storageReadMem(moduleId?, path)`, `storageWriteMedia(path, memId)` |
-| Bound Context | `ctxIsSameChat`, `ctxInsert`, `ctxSend`, `ctxCommitSend`, `ctxNotify`, `ctxClearInput`, `ctxSetText`, `ctxPaste`, `ctxUndo`, `ctxFg`, `ctxWorking`, `ctxStopWorking`, `showNotification`, `cancelNotification`, `showDialog` |
+| Bound Context | `ctxIsSameChat`, `ctxInsert`, `ctxSend`, `ctxCommitSend`, `ctxNotify`, `ctxClearInput`, `ctxSetText`, `ctxPaste`, `ctxUndo`, `ctxFg`, `ctxDisplay`, `ctxDisplayHide`, `showNotification`, `cancelNotification`, `showDialog` |
 | Jobs / Tasks | `jobSchedule`, `jobRunNow`, `jobList`, `jobCancel`, `jobSetPaused` |
 | Device Controls | `deviceControl` |
 | Env (read-only) | `envGet(moduleId?, key)`, `envKeys(moduleId?)` |

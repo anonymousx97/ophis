@@ -58,6 +58,9 @@ internal class PyRpcChannel(
         fun optLong(arr: JSONArray, idx: Int, def: Long = 0L): Long =
             if (idx >= arr.length() || arr.isNull(idx)) def else arr.optLong(idx, def)
 
+        fun optDouble(arr: JSONArray, idx: Int, def: Double = 0.0): Double =
+            if (idx >= arr.length() || arr.isNull(idx)) def else arr.optDouble(idx, def)
+
         fun optBool(arr: JSONArray, idx: Int, def: Boolean = false): Boolean =
             if (idx >= arr.length() || arr.isNull(idx)) def else arr.optBoolean(idx, def)
     }

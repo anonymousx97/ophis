@@ -192,7 +192,6 @@ internal class ModuleCommandRunner(
                 ctx.sessionManager.registerLiveState(state)
 
                 val ctxJson = ctx.buildCtxJson(created, match, sourcePkg, span.argsText, span.raw, span.before, span.after, originData.regionBounds, originDump)
-                ctx.floatingPillOverlay.scheduleWorking(created.id, ctx.service.getString(R.string.overlay_working))
                 when (val result = ctx.moduleRuntime.executeCommandSuspend(match.cmdId, match.moduleId, ctxJson)) {
                     is ModuleCommandResult.Blocked -> LogBuffer.log("Cmd", "blocked mod=${match.moduleId} cmd=${match.commandName}")
                     is ModuleCommandResult.Failed -> {
@@ -218,7 +217,7 @@ internal class ModuleCommandRunner(
             } finally {
                 liveState?.markedDone?.set(true)
                 session?.let { created ->
-                    ctx.floatingPillOverlay.dismissWorking(created.id)
+                    ctx.floatingPillOverlay.dismissDisplay(created.id)
                     if (ctx.sessionManager.get(created.id)?.status == SessionStatus.RUNNING) {
                         ctx.sessionManager.discard(created.id)
                     }

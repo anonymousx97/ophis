@@ -10,30 +10,44 @@ from .errors import ActionFailed, AdapterError, ContextMismatch
 from .types import Chat, Command, ContextMatch, Message
 
 
-class _WorkingGuard:
-    """Context manager (and callable stop guard) for the working pill overlay."""
+class DisplayHandle:
+    """Async context manager and live handle for the floating status/progress pill."""
 
-    def __init__(self, session_id: str) -> None:
+    def __init__(self, session_id: str, initial_text: str | None = None) -> None:
         self._session_id = session_id
-        self._stopped = False
+        self._initial_text = initial_text
+        self._closed = False
 
-    def __call__(self) -> None:
-        if self._stopped:
+    async def show(self, text: str) -> None:
+        if self._closed:
             return
-        self._stopped = True
-        _state.invoke_nowait("ctxStopWorking", self._session_id)
+        await _state.invoke("ctxDisplay", self._session_id, str(text), -1.0, -1.0, action="display.show")
 
-    def __enter__(self) -> Self:
-        return self
+    async def progress(self, text: str, current: float, total: float) -> None:
+        if self._closed:
+            return
+        await _state.invoke(
+            "ctxDisplay",
+            self._session_id,
+            str(text),
+            float(current),
+            float(total),
+            action="display.progress",
+        )
 
-    def __exit__(self, *_exc: object) -> None:
-        self()
+    async def hide(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        await _state.invoke("ctxDisplayHide", self._session_id, action="display.hide")
 
     async def __aenter__(self) -> Self:
+        if self._initial_text is not None:
+            await self.show(self._initial_text)
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
-        self()
+        await self.hide()
 
 
 class NotifyHandle:
@@ -342,12 +356,13 @@ class Context:
             mutates=True,
         )
 
-    def working(self, label: str = "Working…") -> _WorkingGuard:
-        _state.invoke_nowait("ctxWorking", self.id, str(label))
-        return _WorkingGuard(self.id)
+    def display(self, text: str | None = None) -> DisplayHandle:
+        """Create an async display handle for live pill text/progress updates.
 
-    def stop_working(self) -> None:
-        _state.invoke_nowait("ctxStopWorking", self.id)
+        Defaults initial text to `"<cmd>: working..."` when omitted.
+        """
+        initial = f"{self.cmd}: working..." if text is None else text
+        return DisplayHandle(self.id, initial_text=initial)
 
     async def is_same_chat(self) -> ContextMatch:
         raw = await self.invoke(

@@ -30,6 +30,7 @@ class FakeHostBridge:
         self.cleared_owners: list[str] = []
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.next_responses: dict[str, str] = {}
+        self._next_notif_id = 50_000
 
     def _ok(self, data: Any = True) -> str:
         return json.dumps({"ok": True, "data": data})
@@ -211,11 +212,13 @@ class FakeHostBridge:
         self.calls.append(("ctxFg", (session_id, preceding_text)))
         return self._pop_or("ctxFg", self._ok("done"))
 
-    def ctxWorking(self, session_id: str, label: str) -> None:
-        self.calls.append(("ctxWorking", (session_id, label)))
+    def ctxDisplay(self, session_id: str, text: str, current: float, total: float) -> str:
+        self.calls.append(("ctxDisplay", (session_id, text, current, total)))
+        return self._pop_or("ctxDisplay", self._ok(True))
 
-    def ctxStopWorking(self, session_id: str) -> None:
-        self.calls.append(("ctxStopWorking", (session_id,)))
+    def ctxDisplayHide(self, session_id: str) -> str:
+        self.calls.append(("ctxDisplayHide", (session_id,)))
+        return self._pop_or("ctxDisplayHide", self._ok(True))
 
     def ctxCommitSend(
         self,
@@ -229,8 +232,15 @@ class FakeHostBridge:
         return self._pop_or("ctxCommitSend", self._ok(True))
 
     def showNotification(self, module_id: Any, spec_json: str) -> str:
-        self.calls.append(("showNotification", (module_id, json.loads(spec_json))))
-        return self._pop_or("showNotification", self._ok(True))
+        spec = json.loads(spec_json)
+        self.calls.append(("showNotification", (module_id, spec)))
+        req_id = spec.get("id")
+        if isinstance(req_id, int) and not isinstance(req_id, bool) and req_id > 0:
+            nid = req_id
+        else:
+            nid = self._next_notif_id
+            self._next_notif_id += 1
+        return self._pop_or("showNotification", self._ok(nid))
 
     def cancelNotification(self, notif_id: int) -> str:
         self.calls.append(("cancelNotification", (notif_id,)))

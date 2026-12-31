@@ -13,7 +13,6 @@ MAX_BUTTONS = 3
 _UNSET: Any = object()
 
 _lock = threading.RLock()
-_next_id = 10_000
 _callbacks: dict[str, dict[str, Any]] = {}
 
 
@@ -69,15 +68,12 @@ class NotificationHandle:
         return str(self.id)
 
 
-def _alloc_notif_id(existing: NotificationHandle | int | None) -> int:
-    global _next_id
+def _explicit_notif_id(existing: NotificationHandle | int | None) -> int | None:
     if isinstance(existing, NotificationHandle):
         return existing.id
-    if isinstance(existing, int) and existing > 0:
+    if isinstance(existing, int) and not isinstance(existing, bool) and existing > 0:
         return existing
-    with _lock:
-        _next_id += 1
-        return _next_id
+    return None
 
 
 def clear_callbacks(notif_id: int | None = None) -> None:
@@ -93,6 +89,31 @@ def clear_module_callbacks(module_id: str) -> None:
         stale = [nid for nid, entry in _callbacks.items() if entry.get("module_id") == module_id]
         for nid in stale:
             _callbacks.pop(nid, None)
+
+
+def _parse_buttons(
+    buttons: list[NotificationButton | tuple[str, Callable[[], Any]]] | None,
+) -> tuple[list[dict[str, str]], dict[str, Callable[[], Any]]]:
+    btn_specs: list[dict[str, str]] = []
+    btn_map: dict[str, Callable[[], Any]] = {}
+    if not buttons:
+        return btn_specs, btn_map
+    for idx, raw_btn in enumerate(buttons[:MAX_BUTTONS]):
+        if isinstance(raw_btn, NotificationButton):
+            label = str(raw_btn.label)
+            cb = raw_btn.callback
+            action_id = raw_btn.id or f"btn_{idx}"
+        elif isinstance(raw_btn, tuple) and len(raw_btn) == 2:
+            label = str(raw_btn[0])
+            cb = raw_btn[1]
+            action_id = f"btn_{idx}"
+        else:
+            raise ActionFailed(action="show_notification", reason="invalid_button")
+        if not callable(cb):
+            raise ActionFailed(action="show_notification", reason="button_callback_not_callable")
+        btn_specs.append({"id": action_id, "label": label})
+        btn_map[action_id] = cb
+    return btn_specs, btn_map
 
 
 async def show_notification(
@@ -111,30 +132,11 @@ async def show_notification(
     notif_id: NotificationHandle | int | None = None,
 ) -> NotificationHandle:
     """Show or update a customizable notification with RAM-only Python callbacks."""
-    nid = _alloc_notif_id(notif_id)
+    explicit_id = _explicit_notif_id(notif_id)
     scope = _state.get_scope()
-    btn_specs: list[dict[str, str]] = []
-    btn_map: dict[str, Callable[[], Any]] = {}
-
-    if buttons:
-        for idx, raw_btn in enumerate(buttons[:MAX_BUTTONS]):
-            if isinstance(raw_btn, NotificationButton):
-                label = str(raw_btn.label)
-                cb = raw_btn.callback
-                action_id = raw_btn.id or f"btn_{idx}"
-            elif isinstance(raw_btn, tuple) and len(raw_btn) == 2:
-                label = str(raw_btn[0])
-                cb = raw_btn[1]
-                action_id = f"btn_{idx}"
-            else:
-                raise ActionFailed(action="show_notification", reason="invalid_button")
-            if not callable(cb):
-                raise ActionFailed(action="show_notification", reason="button_callback_not_callable")
-            btn_specs.append({"id": action_id, "label": label})
-            btn_map[action_id] = cb
+    btn_specs, btn_map = _parse_buttons(buttons)
 
     spec: dict[str, Any] = {
-        "id": nid,
         "title": str(title),
         "body": str(body),
         "sub_text": str(sub_text) if sub_text is not None else None,
@@ -145,6 +147,8 @@ async def show_notification(
         "has_tap": callable(on_tap),
         "has_dismiss": callable(on_dismiss),
     }
+    if explicit_id is not None:
+        spec["id"] = explicit_id
     if btn_specs:
         spec["buttons"] = btn_specs
     if progress is not None:
@@ -155,25 +159,27 @@ async def show_notification(
             "indeterminate": bool(indeterminate),
         }
 
-    with _lock:
-        _callbacks[str(nid)] = {
-            "module_id": scope.module_id,
-            "expected_package": scope.expected_package,
-            "buttons": btn_map,
-            "raw_buttons": list(buttons) if buttons else None,
-            "on_tap": on_tap if callable(on_tap) else None,
-            "on_dismiss": on_dismiss if callable(on_dismiss) else None,
-            "spec": {
-                "title": str(title),
-                "body": str(body),
-                "sub_text": sub_text,
-                "big_text": big_text,
-                "progress": progress,
-                "ongoing": bool(ongoing),
-                "auto_cancel": bool(auto_cancel),
-                "silent": bool(silent),
-            },
-        }
+    cb_entry: dict[str, Any] = {
+        "module_id": scope.module_id,
+        "expected_package": scope.expected_package,
+        "buttons": btn_map,
+        "raw_buttons": list(buttons) if buttons else None,
+        "on_tap": on_tap if callable(on_tap) else None,
+        "on_dismiss": on_dismiss if callable(on_dismiss) else None,
+        "spec": {
+            "title": str(title),
+            "body": str(body),
+            "sub_text": sub_text,
+            "big_text": big_text,
+            "progress": progress,
+            "ongoing": bool(ongoing),
+            "auto_cancel": bool(auto_cancel),
+            "silent": bool(silent),
+        },
+    }
+    if explicit_id is not None:
+        with _lock:
+            _callbacks[str(explicit_id)] = cb_entry
 
     try:
         posted = await _state.invoke(
@@ -183,13 +189,17 @@ async def show_notification(
             action="show_notification",
         )
     except Exception:
-        clear_callbacks(nid)
+        if explicit_id is not None:
+            clear_callbacks(explicit_id)
         raise
 
-    if not posted:
-        clear_callbacks(nid)
+    if isinstance(posted, bool) or not isinstance(posted, int) or posted <= 0:
+        if explicit_id is not None:
+            clear_callbacks(explicit_id)
         raise ActionFailed(action="show_notification", reason="notification_failed")
-    return NotificationHandle(nid)
+    with _lock:
+        _callbacks[str(posted)] = cb_entry
+    return NotificationHandle(posted)
 
 
 async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "") -> str:

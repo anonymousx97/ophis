@@ -77,6 +77,9 @@ internal class PythonWorkerClient(
     @Volatile
     private var intentionalKill: Boolean = false
 
+    @Volatile
+    var onWorkerDisconnected: (() -> Unit)? = null
+
     fun isStarted(): Boolean = channel?.isClosed() == false && sdkReady
 
     fun isUsingFallbackSdk(): Boolean = usingFallbackSdk
@@ -410,6 +413,7 @@ internal class PythonWorkerClient(
         if (oldConn != null) {
             try { appContext.unbindService(oldConn) } catch (_: Throwable) {}
         }
+        onWorkerDisconnected?.invoke()
         if (!wasIntentional) {
             val now = SystemClock.elapsedRealtime()
             if (now - lastCrashAtMs < QUICK_CRASH_WINDOW_MS) {
@@ -442,6 +446,7 @@ internal class PythonWorkerClient(
         if (oldConn != null) {
             try { appContext.unbindService(oldConn) } catch (_: Throwable) {}
         }
+        onWorkerDisconnected?.invoke()
         if (pid > 0 && pid != Process.myPid()) {
             try {
                 Process.killProcess(pid)

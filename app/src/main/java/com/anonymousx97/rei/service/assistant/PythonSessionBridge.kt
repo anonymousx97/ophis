@@ -1,7 +1,6 @@
 package com.anonymousx97.rei.service.assistant
 
 import android.os.Looper
-import com.anonymousx97.rei.R
 import com.anonymousx97.rei.py.HostBridge
 import com.anonymousx97.rei.py.SessionBridgeActions
 import com.anonymousx97.rei.service.OverlayToast
@@ -178,12 +177,12 @@ internal fun buildPythonSessionActions(
         return if (ok) HostBridge.okJson(msg ?: "") else HostBridge.errJson(mapSessionErrCode(msg), msg ?: "fg_failed")
     }
 
-    override fun ctxWorking(sessionId: String, label: String) {
-        ctx.floatingPillOverlay.showWorking(sessionId, label.ifBlank { ctx.service.getString(R.string.overlay_working) })
+    override fun ctxDisplay(sessionId: String, text: String, current: Double, total: Double) {
+        ctx.floatingPillOverlay.showDisplay(sessionId, text, current, total)
     }
 
-    override fun ctxStopWorking(sessionId: String) {
-        ctx.floatingPillOverlay.dismissWorking(sessionId)
+    override fun ctxDisplayHide(sessionId: String) {
+        ctx.floatingPillOverlay.dismissDisplay(sessionId)
     }
 
     override fun ctxCommitSend(ownerId: String, moduleId: String?, sessionId: String, sendRef: Int, expectedText: String): String =

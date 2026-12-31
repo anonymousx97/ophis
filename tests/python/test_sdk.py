@@ -214,12 +214,19 @@ def test_show_notification_and_callbacks(fake_bridge):
             on_dismiss=lambda: fired.append("dismiss"),
         )
         posted = next(c[1][1] for c in fake_bridge.calls if c[0] == "showNotification")
-        assert posted["id"] == handle.id
+        assert "id" not in posted
+        assert handle.id >= 50_000
         assert posted["title"] == "Download"
         assert posted["sub_text"] == "plugin"
         assert posted["big_text"] == "Long body text"
         assert posted["progress"] == {"current": 25, "max": 100, "indeterminate": False}
         assert len(posted["buttons"]) == 2
+
+        edited = await handle.edit(body="Updated...")
+        assert edited.id == handle.id
+        posted_edit = [c[1][1] for c in fake_bridge.calls if c[0] == "showNotification"][-1]
+        assert posted_edit["id"] == handle.id
+        assert posted_edit["body"] == "Updated..."
 
         assert json.loads(await notifications.dispatch_callback(handle.id, "button", "btn_0"))["ok"] is True
         assert json.loads(await notifications.dispatch_callback(handle.id, "button", "cancel"))["ok"] is True
@@ -351,6 +358,51 @@ def test_ctx_notify_wrapper_and_context_changed_and_empty_buttons_omitted(fake_b
         assert ctx_notifies[0][1][1] == "deferred text"
         assert ctx_notifies[1][1][1] == "updated text"
         assert ctx_notifies[1][1][4] == "notif-1"
+
+    asyncio.run(_run())
+
+
+def test_ctx_display_default_show_progress_and_hide(fake_bridge):
+    async def _run():
+        with dispatcher.registration_scope("disp_mod", False):
+            sess = sdk.app.session("com.whatsapp")
+
+            @sess.cmd("dl", prefix=".", suffix="$")
+            async def dl(ctx):
+                async with ctx.display() as d:
+                    await d.show("Starting")
+                    await d.progress("Downloading", 5, 10)
+                    await d.hide()
+                    # Subsequent calls after hide are no-ops.
+                    await d.show("Ignored")
+
+        trigger = next(cid for cid, entry in dispatcher._commands.items() if entry.name == "dl")
+        fake_bridge.calls.clear()
+        out = json.loads(
+            await dispatcher.dispatch_command(
+                trigger,
+                json.dumps(
+                    {
+                        "id": "d1",
+                        "cmd": "dl",
+                        "prefix": ".",
+                        "suffix": "$",
+                        "raw": ".dl$",
+                        "text": "",
+                        "package": "com.whatsapp",
+                        "chat": {"key": "Alice"},
+                    }
+                ),
+            )
+        )
+        assert out["ok"] is True
+        display_calls = [c for c in fake_bridge.calls if c[0] in ("ctxDisplay", "ctxDisplayHide")]
+        assert display_calls == [
+            ("ctxDisplay", ("d1", "dl: working...", -1.0, -1.0)),
+            ("ctxDisplay", ("d1", "Starting", -1.0, -1.0)),
+            ("ctxDisplay", ("d1", "Downloading", 5.0, 10.0)),
+            ("ctxDisplayHide", ("d1",)),
+        ]
 
     asyncio.run(_run())
 

@@ -161,9 +161,9 @@ internal interface SessionBridgeActions {
     suspend fun ctxFgSuspend(moduleId: String?, sessionId: String, precedingText: String): String =
         ctxFg(moduleId, sessionId, precedingText)
 
-    fun ctxWorking(sessionId: String, label: String) {}
+    fun ctxDisplay(sessionId: String, text: String, current: Double, total: Double) {}
 
-    fun ctxStopWorking(sessionId: String) {}
+    fun ctxDisplayHide(sessionId: String) {}
 
     fun ctxCommitSend(
         ownerId: String,
@@ -706,14 +706,16 @@ class HostBridge internal constructor(
         return sessionActionsProvider().ctxFgSuspend(moduleId, sessionId, precedingText)
     }
 
-    fun ctxWorking(sessionId: String, label: String) {
-        if (sessionId.isBlank()) return
-        sessionActionsProvider().ctxWorking(sessionId, label)
+    fun ctxDisplay(sessionId: String, text: String, current: Double, total: Double): String {
+        if (sessionId.isBlank()) return errJson(CODE_INVALID_ARGS, "invalid_session_id")
+        sessionActionsProvider().ctxDisplay(sessionId, text, current, total)
+        return okJson(true)
     }
 
-    fun ctxStopWorking(sessionId: String) {
-        if (sessionId.isBlank()) return
-        sessionActionsProvider().ctxStopWorking(sessionId)
+    fun ctxDisplayHide(sessionId: String): String {
+        if (sessionId.isBlank()) return errJson(CODE_INVALID_ARGS, "invalid_session_id")
+        sessionActionsProvider().ctxDisplayHide(sessionId)
+        return okJson(true)
     }
 
     fun ctxCommitSend(
