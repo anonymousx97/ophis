@@ -193,6 +193,18 @@ internal class PythonWorkerClient(
             trackActive = true
         )
 
+    fun dispatchOverlayCallback(
+        overlayId: String,
+        eventKind: String,
+        nodeId: String = "",
+        selectedIdsJson: String = "[]"
+    ): String? =
+        callWorkerStr(
+            "dispatch_overlay_callback",
+            JSONArray().put(overlayId).put(eventKind).put(nodeId).put(selectedIdsJson),
+            trackActive = true
+        )
+
     fun runTask(jobId: String, taskId: String, argsJson: String = "[]", kwargsJson: String = "{}"): String? =
         callWorkerStr(
             "run_task",

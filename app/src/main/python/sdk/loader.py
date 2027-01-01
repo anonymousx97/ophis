@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from . import _state, dispatcher, notifications
+from . import _state, dispatcher, notifications, overlay
 from .context import Context
 from .errors import SdkError
 
@@ -283,6 +283,7 @@ def _reload_scope_sync(scope: str, global_prefix: str = ".") -> str:
             stale_ids = dispatcher.module_ids_for_bucket(is_builtin)
             for mid in stale_ids:
                 notifications.clear_module_callbacks(mid)
+                overlay.clear_module_callbacks(mid)
                 dispatcher.clear_module(mid)
             for k in [k for k in _errors if k.startswith(f"{kind}:")]:
                 _errors.pop(k, None)
@@ -314,6 +315,7 @@ def _reload_all_sync(global_prefix: str = ".") -> str:
         _task_cache.clear()
         _task_paths.clear()
         notifications.clear_callbacks()
+        overlay.clear_callbacks()
         dispatcher.clear_all()
 
         builtins_out = _load_bucket(root / "builtins", "builtin", True, global_prefix)

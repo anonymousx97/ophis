@@ -218,6 +218,7 @@ internal class ModuleCommandRunner(
                 liveState?.markedDone?.set(true)
                 session?.let { created ->
                     ctx.floatingPillOverlay.dismissDisplay(created.id)
+                    ctx.pluginOverlayHost.dismissByOwner(created.id)
                     if (ctx.sessionManager.get(created.id)?.status == SessionStatus.RUNNING) {
                         ctx.sessionManager.discard(created.id)
                     }

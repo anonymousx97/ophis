@@ -27,6 +27,7 @@ _SDK_ASYNC: dict[str, tuple[str, str]] = {
     "dispatch_command": ("sdk.dispatcher", "dispatch_command"),
     "dispatch_event": ("sdk.dispatcher", "dispatch_event"),
     "dispatch_notification_callback": ("sdk.notifications", "dispatch_callback"),
+    "dispatch_overlay_callback": ("sdk.overlay", "dispatch_callback"),
     "run_task": ("sdk.loader", "run_task"),
     "reload_all": ("sdk.loader", "reload_all"),
     "reload_scope": ("sdk.loader", "reload_scope"),

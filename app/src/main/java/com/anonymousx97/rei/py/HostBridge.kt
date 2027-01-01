@@ -193,6 +193,13 @@ internal interface SessionBridgeActions {
     suspend fun showDialogSuspend(moduleId: String?, specJson: String): String =
         showDialog(moduleId, specJson)
 
+    fun overlayDraw(ownerId: String, moduleId: String?, specJson: String): String =
+        HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
+
+    fun overlayDismiss(overlayId: String): String = HostBridge.okJson(false)
+
+    fun overlayCanDraw(): String = HostBridge.okJson(false)
+
     fun jobSchedule(moduleId: String?, specJson: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
@@ -757,6 +764,18 @@ class HostBridge internal constructor(
         requireOffMainThread()?.let { return it }
         return sessionActionsProvider().showDialogSuspend(moduleId, specJson)
     }
+
+    fun overlayDraw(ownerId: String, moduleId: String?, specJson: String): String {
+        guardRuntime(moduleId = moduleId)?.let { return it }
+        requireOffMainThread()?.let { return it }
+        return sessionActionsProvider().overlayDraw(ownerId, moduleId, specJson)
+    }
+
+    fun overlayDismiss(overlayId: String): String =
+        sessionActionsProvider().overlayDismiss(overlayId)
+
+    fun overlayCanDraw(): String =
+        sessionActionsProvider().overlayCanDraw()
 
     fun jobSchedule(moduleId: String?, specJson: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }

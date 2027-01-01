@@ -336,6 +336,38 @@ handle.edit(title="Download", body="Done!", progress=None)
 handle.cancel()
 ```
 
+### `sdk.overlay` / `ctx.overlay` (Custom HTML-like Overlays)
+
+Draw custom native overlays rendered with `TYPE_APPLICATION_OVERLAY` (below Quick Settings/shade, strictly inside the active target app pane, always `FLAG_NOT_FOCUSABLE` — never steals keyboard focus). Requires **Settings → Display over other apps**; never falls back to `TYPE_ACCESSIBILITY_OVERLAY`.
+
+- **Presets:** `"pill"`, `"banner"`, `"card"`, `"picker_row"` (horizontal scroll), `"picker_grid"` (vertical scroll grid).
+- **Node primitives (`root`):** `row`, `column`, `box`, `scroll` (`axis="vertical"|"horizontal"`), `grid` (`columns=2..6`), `text`, `image` (`mem_id` from `MemStore` only), `button`, `progress`, `spacer`, `divider`. Every node supports custom hex colors (`#RRGGBB` / `#AARRGGBB`) or theme tokens (`primary`, `on_primary`, `surface`, `surface_variant`, `card`, `on_surface`, `outline`, `transparent`), per-corner `radius`, `border_color`/`border_width`, `padding`, `margin`, `width`/`height`/`weight`, `alpha`, and `select_mode="none"|"single"|"multi"` on containers.
+- **Direct Kotlin tap actions (`OverlayAction`, zero Python round-trip):** `dismiss()`, `commit_media(mem_id, mime_type="image/gif", description=None, dismiss=True)`, `copy_text(text, dismiss=False)`, `insert_text(text, dismiss=True)`, `toast(text)`.
+- **Python callbacks (dict map, no `importlib`):** Pass any callable (lambda, closure, class method, local function, or `async def`) as `on_tap`; `sdk.overlay` keeps it in an in-memory map keyed by overlay/action ID and dispatches `{overlay_id, event, node_id, selected_ids}` over the `asyncio` RPC channel.
+- **Lifetime:** `duration_ms=0` (default) stays open until dismissed / Pause / app closed; `persist=False` (default) auto-kills when the command exits (pair with `async with await ctx.overlay.draw(...) as ov: await ov.wait()`), while `persist=True` keeps pure native-action overlays alive until Pause, target app close/cover, screen off, or `:python` disconnect.
+
+```python
+async with await ctx.overlay.draw(
+    id="gif_picker",
+    preset="picker_row",
+    title="GIFs",
+    anchor={"v": "bottom", "h": "center", "width": 0.95},
+    select_mode="single",
+    items=[
+        {
+            "type": "image",
+            "id": "g1",
+            "mem_id": mem_id,
+            "width": 96,
+            "height": 96,
+            "on_tap": sdk.OverlayAction.commit_media(mem_id, mime_type="image/gif", dismiss=True),
+        }
+    ],
+    buttons=[{"type": "button", "id": "close", "text": "Close", "on_tap": sdk.OverlayAction.dismiss()}],
+) as ov:
+    ev = await ov.wait()
+```
+
 ### `sdk.show_dialog` (IME / Overlay Prompt)
 
 Show a monochrome SwiftSlate confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Both `MediaImeService` (docked single-pane / two-pane / floating transparent IME host) and the fallback frosted `PromptOverlay` (prefers `TYPE_APPLICATION_OVERLAY` beneath QS/shade when **Display over other apps** is granted on API 26+; `TYPE_ACCESSIBILITY_OVERLAY` last resort only when both IME and overlay permission are unavailable) share `PromptStyle.kt` + `PromptCardBuilder.kt`: borderless scrollable tonal text box (`radius=12dp`, `stroke=0`, read-only), optional reply quote strip above the box, dynamic optional `header`/`footer` pill rows, width-proportional scaling (`1.0x -> 1.25x`), and a horizontal pill row (`Reject | Insert | Send`, stacking vertically below `240dp`).

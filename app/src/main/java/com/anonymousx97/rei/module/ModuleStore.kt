@@ -91,6 +91,7 @@ class ModuleStore(val pythonRoot: File) {
             "log.py",
             "media.py",
             "notifications.py",
+            "overlay.py",
             "screen.py",
             "storage.py",
             "types.py"

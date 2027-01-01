@@ -5,7 +5,7 @@ import json
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Self
 
-from . import _state, notifications, screen
+from . import _state, notifications, overlay, screen
 from .errors import ActionFailed, AdapterError, ContextMismatch
 from .types import Chat, Command, ContextMatch, Message
 
@@ -363,6 +363,11 @@ class Context:
         """
         initial = f"{self.cmd}: working..." if text is None else text
         return DisplayHandle(self.id, initial_text=initial)
+
+    @property
+    def overlay(self) -> Any:
+        """Shortcut to `sdk.overlay` for drawing custom HTML-like overlays in this session."""
+        return overlay
 
     async def is_same_chat(self) -> ContextMatch:
         raw = await self.invoke(

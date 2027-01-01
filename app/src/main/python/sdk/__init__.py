@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from . import _state, deps, dialog, dispatcher, errors, loader, notifications
+from . import _state, deps, dialog, dispatcher, errors, loader, notifications, overlay
 from .app import App, Session, app
 from .context import Context, NotifyHandle
 from .device import device
@@ -13,6 +13,7 @@ from .jobs import JobInfo, jobs
 from .log import get_logger, log
 from .media import clipboard, commit_media, jobs_summary, mem, now_playing, toast
 from .notifications import NotificationButton, NotificationHandle, show_notification
+from .overlay import OverlayAction, OverlayHandle
 from .screen import (
     ACTIONS,
     GLOBAL,
@@ -67,6 +68,8 @@ __all__ = [
     "NotificationButton",
     "NotificationHandle",
     "NotifyHandle",
+    "OverlayAction",
+    "OverlayHandle",
     "Session",
     "Snapshot",
     "StorageEntry",
@@ -94,6 +97,7 @@ __all__ = [
     "node_action",
     "notifications",
     "now_playing",
+    "overlay",
     "screenshot",
     "show_dialog",
     "show_notification",

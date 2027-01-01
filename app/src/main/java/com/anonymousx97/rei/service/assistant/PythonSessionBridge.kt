@@ -4,6 +4,7 @@ import android.os.Looper
 import com.anonymousx97.rei.py.HostBridge
 import com.anonymousx97.rei.py.SessionBridgeActions
 import com.anonymousx97.rei.service.OverlayToast
+import com.anonymousx97.rei.service.OverlayWindowSupport
 import com.anonymousx97.rei.service.PromptStyle
 import com.anonymousx97.rei.service.ScreenshotCaptureResult
 import com.anonymousx97.rei.service.SnapshotBounds
@@ -277,6 +278,27 @@ internal fun buildPythonSessionActions(
     }
 
     override fun jobSchedule(moduleId: String?, specJson: String): String = ctx.app.scheduleJobFromJson(specJson)
+
+    override fun overlayDraw(ownerId: String, moduleId: String?, specJson: String): String {
+        if (ctx.isDestroyed() || ctx.securityGuard.isPaused()) {
+            return HostBridge.errJson(HostBridge.CODE_PAUSED, "paused")
+        }
+        val targetPkg = ctx.sessionManager.getLiveState(ownerId)?.originPackage
+        val anchor = PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, targetPkg)
+        val (ok, err) = ctx.pluginOverlayHost.draw(
+            ownerId = ownerId.ifBlank { null },
+            moduleId = moduleId,
+            specJson = specJson,
+            anchor = anchor
+        )
+        return if (ok) HostBridge.okJson(true) else HostBridge.errJson(HostBridge.CODE_ACTION_FAILED, err ?: "overlay_failed")
+    }
+
+    override fun overlayDismiss(overlayId: String): String =
+        HostBridge.okJson(ctx.pluginOverlayHost.dismiss(overlayId))
+
+    override fun overlayCanDraw(): String =
+        HostBridge.okJson(OverlayWindowSupport.canDrawOverlays(ctx.service))
 
     override fun jobRunNow(moduleId: String?, taskId: String, argsJson: String, kwargsJson: String): String =
         ctx.app.runTaskNow(taskId, argsJson, kwargsJson)

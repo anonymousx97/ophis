@@ -39,6 +39,8 @@ import com.anonymousx97.rei.service.assistant.session.SessionComposerOps
 import com.anonymousx97.rei.service.assistant.session.SessionContextOps
 import com.anonymousx97.rei.service.assistant.session.SessionInsertOps
 import com.anonymousx97.rei.service.assistant.session.SessionSendOps
+import com.anonymousx97.rei.service.overlay.PluginOverlayHost
+import com.anonymousx97.rei.service.overlay.TapAction
 import com.anonymousx97.rei.session.AppAdapterHost
 import com.anonymousx97.rei.session.SessionManager
 import com.anonymousx97.rei.session.SessionNotificationHelper
@@ -129,6 +131,15 @@ class AssistantService : AccessibilityService() {
     private val contextOverlay by lazy { ContextOverlay(this@AssistantService, handler) }
     private val promptOverlay by lazy { PromptOverlay(this@AssistantService, handler) }
     private val floatingPillOverlay by lazy { FloatingPillOverlay(this@AssistantService, handler) }
+    private val pluginOverlayHost by lazy {
+        PluginOverlayHost(
+            context = this@AssistantService,
+            handler = handler,
+            memStore = appRef.memStore,
+            onAction = ::handlePluginOverlayAction,
+            onDismissed = ::handlePluginOverlayDismissed
+        )
+    }
 
     private val nodeHelper by lazy {
         NodeInputHelper(
@@ -180,6 +191,7 @@ class AssistantService : AccessibilityService() {
                     contextOverlay.dismiss()
                     promptOverlay.dismiss()
                     floatingPillOverlay.dismissAll()
+                    pluginOverlayHost.dismissAll()
                 }
                 if (::sessionCtx.isInitialized) sessionCtx.cancelActiveInsertJobs()
                 if (::appRef.isInitialized) {
@@ -377,6 +389,7 @@ class AssistantService : AccessibilityService() {
                 contextOverlay = contextOverlay,
                 promptOverlay = promptOverlay,
                 floatingPillOverlay = floatingPillOverlay,
+                pluginOverlayHost = pluginOverlayHost,
                 isDestroyed = { isDestroyed },
                 showToast = ::showToast,
                 performHapticFeedback = ::performHapticFeedback,
@@ -394,7 +407,10 @@ class AssistantService : AccessibilityService() {
             )
             imeCommiter.attachRecoveryHook()
             imeCommiter.recoverPendingImeIfAny()
-            app.pythonHost.onWorkerDisconnected = { floatingPillOverlay.dismissAll() }
+            app.pythonHost.onWorkerDisconnected = {
+                floatingPillOverlay.dismissAll()
+                pluginOverlayHost.dismissAll()
+            }
             promptOverlay.setReanchorCallback { pkg, deliver ->
                 if (isDestroyed || !::appRef.isInitialized) return@setReanchorCallback
                 try {
@@ -500,6 +516,9 @@ class AssistantService : AccessibilityService() {
                     promptOverlay.requestReanchor()
                 }
                 if (floatingPillOverlay.isActive() && evPkg == floatingPillOverlay.activeTargetPackage()) {
+                    scheduleOverlayStateCheck()
+                }
+                if (pluginOverlayHost.isActive() && evPkg in pluginOverlayHost.activeTargetPackages()) {
                     scheduleOverlayStateCheck()
                 }
                 if (::sessionCtx.isInitialized && sessionManager.liveStatesForPackage(evPkg).isNotEmpty()) {
@@ -690,6 +709,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
     }
 
     override fun onInterrupt() {
@@ -698,6 +718,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
         overlayToast.dismiss()
     }
 
@@ -777,11 +798,83 @@ class AssistantService : AccessibilityService() {
         if (floatingPillOverlay.isActive() && (rotated || sizeChanged)) {
             scheduleOverlayStateCheck()
         }
+        if (::appRef.isInitialized && pluginOverlayHost.isActive() && (rotated || sizeChanged)) {
+            scheduleOverlayStateCheck()
+        }
+    }
+
+    private fun handlePluginOverlayAction(
+        overlayId: String,
+        moduleId: String?,
+        ownerId: String?,
+        action: TapAction,
+        nodeId: String?,
+        selectedIds: List<String>
+    ) {
+        if (isDestroyed || !::appRef.isInitialized || securityGuard.isPaused()) return
+        when (action) {
+            is TapAction.Dismiss -> Unit
+            is TapAction.ShowToast -> overlayToast.show(action.text)
+            is TapAction.CommitMedia -> {
+                val targetPkg = ownerId?.let { sessionManager.getLiveState(it)?.originPackage }
+                if (!targetPkg.isNullOrBlank() && !securityGuard.isAllowed(targetPkg)) return
+                serviceScope.launch(Dispatchers.IO) {
+                    val raw = imeCommiter.commitMedia(
+                        moduleId = moduleId,
+                        memId = action.memId,
+                        mimeType = action.mimeType,
+                        targetPackage = targetPkg,
+                        description = action.description
+                    )
+                    try {
+                        val obj = JSONObject(raw)
+                        if (!obj.optBoolean("ok", false)) {
+                            val err = obj.optString("message", obj.optString("code", ""))
+                            if (err.isNotBlank()) showToast(err)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            is TapAction.CopyText -> serviceScope.launch(Dispatchers.IO) {
+                composerOps.performSdkClipboardSet(moduleId.orEmpty(), ownerId.orEmpty(), action.text)
+            }
+            is TapAction.InsertText -> {
+                if (ownerId.isNullOrBlank()) return
+                serviceScope.launch(Dispatchers.IO) {
+                    insertOps.performCtxInsert(ownerId, moduleId.orEmpty(), action.text, clearInput = false, markDone = false)
+                }
+            }
+            is TapAction.PythonCallback -> {
+                val selectedJson = org.json.JSONArray(selectedIds).toString()
+                try {
+                    appRef.backendExecutor.execute {
+                        if (!isDestroyed && !securityGuard.isPaused()) {
+                            appRef.pythonHost.dispatchOverlayCallback(overlayId, "tap", action.actionId, selectedJson)
+                        }
+                    }
+                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                }
+            }
+        }
+    }
+
+    private fun handlePluginOverlayDismissed(overlayId: String) {
+        if (isDestroyed || !::appRef.isInitialized) return
+        try {
+            appRef.backendExecutor.execute {
+                if (!isDestroyed) {
+                    appRef.pythonHost.dispatchOverlayCallback(overlayId, "dismiss", "", "[]")
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
     }
 
     private fun hasAnyActiveOverlay(): Boolean =
         promptOverlay.isActive() ||
             floatingPillOverlay.isActive() ||
+            (::appRef.isInitialized && pluginOverlayHost.isActive()) ||
             contextOverlay.isActive() ||
             overlayToast.isActive()
 
@@ -792,9 +885,10 @@ class AssistantService : AccessibilityService() {
             if (isDestroyed || !hasAnyActiveOverlay()) return@Runnable
             val promptPkg = if (promptOverlay.isActive()) promptOverlay.activeTargetPackage() else null
             val pillPkg = if (floatingPillOverlay.isActive()) floatingPillOverlay.activeTargetPackage() else null
+            val pluginPkgs = if (pluginOverlayHost.isActive()) pluginOverlayHost.activeTargetPackages() else emptyList()
             val ctxPkg = if (contextOverlay.isActive()) contextOverlay.activeTargetPackage() else null
             val toastPkg = if (overlayToast.isActive()) overlayToast.activeTargetPackage() else null
-            val pkgs = listOfNotNull(promptPkg, pillPkg, ctxPkg, toastPkg).distinct()
+            val pkgs = (listOfNotNull(promptPkg, pillPkg, ctxPkg, toastPkg) + pluginPkgs).distinct()
             if (pkgs.isEmpty()) return@Runnable
             try {
                 appRef.backendExecutor.execute {
@@ -802,6 +896,7 @@ class AssistantService : AccessibilityService() {
                     val states = pkgs.associateWith { PromptAnchorResolver.inspectTargetWindow(this, it) }
                     promptPkg?.let { p -> states[p]?.let { promptOverlay.applyTargetWindowState(it) } }
                     pillPkg?.let { p -> states[p]?.let { floatingPillOverlay.applyTargetWindowState(it) } }
+                    pluginPkgs.forEach { p -> states[p]?.let { pluginOverlayHost.applyTargetWindowState(p, it) } }
                     ctxPkg?.let { p -> if (states[p]?.visible == false) contextOverlay.dismiss() }
                     toastPkg?.let { p -> if (states[p]?.visible == false) overlayToast.dismiss() }
                 }
@@ -846,6 +941,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
         overlayToast.dismiss()
         serviceScope.cancel()
         if (::appRef.isInitialized) appRef.setSessionBridgeActions(null)
