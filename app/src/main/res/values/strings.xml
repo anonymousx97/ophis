@@ -333,4 +333,6 @@
     <string name="modules_action_install_reqs" translatable="false">Install deps</string>
     <string name="share_received_uri" translatable="false">Audio ready</string>
     <string name="toast_send_kept_reason" translatable="false">Could not send (%1$s) — result kept</string>
+    <string name="settings_overlay_perm_title" translatable="false">Display over other apps</string>
+    <string name="settings_overlay_perm_desc" translatable="false">Lets status pills, toasts, and overlays draw below Quick Settings and stay scoped to the target app.</string>
 </resources>

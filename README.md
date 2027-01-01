@@ -34,7 +34,7 @@ Fork of [SwiftSlate](https://github.com/Musheer360/SwiftSlate) fully rebuilt by 
 | **Modules** | `Plugins`, `Built-ins`, and optional `Adapters` tabs with Commands Pause, Allowed Apps shortcut, reload, import/reset menu, and `+` FAB. |
 | **Tasks** | Scheduled and event-driven Python tasks with Tasks Pause, reload, **Run**, **+ Add Trigger**, and `+` New Task FAB. |
 | **Console** | RAM log buffer with retroactive **Verbose** toggle, filters, highlighted badges & trigger map, Soft/Hard `:python` restart, `Dumps` tab, `Copy`, and `Clear`. |
-| **Settings** | Trigger prefix and closing trigger, App Allowlist, memory limits, permissions, Media Keyboard, Dev Mode (`127.0.0.1`), and log/dump controls. |
+| **Settings** | Trigger prefix and closing trigger, App Allowlist, memory limits, unified Permissions (including Storage Access, Media Keyboard, and Display over other apps), Dev Mode (`127.0.0.1`), and log/dump controls. |
 
 ---
 
@@ -80,7 +80,7 @@ See [**docs/plugins.md**](docs/plugins.md) for the full guide covering:
 ## Releases & Building
 
 - **CI & releases:** GitHub Actions runs `lint`, `test`, and `pytest` automatically. Updating `version.txt` on `main` or pushing a `v*` tag signs and publishes a release APK with a `.sha256` checksum and SLSA attestation. Pull requests upload a debug-signed side-by-side `Rei Preview` APK.
-- **Requirements:** `minSdk = 24` (Android 7.0+), `arm64-v8a`. Accessibility screenshots and `MANAGE_EXTERNAL_STORAGE` require API 30+ (window capture API 34+); shade dismissal requires API 31+.
+- **Requirements:** `minSdk = 24` (Android 7.0+), `arm64-v8a`. Accessibility screenshots and `MANAGE_EXTERNAL_STORAGE` require API 30+ (window capture API 34+); shade dismissal and dynamic Material 3 colors require API 31+. Target-app overlays (`TYPE_APPLICATION_OVERLAY`, below Quick Settings/shade) require API 26+ and **Settings → Display over other apps**; non-interactive visuals (`ctx.display`, toasts, context scrim) fall back to system `Toast` when not granted.
 - **Known OS behavior:** Android 13+ requires **App info → ⋮ → Allow restricted settings** for sideloaded accessibility services. Some banking apps restrict access while any accessibility service is enabled. Exempt Rei from battery optimization on aggressive OEM ROMs.
 
 ### Tech Stack

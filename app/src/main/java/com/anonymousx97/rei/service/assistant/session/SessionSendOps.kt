@@ -115,7 +115,8 @@ internal class SessionSendOps(
                     }
                     if (!liveSession.replyMetaJson.isNullOrBlank()) {
                         val budgetMs = minOf(ctx.getModuleReplyLookupMaxMs(liveSession.moduleId), SessionContextOps.MAX_REPLY_SCROLL_BUDGET_MS)
-                        withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context)) }
+                        val anchor = PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, liveSession.originPackage)
+                        withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context), anchor) }
                         val tag = try {
                             ctx.appAdapterHost.beforeInsert(liveSession, budgetMs)
                         } finally {
@@ -290,7 +291,8 @@ internal class SessionSendOps(
             }
             if (!effectiveSession.replyMetaJson.isNullOrBlank()) {
                 val budgetMs = minOf(ctx.getModuleReplyLookupMaxMs(moduleId), SessionContextOps.MAX_REPLY_SCROLL_BUDGET_MS)
-                withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context)) }
+                val anchor = PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, effectiveSession.originPackage)
+                withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context), anchor) }
                 val tag = try {
                     ctx.appAdapterHost.beforeInsert(effectiveSession, budgetMs)
                 } finally {

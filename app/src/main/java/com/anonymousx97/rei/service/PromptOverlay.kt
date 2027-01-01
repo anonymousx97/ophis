@@ -22,9 +22,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Fallback frosted `TYPE_ACCESSIBILITY_OVERLAY` prompt card using the exact same monochrome
- * SwiftSlate **Unified Box** and top-down `Reject -> Insert -> Send` layout as
- * [com.anonymousx97.rei.service.ime.Dialog] via [PromptStyle] and [PromptCardBuilder].
+ * Fallback frosted prompt card (`TYPE_APPLICATION_OVERLAY` when granted on API 26+, else
+ * `TYPE_ACCESSIBILITY_OVERLAY`) using the exact same monochrome SwiftSlate **Unified Box** and
+ * top-down `Reject -> Insert -> Send` layout as [com.anonymousx97.rei.service.ime.Dialog] via
+ * [PromptStyle] and [PromptCardBuilder].
  *
  * - Fits directly to the target input box bounds (`anchor.left .. anchor.right`, never centered).
  * - Uses API 31+ `FLAG_BLUR_BEHIND` + `blurBehindRadius` when available.
@@ -46,6 +47,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     @Volatile private var reanchorRunnable: Runnable? = null
     @Volatile private var reanchorTrigger: (() -> Unit)? = null
     @Volatile private var reanchorCallback: ((String?, (PromptStyle.PromptAnchor?) -> Unit) -> Unit)? = null
+    @Volatile private var windowStateApplier: ((TargetWindowState) -> Unit)? = null
 
     /** Supplies the screen-space input and host window bounds for the next [showDialog] call. */
     internal fun setNextAnchor(bounds: SnapshotBounds?) {
@@ -69,8 +71,15 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
     }
 
     fun isActive(): Boolean = activeView != null
+    fun isFloatingActive(): Boolean = activeWindowBounds != null
     fun activeTargetPackage(): String? = activePackage
     internal fun activeWindow(): SnapshotBounds? = activeWindowBounds
+
+    /** Applies an off-thread target-window visibility/bounds snapshot without dropping unfocused floating windows. */
+    internal fun applyTargetWindowState(state: TargetWindowState) {
+        if (activeView == null) return
+        handler.post { windowStateApplier?.invoke(state) }
+    }
 
     /** Requests a debounced off-thread re-anchor (e.g. after soft keyboard closes). */
     fun requestReanchor() {
@@ -234,7 +243,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
             val params = WindowManager.LayoutParams(
                 span.width,
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                OverlayWindowSupport.resolvePromptWindowType(context),
                 baseFlags,
                 PixelFormat.TRANSLUCENT
             ).apply {
@@ -384,6 +393,20 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
                 activeWindowBounds = appWindow
                 shownAtMs = SystemClock.elapsedRealtime()
                 reanchorTrigger = { handler.post { scheduleReanchor() } }
+                windowStateApplier = { state ->
+                    if (token == dialogToken && activeView === container) {
+                        if (!state.visible) {
+                            finish(null)
+                        } else if (state.bounds != null && state.isFloating) {
+                            appWindow = state.bounds
+                            activeWindowBounds = state.bounds
+                            span = computeSpan()
+                            reposition()
+                        } else if (appWindow != null && !state.isFloating) {
+                            finish(null)
+                        }
+                    }
+                }
                 container.post {
                     container.requestApplyInsets()
                     reposition()
@@ -434,6 +457,7 @@ class PromptOverlay(private val context: Context, private val handler: Handler) 
         reanchorRunnable?.let { handler.removeCallbacks(it) }
         reanchorRunnable = null
         reanchorTrigger = null
+        windowStateApplier = null
         activeView?.let { view ->
             try {
                 val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager

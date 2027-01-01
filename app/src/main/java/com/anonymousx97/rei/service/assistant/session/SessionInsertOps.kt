@@ -5,6 +5,7 @@ import android.view.HapticFeedbackConstants
 import com.anonymousx97.rei.R
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.service.ContextOverlay
+import com.anonymousx97.rei.service.assistant.PromptAnchorResolver
 import com.anonymousx97.rei.service.assistant.safeRecycle
 import com.anonymousx97.rei.session.BotSession
 import com.anonymousx97.rei.session.CapturedContext
@@ -110,8 +111,9 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
         var contextLost = false
         val outcome: InsertOutcome
         val insertDeadlineMs = SystemClock.elapsedRealtime() + ContextOverlay.WATCHDOG_MS
+        val overlayAnchor = PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, liveSession.originPackage)
         withContext(Dispatchers.Main) {
-            ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context))
+            ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context), overlayAnchor)
         }
         try {
             if (!liveSession.replyMetaJson.isNullOrBlank()) {
@@ -266,7 +268,8 @@ internal class SessionInsertOps(private val ctx: SessionContextOps) {
 
         if (!session.replyMetaJson.isNullOrBlank()) {
             val budgetMs = minOf(ctx.getModuleReplyLookupMaxMs(moduleId), SessionContextOps.MAX_REPLY_SCROLL_BUDGET_MS)
-            withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context)) }
+            val overlayAnchor = PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, session.originPackage)
+            withContext(Dispatchers.Main) { ctx.contextOverlay.show(ctx.service.getString(R.string.overlay_finding_context), overlayAnchor) }
             val tag = try {
                 ctx.appAdapterHost.beforeInsert(session, budgetMs)
             } finally {

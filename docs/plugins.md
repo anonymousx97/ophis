@@ -210,7 +210,7 @@ Every command handler receives a `Context` instance bound to the triggering sess
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `ctx.display(text=None)` | `DisplayHandle` | Async context manager (`async with ctx.display() as d:`). Defaults initial text to `"<cmd>: working..."` when omitted. Supports `await d.show(text)`, `await d.progress(text, current, total)`, and `await d.hide()`. Text is capped at 120 chars; 2 active commands stack vertically in order, and 3+ show the 1st plus `(+N-1)`. |
+| `ctx.display(text=None)` | `DisplayHandle` | Async context manager (`async with ctx.display() as d:`). Defaults initial text to `"<cmd>: working..."` when omitted. Supports `await d.show(text)`, `await d.progress(text, current, total)`, and `await d.hide()`. Text is capped at 120 chars; 2 active commands stack vertically in order, and 3+ show the 1st plus `(+N-1)`. Rendered with `TYPE_APPLICATION_OVERLAY` (below QS/shade) anchored to the active target pane (hides while the target window is hidden/covered; stays attached to unfocused visible floating windows), falling back to a single system `Toast` per command when **Display over other apps** is not granted. |
 | `ctx.is_same_chat()` | `ContextMatch` | Returns `ContextMatch.STRONG`, `AMBIGUOUS`, or `MISMATCH`. |
 
 ### Screen Snapshots & Adapter-Overridden Hooks
@@ -338,7 +338,7 @@ handle.cancel()
 
 ### `sdk.show_dialog` (IME / Overlay Prompt)
 
-Show a monochrome SwiftSlate confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Both `MediaImeService` (docked single-pane / two-pane / floating transparent IME host) and the fallback frosted `TYPE_ACCESSIBILITY_OVERLAY` (`PromptOverlay`) share `PromptStyle.kt` + `PromptCardBuilder.kt`: borderless scrollable tonal text box (`radius=12dp`, `stroke=0`, read-only), optional reply quote strip above the box, dynamic optional `header`/`footer` pill rows, width-proportional scaling (`1.0x -> 1.25x`), and a horizontal pill row (`Reject | Insert | Send`, stacking vertically below `240dp`).
+Show a monochrome SwiftSlate confirmation prompt (up to 3 buttons) and block the calling background thread until tapped, dismissed, paused, or timed out. Both `MediaImeService` (docked single-pane / two-pane / floating transparent IME host) and the fallback frosted `PromptOverlay` (prefers `TYPE_APPLICATION_OVERLAY` beneath QS/shade when **Display over other apps** is granted on API 26+; `TYPE_ACCESSIBILITY_OVERLAY` last resort only when both IME and overlay permission are unavailable) share `PromptStyle.kt` + `PromptCardBuilder.kt`: borderless scrollable tonal text box (`radius=12dp`, `stroke=0`, read-only), optional reply quote strip above the box, dynamic optional `header`/`footer` pill rows, width-proportional scaling (`1.0x -> 1.25x`), and a horizontal pill row (`Reject | Insert | Send`, stacking vertically below `240dp`).
 
 Returns the selected button `id` or `None` (or JSON `{"choice":"<id>","text":"<body>"}` when `editable=True`, keeping `body` unmodified).
 
@@ -550,7 +550,7 @@ Requires granting **Settings → Storage Access** (`MANAGE_EXTERNAL_STORAGE` on 
 | `sdk.storage.list(path="")` | `list[StorageEntry]` | Lists entries in a confined directory (relative to shared external storage root). Up to 200 entries by default. |
 | `sdk.storage.resolve(path)` | `str` | Returns the validated canonical absolute path for direct disk I/O (recommended for streaming files `> 16 MB`). **The path must already exist** — resolve the folder (e.g. `"Download"`), then join your filename in Python. |
 | `sdk.storage.read_mem(path)` | `str` | Reads a bounded file straight into RAM `MemStore` and returns `mem_id`. Fails if it exceeds RAM limits. |
-| `sdk.storage.write_media(path, mem_id)` | `bool` | Writes a `MemStore` entry to a writable shared media folder, creating parent directories if needed. |
+| `sdk.storage.write_media(path, mem_id)` | `bool` | Writes a `MemStore` entry to a writable shared media folder, creating parent directories if needed and triggering `MediaScannerConnection.scanFile()`. |
 
 **Path rules enforced in Kotlin (`ConfinedStorage.kt`):**
 - Rejects `..`, backslashes (`\`), null bytes, and control characters.

@@ -67,6 +67,7 @@ class AssistantService : AccessibilityService() {
         const val PROCESSING_WATCHDOG_MS = 120_000L
         const val FOCUS_FALLBACK_MIN_INTERVAL_MS = 300L
         const val CONTENT_CHANGED_THROTTLE_MS = 250L
+        const val OVERLAY_STATE_CHECK_DEBOUNCE_MS = 100L
         const val MODULE_DEBOUNCE_MS = 300L
     }
 
@@ -456,17 +457,23 @@ class AssistantService : AccessibilityService() {
         // Early return while booting/updating so nothing stalls Accessibility during reconnect.
         if (isDestroyed || !serviceEventsReady || event == null) return
         when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                if (hasAnyActiveOverlay()) {
+                    scheduleOverlayStateCheck()
+                }
+                return
+            }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val evPkg = event.packageName?.toString()
-                if (promptOverlay.isActive()) {
-                    promptOverlay.handleWindowPackageChange(
-                        eventPkg = evPkg,
-                        ownPkg = packageName,
-                        cachedImePkg = taskEventBridge.peekCachedImePackage()
-                    )
-                    if (promptOverlay.isActive() && evPkg != null && evPkg == promptOverlay.activeTargetPackage()) {
-                        scheduleOverlayBoundsCheck(evPkg)
+                if (hasAnyActiveOverlay()) {
+                    if (promptOverlay.isActive() && !promptOverlay.isFloatingActive()) {
+                        promptOverlay.handleWindowPackageChange(
+                            eventPkg = evPkg,
+                            ownPkg = packageName,
+                            cachedImePkg = taskEventBridge.peekCachedImePackage()
+                        )
                     }
+                    scheduleOverlayStateCheck()
                 }
                 val hasTrans = ::appRef.isInitialized && appRef.taskScheduler.hasAppTransitionJobs()
                 val hasLive = ::sessionManager.isInitialized && sessionManager.hasAnyLiveState()
@@ -491,6 +498,9 @@ class AssistantService : AccessibilityService() {
                 val evPkg = event.packageName?.toString() ?: return
                 if (promptOverlay.isActive() && evPkg == promptOverlay.activeTargetPackage()) {
                     promptOverlay.requestReanchor()
+                }
+                if (floatingPillOverlay.isActive() && evPkg == floatingPillOverlay.activeTargetPackage()) {
+                    scheduleOverlayStateCheck()
                 }
                 if (::sessionCtx.isInitialized && sessionManager.liveStatesForPackage(evPkg).isNotEmpty()) {
                     sessionCtx.scheduleLiveContextRefresh(evPkg)
@@ -764,31 +774,42 @@ class AssistantService : AccessibilityService() {
             // Only dismiss on real orientation rotation; keyboard/height resizes re-anchor instead.
             if (rotated) promptOverlay.dismiss() else if (sizeChanged) promptOverlay.requestReanchor()
         }
+        if (floatingPillOverlay.isActive() && (rotated || sizeChanged)) {
+            scheduleOverlayStateCheck()
+        }
     }
 
-    private fun scheduleOverlayBoundsCheck(pkg: String) {
-        val oldWin = promptOverlay.activeWindow() ?: return
-        if (!::appRef.isInitialized) return
+    private fun hasAnyActiveOverlay(): Boolean =
+        promptOverlay.isActive() ||
+            floatingPillOverlay.isActive() ||
+            contextOverlay.isActive() ||
+            overlayToast.isActive()
+
+    private fun scheduleOverlayStateCheck() {
+        if (!::appRef.isInitialized || !hasAnyActiveOverlay()) return
         overlayBoundsCheckRunnable?.let { handler.removeCallbacks(it) }
-        val thresholdPx = dp(PromptStyle.WINDOW_CHANGE_THRESHOLD_DP)
         val r = Runnable {
-            if (isDestroyed || !promptOverlay.isActive()) return@Runnable
+            if (isDestroyed || !hasAnyActiveOverlay()) return@Runnable
+            val promptPkg = if (promptOverlay.isActive()) promptOverlay.activeTargetPackage() else null
+            val pillPkg = if (floatingPillOverlay.isActive()) floatingPillOverlay.activeTargetPackage() else null
+            val ctxPkg = if (contextOverlay.isActive()) contextOverlay.activeTargetPackage() else null
+            val toastPkg = if (overlayToast.isActive()) overlayToast.activeTargetPackage() else null
+            val pkgs = listOfNotNull(promptPkg, pillPkg, ctxPkg, toastPkg).distinct()
+            if (pkgs.isEmpty()) return@Runnable
             try {
                 appRef.backendExecutor.execute {
-                    if (isDestroyed || !promptOverlay.isActive()) return@execute
-                    val curWin = PromptAnchorResolver.readWindowBoundsForPackage(this, pkg)
-                    if (PromptStyle.didWindowBoundsChangeSignificantly(oldWin, curWin, thresholdPx)) {
-                        promptOverlay.dismiss()
-                    } else if (curWin != null && curWin.bottom != oldWin.bottom) {
-                        // Keyboard opened or closed: re-anchor cleanly above the composer instead of closing.
-                        promptOverlay.requestReanchor()
-                    }
+                    if (isDestroyed || !hasAnyActiveOverlay()) return@execute
+                    val states = pkgs.associateWith { PromptAnchorResolver.inspectTargetWindow(this, it) }
+                    promptPkg?.let { p -> states[p]?.let { promptOverlay.applyTargetWindowState(it) } }
+                    pillPkg?.let { p -> states[p]?.let { floatingPillOverlay.applyTargetWindowState(it) } }
+                    ctxPkg?.let { p -> if (states[p]?.visible == false) contextOverlay.dismiss() }
+                    toastPkg?.let { p -> if (states[p]?.visible == false) overlayToast.dismiss() }
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
             }
         }
         overlayBoundsCheckRunnable = r
-        handler.postDelayed(r, 200L)
+        handler.postDelayed(r, OVERLAY_STATE_CHECK_DEBOUNCE_MS)
     }
 
     override fun onDestroy() {

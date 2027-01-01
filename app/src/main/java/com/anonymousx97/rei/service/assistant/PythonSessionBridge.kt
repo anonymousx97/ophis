@@ -94,8 +94,13 @@ internal fun buildPythonSessionActions(
     }
 
     override fun toast(message: String) {
+        val anchor = if (!ctx.isDestroyed() && Looper.myLooper() != Looper.getMainLooper()) {
+            PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null)
+        } else {
+            null
+        }
         ctx.handler.post {
-            if (!ctx.isDestroyed()) overlayToast.show(message.take(200))
+            if (!ctx.isDestroyed()) overlayToast.show(message.take(200), anchor)
         }
     }
 
@@ -178,7 +183,16 @@ internal fun buildPythonSessionActions(
     }
 
     override fun ctxDisplay(sessionId: String, text: String, current: Double, total: Double) {
-        ctx.floatingPillOverlay.showDisplay(sessionId, text, current, total)
+        val anchor = if (!ctx.isDestroyed() &&
+            !ctx.floatingPillOverlay.hasOwner(sessionId) &&
+            Looper.myLooper() != Looper.getMainLooper()
+        ) {
+            val targetPkg = ctx.sessionManager.getLiveState(sessionId)?.originPackage
+            PromptAnchorResolver.resolve(ctx.service, ctx.screenBridge, null, targetPkg)
+        } else {
+            null
+        }
+        ctx.floatingPillOverlay.showDisplay(sessionId, text, current, total, anchor = anchor)
     }
 
     override fun ctxDisplayHide(sessionId: String) {
