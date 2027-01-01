@@ -488,7 +488,7 @@ internal class PythonWorkerClient(
                 threadPrefix = "ReiPyC",
                 onRequestSuspend = { method, args ->
                     when (method) {
-                        "hello", "log" -> handleControlRequest(method, args)
+                        "hello", "log", "worker_ping" -> handleControlRequest(method, args)
                         "host" -> {
                             val hostMethod = PyRpcChannel.optString(args, 0, "")
                             val hostArgs = args.optJSONArray(1) ?: JSONArray()
