@@ -427,7 +427,7 @@ class AssistantService : AccessibilityService() {
                 handler.post {
                     if (!isDestroyed) {
                         overlayToast.show("Python worker stopped after repeated hangs — Global Pause enabled")
-                        onUpdateTriggers()
+                        updateTriggers()
                     }
                 }
             }

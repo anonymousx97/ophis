@@ -18,12 +18,13 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_trigger_prefix_desc">Symbol(s) used before command names (e.g., %1$sping).</string>
+    <string name="settings_triggers_title" translatable="false">Triggers</string>
+    <string name="settings_trigger_prefix_title" translatable="false">Trigger prefix</string>
+    <string name="settings_trigger_prefix_desc">Symbol(s) used before command names (e.g., %1$sping). One trigger only — single or multiple symbols, no spaces.</string>
     <string name="settings_prefix_error_length">Cannot be empty</string>
     <string name="settings_prefix_error_whitespace">Cannot be whitespace</string>
     <string name="settings_prefix_error_alphanumeric">Cannot be a letter or digit</string>
-    <string name="settings_triggers_title" translatable="false">Triggers</string>
-    <string name="settings_closing_trigger_toggle" translatable="false">Closing trigger (optional)</string>
+    <string name="settings_closing_trigger_toggle" translatable="false">Closing trigger</string>
     <string name="settings_closing_trigger_desc" translatable="false">Only used by commands that need an ending marker (e.g., .now and .py). One trigger only — single or multiple symbols, no spaces.</string>
     <string name="settings_closing_trigger_error_empty" translatable="false">Cannot be empty</string>
     <string name="settings_closing_trigger_error_whitespace" translatable="false">Use one trigger only (no spaces)</string>

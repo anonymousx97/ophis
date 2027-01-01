@@ -220,6 +220,9 @@ class FakeHostBridge:
         self.calls.append(("ctxDisplayHide", (session_id,)))
         return self._pop_or("ctxDisplayHide", self._ok(True))
 
+    def leasePing(self, kind: str, key: str) -> None:
+        self.calls.append(("leasePing", (kind, key)))
+
     def ctxCommitSend(
         self,
         owner_id: str,
