@@ -22,6 +22,7 @@ from typing import Any
 
 MAX_FRAME_BYTES = 16 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 120.0
+WORKER_PING_INTERVAL_S = 10.0
 _SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
 _SDK_ASYNC: dict[str, tuple[str, str]] = {
     "dispatch_command": ("sdk.dispatcher", "dispatch_command"),
@@ -113,8 +114,26 @@ class _RpcClient:
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
         self._write_queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+        self._ping_task: asyncio.Task[None] | None = None
         self._closed = False
         self.bridge = RpcBridge(self)
+
+    def _start_worker_pinger(self) -> None:
+        if self._closed or (self._ping_task is not None and not self._ping_task.done()):
+            return
+        self._ping_task = self._loop.create_task(self._worker_ping_loop())
+
+    async def _worker_ping_loop(self) -> None:
+        try:
+            while not self._closed:
+                await asyncio.sleep(WORKER_PING_INTERVAL_S)
+                if self._closed:
+                    break
+                if self.bridge.paused_cache is True:
+                    continue
+                self.call_nowait("worker_ping", [])
+        except asyncio.CancelledError:
+            pass
 
     def _enqueue_frame(self, payload: dict[str, Any]) -> None:
         if self._closed:
@@ -264,6 +283,7 @@ class _RpcClient:
         ok = await asyncio.to_thread(fn, self.bridge, diverged)
         if ok:
             self._sync_sdk_state(initial_paused, set_loop=True)
+            self._start_worker_pinger()
         return {"ok": bool(ok), "fallback": bool(self._host.isUsingFallbackSdk())}
 
     async def _rpc_call_sdk(self, a: list[Any]) -> str | None:
@@ -311,6 +331,9 @@ class _RpcClient:
         if self._closed:
             return
         self._closed = True
+        if self._ping_task is not None and not self._ping_task.done():
+            self._ping_task.cancel()
+        self._ping_task = None
         self.fail_all_pending("worker_died")
         with suppress(asyncio.QueueFull, RuntimeError):
             self._write_queue.put_nowait(None)

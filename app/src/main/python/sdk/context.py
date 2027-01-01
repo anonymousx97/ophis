@@ -10,22 +10,24 @@ from .errors import ActionFailed, AdapterError, ContextMismatch
 from .types import Chat, Command, ContextMatch, Message
 
 
-class DisplayHandle:
+class DisplayHandle(_state.LeasedHandle):
     """Async context manager and live handle for the floating status/progress pill."""
 
     def __init__(self, session_id: str, initial_text: str | None = None) -> None:
+        super().__init__(lease_kind="display", lease_key=session_id, leased=True)
         self._session_id = session_id
         self._initial_text = initial_text
-        self._closed = False
 
     async def show(self, text: str) -> None:
         if self._closed:
             return
+        self._ensure_heartbeat()
         await _state.invoke("ctxDisplay", self._session_id, str(text), -1.0, -1.0, action="display.show")
 
     async def progress(self, text: str, current: float, total: float) -> None:
         if self._closed:
             return
+        self._ensure_heartbeat()
         await _state.invoke(
             "ctxDisplay",
             self._session_id,
@@ -36,18 +38,16 @@ class DisplayHandle:
         )
 
     async def hide(self) -> None:
-        if self._closed:
-            return
-        self._closed = True
+        await self.close()
+
+    async def _on_close(self) -> None:
         await _state.invoke("ctxDisplayHide", self._session_id, action="display.hide")
 
     async def __aenter__(self) -> Self:
+        self._ensure_heartbeat()
         if self._initial_text is not None:
             await self.show(self._initial_text)
         return self
-
-    async def __aexit__(self, *_exc: object) -> None:
-        await self.hide()
 
 
 class NotifyHandle:

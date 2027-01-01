@@ -6,7 +6,7 @@ import json
 import threading
 import uuid
 from collections.abc import Callable
-from typing import Any, Self
+from typing import Any
 
 from . import _state
 from .errors import ActionFailed, ServicePaused
@@ -53,7 +53,7 @@ class OverlayAction:
         return {"action": "toast", "text": str(text)}
 
 
-class OverlayHandle:
+class OverlayHandle(_state.LeasedHandle):
     """Async handle for an active plugin overlay (`async with`, `update`, `wait`, `dismiss`)."""
 
     def __init__(
@@ -61,11 +61,19 @@ class OverlayHandle:
         overlay_id: str,
         wait_event: asyncio.Event | None = None,
         last_event_box: list[dict[str, Any] | None] | None = None,
+        *,
+        leased: bool = True,
     ) -> None:
+        super().__init__(lease_kind="overlay", lease_key=overlay_id, leased=leased)
         self.id = str(overlay_id)
         self._wait_event = wait_event
         self._last_event_box = last_event_box if last_event_box is not None else [None]
-        self._closed = False
+        if leased:
+            with _lock:
+                entry = _callbacks.get(self.id)
+                if entry is not None:
+                    entry["stop_heartbeat"] = self._stop_heartbeat
+            self._ensure_heartbeat()
 
     async def update(self, spec: dict[str, Any] | None = None, **kwargs: Any) -> OverlayHandle:
         return await draw(spec, id=self.id, **kwargs)
@@ -108,14 +116,15 @@ class OverlayHandle:
         if self._closed:
             return False
         self._closed = True
+        self._stop_heartbeat()
+        return await self._dismiss_remote()
+
+    async def _dismiss_remote(self) -> bool:
         clear_callbacks(self.id)
         return bool(await _state.invoke("overlayDismiss", self.id, action="overlay.dismiss"))
 
-    async def __aenter__(self) -> Self:
-        return self
-
-    async def __aexit__(self, *_exc: object) -> None:
-        await self.dismiss()
+    async def _on_close(self) -> None:
+        await self._dismiss_remote()
 
     def __str__(self) -> str:
         return self.id
@@ -289,7 +298,7 @@ async def draw(
         cur = _callbacks.get(overlay_id, {})
         ev = cur.get("wait_event")
         out_box = cur.get("last_event_box")
-    return OverlayHandle(overlay_id, ev, out_box)
+    return OverlayHandle(overlay_id, ev, out_box, leased=not raw.get("persist", False))
 
 
 async def dismiss(overlay_id: str) -> bool:
@@ -333,6 +342,9 @@ async def dispatch_callback(
 
     if event_kind == "dismiss":
         cb = entry.get("on_dismiss")
+        stop_hb = entry.get("stop_heartbeat")
+        if callable(stop_hb):
+            stop_hb()
         clear_callbacks(key)
     elif event_kind == "tap":
         cb = entry.get("actions", {}).get(str(node_id))

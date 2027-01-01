@@ -200,6 +200,8 @@ internal interface SessionBridgeActions {
 
     fun overlayCanDraw(): String = HostBridge.okJson(false)
 
+    fun leasePing(kind: String, key: String) {}
+
     fun jobSchedule(moduleId: String?, specJson: String): String =
         HostBridge.errJson(HostBridge.CODE_SERVICE_DISCONNECTED, "service_disconnected")
 
@@ -776,6 +778,10 @@ class HostBridge internal constructor(
 
     fun overlayCanDraw(): String =
         sessionActionsProvider().overlayCanDraw()
+
+    fun leasePing(kind: String, key: String) {
+        sessionActionsProvider().leasePing(kind, key)
+    }
 
     fun jobSchedule(moduleId: String?, specJson: String): String {
         guardRuntime(moduleId = moduleId)?.let { return it }

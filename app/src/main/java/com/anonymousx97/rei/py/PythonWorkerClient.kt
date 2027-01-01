@@ -6,7 +6,10 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import com.anonymousx97.rei.backgroundThreadFactory
@@ -19,6 +22,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -36,6 +40,10 @@ internal class PythonWorkerClient(
         private const val MAX_QUICK_CRASHES = 3
         private const val QUICK_CRASH_WINDOW_MS = 10_000L
         private const val BACKOFF_MS = 5_000L
+        private const val WORKER_PING_TIMEOUT_MS = 20_000L
+        private const val WATCHDOG_CHECK_INTERVAL_MS = 5_000L
+        private const val MAX_WATCHDOG_RESTARTS = 3
+        private const val WATCHDOG_RESTART_WINDOW_MS = 60_000L
     }
 
     private val appContext = context.applicationContext ?: context
@@ -80,6 +88,107 @@ internal class PythonWorkerClient(
     @Volatile
     var onWorkerDisconnected: (() -> Unit)? = null
 
+    @Volatile
+    var onWatchdogExhausted: (() -> Unit)? = null
+
+    @Volatile
+    private var lastWorkerPingAtMs: Long = 0L
+
+    @Volatile
+    private var lastWatchdogScreenOn: Boolean = true
+
+    @Volatile
+    private var watchdogRestartCount: Int = 0
+
+    @Volatile
+    private var lastWatchdogRestartAtMs: Long = 0L
+
+    @Volatile
+    private var watchdogScheduled: Boolean = false
+
+    private val watchdogHandler = Handler(Looper.getMainLooper())
+    private val watchdogExecutor = Executors.newSingleThreadExecutor(backgroundThreadFactory("rei-py-watchdog"))
+    private val powerManager by lazy { appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager }
+
+    private val watchdogRunnable = object : Runnable {
+        override fun run() {
+            watchdogScheduled = false
+            if (!sdkReady || channel?.isClosed() != false) return
+            val paused = isPausedProvider()
+            val interactive = try {
+                powerManager?.isInteractive != false
+            } catch (_: Throwable) {
+                true
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (paused || (!interactive && activeCalls.get() == 0)) {
+                lastWatchdogScreenOn = interactive
+                lastWorkerPingAtMs = now
+                scheduleWatchdog()
+                return
+            }
+            if (!lastWatchdogScreenOn && interactive) {
+                // Returning from screen-off / Doze: reset grace window so we never false-restart.
+                lastWatchdogScreenOn = true
+                lastWorkerPingAtMs = now
+                scheduleWatchdog()
+                return
+            }
+            lastWatchdogScreenOn = interactive
+            val lastPing = lastWorkerPingAtMs
+            if (lastPing > 0L && now - lastPing > WORKER_PING_TIMEOUT_MS) {
+                handleWatchdogTimeout(now)
+                return
+            }
+            scheduleWatchdog()
+        }
+    }
+
+    private fun scheduleWatchdog() {
+        if (!sdkReady || channel?.isClosed() != false) return
+        if (watchdogScheduled) return
+        watchdogScheduled = true
+        watchdogHandler.postDelayed(watchdogRunnable, WATCHDOG_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopWatchdog() {
+        watchdogScheduled = false
+        watchdogHandler.removeCallbacks(watchdogRunnable)
+    }
+
+    private fun handleWatchdogTimeout(now: Long) {
+        if (now - lastWatchdogRestartAtMs < WATCHDOG_RESTART_WINDOW_MS) {
+            watchdogRestartCount++
+        } else {
+            watchdogRestartCount = 1
+        }
+        lastWatchdogRestartAtMs = now
+        val attempt = watchdogRestartCount
+        if (attempt > MAX_WATCHDOG_RESTARTS) {
+            LogBuffer.log("Python", "watchdog exhausted after $MAX_WATCHDOG_RESTARTS restarts — pausing")
+            watchdogRestartCount = 0
+            try {
+                watchdogExecutor.execute {
+                    killWorker()
+                    onWatchdogExhausted?.invoke()
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+            }
+            return
+        }
+        LogBuffer.log("Python", "watchdog timeout (no ping > ${WORKER_PING_TIMEOUT_MS}ms); restarting ($attempt/$MAX_WATCHDOG_RESTARTS)")
+        try {
+            watchdogExecutor.execute {
+                val ok = hardRestart()
+                if (!ok && attempt >= MAX_WATCHDOG_RESTARTS) {
+                    killWorker()
+                    onWatchdogExhausted?.invoke()
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+    }
+
     fun isStarted(): Boolean = channel?.isClosed() == false && sdkReady
 
     fun isUsingFallbackSdk(): Boolean = usingFallbackSdk
@@ -110,6 +219,8 @@ internal class PythonWorkerClient(
         if (ok) {
             usingFallbackSdk = payload?.optBoolean("fallback", false) ?: false
             sdkReady = true
+            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
+            scheduleWatchdog()
         }
         return ok
     }
@@ -127,6 +238,8 @@ internal class PythonWorkerClient(
         if (ok) {
             usingFallbackSdk = payload?.optBoolean("fallback", false) ?: false
             sdkReady = true
+            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
+            scheduleWatchdog()
         }
         return ok
     }
@@ -138,6 +251,7 @@ internal class PythonWorkerClient(
     }
 
     fun onPaused() {
+        stopWatchdog()
         val ch = channel
         ch?.failAllPending(HostBridge.CODE_PAUSED)
         if (activeCalls.get() > 0) {
@@ -151,6 +265,8 @@ internal class PythonWorkerClient(
     fun onResumed() {
         val ch = channel
         if (ch != null && !ch.isClosed()) {
+            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
+            scheduleWatchdog()
             ch.callNoWait("set_paused", JSONArray().put(false))
         }
     }
@@ -399,6 +515,11 @@ internal class PythonWorkerClient(
     private fun handleControlRequest(method: String, args: JSONArray): Any? = when (method) {
         "hello" -> {
             workerPid = PyRpcChannel.optInt(args, 0, -1)
+            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
+            true
+        }
+        "worker_ping" -> {
+            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
             true
         }
         "log" -> {
@@ -415,6 +536,7 @@ internal class PythonWorkerClient(
     }
 
     private fun handleWorkerDisconnect() {
+        stopWatchdog()
         val wasIntentional = intentionalKill
         val oldConn = serviceConnection
         serviceConnection = null
@@ -439,6 +561,7 @@ internal class PythonWorkerClient(
     }
 
     fun killWorker() {
+        stopWatchdog()
         intentionalKill = true
         val pid: Int
         val oldCh: PyRpcChannel?

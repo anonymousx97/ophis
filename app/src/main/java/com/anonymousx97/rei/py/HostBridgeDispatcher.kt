@@ -132,6 +132,10 @@ internal class HostBridgeDispatcher(private val bridge: HostBridge) {
         "overlayDraw" -> bridge.overlayDraw(optString(a, 0), optStringOrNull(a, 1), optString(a, 2))
         "overlayDismiss" -> bridge.overlayDismiss(optString(a, 0))
         "overlayCanDraw" -> bridge.overlayCanDraw()
+        "leasePing" -> {
+            bridge.leasePing(optString(a, 0), optString(a, 1))
+            true
+        }
         "jobSchedule" -> bridge.jobSchedule(optStringOrNull(a, 0), optString(a, 1))
         "jobRunNow" -> bridge.jobRunNow(
             optStringOrNull(a, 0), optString(a, 1), optString(a, 2), optString(a, 3)

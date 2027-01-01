@@ -197,6 +197,7 @@ internal fun buildPythonSessionActions(
     }
 
     override fun ctxDisplayHide(sessionId: String) {
+        ctx.leaseWatchdog.release("display", sessionId)
         ctx.floatingPillOverlay.dismissDisplay(sessionId)
     }
 
@@ -294,11 +295,19 @@ internal fun buildPythonSessionActions(
         return if (ok) HostBridge.okJson(true) else HostBridge.errJson(HostBridge.CODE_ACTION_FAILED, err ?: "overlay_failed")
     }
 
-    override fun overlayDismiss(overlayId: String): String =
-        HostBridge.okJson(ctx.pluginOverlayHost.dismiss(overlayId))
+    override fun overlayDismiss(overlayId: String): String {
+        ctx.leaseWatchdog.release("overlay", overlayId)
+        return HostBridge.okJson(ctx.pluginOverlayHost.dismiss(overlayId))
+    }
 
     override fun overlayCanDraw(): String =
         HostBridge.okJson(OverlayWindowSupport.canDrawOverlays(ctx.service))
+
+    override fun leasePing(kind: String, key: String) {
+        if (!ctx.isDestroyed() && !ctx.securityGuard.isPaused()) {
+            ctx.leaseWatchdog.ping(kind, key)
+        }
+    }
 
     override fun jobRunNow(moduleId: String?, taskId: String, argsJson: String, kwargsJson: String): String =
         ctx.app.runTaskNow(taskId, argsJson, kwargsJson)

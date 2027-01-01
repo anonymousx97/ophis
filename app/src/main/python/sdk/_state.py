@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 from .errors import ServicePaused, raise_for_error
 
@@ -249,3 +249,75 @@ async def invoke(
         reason=str(payload.get("reason") or payload.get("code") or "failed"),
     )
     return None
+
+
+LEASE_PING_INTERVAL_S = 2.0
+
+
+class LeasedHandle:
+    """Shared async base class for long-running helper handles with a periodic lease ping.
+
+    Subclasses (`DisplayHandle`, `OverlayHandle`, ...) implement `_on_close()` and call
+    `_ensure_heartbeat()` when active. When `leased=False`, no background ping runs.
+    """
+
+    def __init__(
+        self,
+        lease_kind: str,
+        lease_key: str,
+        *,
+        leased: bool = True,
+        ping_interval_s: float = LEASE_PING_INTERVAL_S,
+    ) -> None:
+        self._lease_kind = lease_kind
+        self._lease_key = lease_key
+        self._leased = leased
+        self._ping_interval_s = ping_interval_s
+        self._closed = False
+        self._heartbeat_task: asyncio.Task[None] | None = None
+
+    def _ensure_heartbeat(self) -> None:
+        if not self._leased or self._closed:
+            return
+        if self._heartbeat_task is not None and not self._heartbeat_task.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        invoke_nowait("leasePing", self._lease_kind, self._lease_key)
+        self._heartbeat_task = loop.create_task(self._heartbeat_loop())
+
+    async def _heartbeat_loop(self) -> None:
+        pause_ev = _get_pause_event()
+        try:
+            while not self._closed and not pause_ev.is_set():
+                await asyncio.sleep(self._ping_interval_s)
+                if self._closed or pause_ev.is_set():
+                    break
+                invoke_nowait("leasePing", self._lease_kind, self._lease_key)
+        except asyncio.CancelledError:
+            pass
+
+    def _stop_heartbeat(self) -> None:
+        task = self._heartbeat_task
+        self._heartbeat_task = None
+        if task is not None and not task.done():
+            task.cancel()
+
+    async def _on_close(self) -> None:
+        """Subclass hook to tear down the Kotlin-side resource."""
+
+    async def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._stop_heartbeat()
+        await self._on_close()
+
+    async def __aenter__(self) -> Self:
+        self._ensure_heartbeat()
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        await self.close()

@@ -15,6 +15,7 @@ import com.anonymousx97.rei.module.ModuleRuntime
 import com.anonymousx97.rei.py.HostBridge
 import com.anonymousx97.rei.service.ContextOverlay
 import com.anonymousx97.rei.service.FloatingPillOverlay
+import com.anonymousx97.rei.service.LeaseWatchdog
 import com.anonymousx97.rei.service.PromptOverlay
 import com.anonymousx97.rei.service.overlay.PluginOverlayHost
 import com.anonymousx97.rei.service.ScreenBridge
@@ -73,6 +74,7 @@ internal class SessionContextOps(
     val promptOverlay: PromptOverlay,
     val floatingPillOverlay: FloatingPillOverlay,
     val pluginOverlayHost: PluginOverlayHost,
+    val leaseWatchdog: LeaseWatchdog,
     val isDestroyed: () -> Boolean,
     val showToast: suspend (String) -> Unit,
     val performHapticFeedback: (Int) -> Unit,

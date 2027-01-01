@@ -28,6 +28,9 @@ class _FakeOverlayBridge:
     def clearRefs(self, owner_id: str) -> None:  # noqa: N802
         self.calls.append(("clearRefs", (owner_id,)))
 
+    def leasePing(self, kind: str, key: str) -> None:  # noqa: N802
+        self.calls.append(("leasePing", (kind, key)))
+
 
 def test_overlay_draw_callbacks_and_native_actions() -> None:
     async def _run() -> None:
@@ -108,3 +111,24 @@ def test_overlay_action_helpers() -> None:
     assert overlay.OverlayAction.copy_text("hi") == {"action": "copy_text", "text": "hi", "dismiss": False}
     assert overlay.OverlayAction.insert_text("hi") == {"action": "insert_text", "text": "hi", "dismiss": True}
     assert overlay.OverlayAction.toast("ok") == {"action": "toast", "text": "ok"}
+
+
+def test_leased_handle_pings_and_cancels() -> None:
+    async def _run() -> None:
+        bridge = _FakeOverlayBridge()
+        _state.configure(bridge, "/tmp/rei-test")
+        _state.set_loop(asyncio.get_running_loop())
+        closed: list[bool] = []
+
+        class _TestHandle(_state.LeasedHandle):
+            async def _on_close(self) -> None:
+                closed.append(True)
+
+        async with _TestHandle("display", "s1", ping_interval_s=0.05):
+            await asyncio.sleep(0.13)
+        pings = [c for c in bridge.calls if c[0] == "leasePing"]
+        assert len(pings) >= 2
+        assert pings[0][1] == ("display", "s1")
+        assert closed == [True]
+
+    asyncio.run(_run())

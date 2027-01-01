@@ -131,6 +131,15 @@ class AssistantService : AccessibilityService() {
     private val contextOverlay by lazy { ContextOverlay(this@AssistantService, handler) }
     private val promptOverlay by lazy { PromptOverlay(this@AssistantService, handler) }
     private val floatingPillOverlay by lazy { FloatingPillOverlay(this@AssistantService, handler) }
+    private val leaseWatchdog by lazy {
+        LeaseWatchdog(handler = handler) { kind, key ->
+            LogBuffer.log("Watchdog", "lease expired: $kind:$key")
+            when (kind) {
+                "display" -> floatingPillOverlay.dismissDisplay(key)
+                "overlay" -> if (::appRef.isInitialized) pluginOverlayHost.dismiss(key)
+            }
+        }
+    }
     private val pluginOverlayHost by lazy {
         PluginOverlayHost(
             context = this@AssistantService,
@@ -390,6 +399,7 @@ class AssistantService : AccessibilityService() {
                 promptOverlay = promptOverlay,
                 floatingPillOverlay = floatingPillOverlay,
                 pluginOverlayHost = pluginOverlayHost,
+                leaseWatchdog = leaseWatchdog,
                 isDestroyed = { isDestroyed },
                 showToast = ::showToast,
                 performHapticFeedback = ::performHapticFeedback,
@@ -408,8 +418,18 @@ class AssistantService : AccessibilityService() {
             imeCommiter.attachRecoveryHook()
             imeCommiter.recoverPendingImeIfAny()
             app.pythonHost.onWorkerDisconnected = {
+                leaseWatchdog.clearAll()
                 floatingPillOverlay.dismissAll()
                 pluginOverlayHost.dismissAll()
+            }
+            app.pythonHost.onWatchdogExhausted = {
+                securityGuard.setPaused(true)
+                handler.post {
+                    if (!isDestroyed) {
+                        overlayToast.show("Python worker stopped after repeated hangs — Global Pause enabled")
+                        onUpdateTriggers()
+                    }
+                }
             }
             promptOverlay.setReanchorCallback { pkg, deliver ->
                 if (isDestroyed || !::appRef.isInitialized) return@setReanchorCallback
@@ -709,6 +729,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        leaseWatchdog.clearAll()
         if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
     }
 
@@ -718,6 +739,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        leaseWatchdog.clearAll()
         if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
         overlayToast.dismiss()
     }
@@ -914,6 +936,7 @@ class AssistantService : AccessibilityService() {
             appRef.isRuntimeReady = false
             appRef.taskScheduler.onIndexChanged = null
             appRef.pythonHost.onWorkerDisconnected = null
+            appRef.pythonHost.onWatchdogExhausted = null
         }
         super.onDestroy()
         if (::securityGuard.isInitialized) securityGuard.unregisterListener(securityPrefsListener)
@@ -941,6 +964,7 @@ class AssistantService : AccessibilityService() {
         contextOverlay.dismiss()
         promptOverlay.dismiss()
         floatingPillOverlay.dismissAll()
+        leaseWatchdog.clearAll()
         if (::appRef.isInitialized) pluginOverlayHost.dismissAll()
         overlayToast.dismiss()
         serviceScope.cancel()
