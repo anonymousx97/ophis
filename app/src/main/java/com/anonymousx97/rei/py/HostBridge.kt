@@ -44,6 +44,8 @@ class HostBridge internal constructor(
     private val envStore: ModuleEnvStore? = null,
     private val sessionActionsProvider: () -> SessionBridgeActions = { DefaultSessionActions }
 ) {
+    private val actionRateLimiter = ActionRateLimiter()
+
     companion object {
         internal const val ACTION_SCROLL_FORWARD = 4096
         internal const val ACTION_SCROLL_BACKWARD = 8192
@@ -140,6 +142,12 @@ class HostBridge internal constructor(
         return okJson(encodeSnapshot(snap, includeRef = includeRef))
     }
 
+    private fun checkActionRateLimit(moduleId: String?, action: String): String? {
+        if (actionRateLimiter.allow(moduleId)) return null
+        LogBuffer.log("Bridge", "rate_limited action=$action module=${moduleId ?: "default"}")
+        return errJson(CODE_ACTION_FAILED, "rate_limited")
+    }
+
     fun nodeAction(
         ownerId: String,
         moduleId: String?,
@@ -154,6 +162,7 @@ class HostBridge internal constructor(
             LogBuffer.log("Adapter", "denied nodeAction=$actionId")
             return errJson(CODE_APP_NOT_ALLOWED, "adapter may only scroll")
         }
+        if (!adapterMode) checkActionRateLimit(moduleId, "nodeAction")?.let { return it }
         val safeOwner = ownerId.ifBlank { ScreenBridge.DEFAULT_OWNER_ID }
         val args = parseActionArgsJson(argsJson)
         val ok = screenBridge.nodeAction(ref = ref, actionId = actionId, args = args, ownerId = safeOwner)
@@ -170,6 +179,7 @@ class HostBridge internal constructor(
 
     fun globalAction(moduleId: String?, actionId: Int): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
+        checkActionRateLimit(moduleId, "globalAction")?.let { return it }
         val ok = screenBridge.globalAction(actionId)
         return if (ok) okJson(true) else errJson(CODE_ACTION_FAILED, "global_action_failed")
     }
@@ -177,6 +187,7 @@ class HostBridge internal constructor(
     fun gesture(moduleId: String?, strokesJson: String, durationMs: Long): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
+        checkActionRateLimit(moduleId, "gesture")?.let { return it }
         val spec = parseGestureJson(strokesJson, durationMs)
             ?: return errJson(CODE_INVALID_ARGS, "invalid_gesture")
         val ok = screenBridge.gesture(spec) { securityGuard.isPaused() }
