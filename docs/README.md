@@ -34,6 +34,7 @@ Per-file reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adap
 | [`py/log.md`](py/log.md) | `sdk/log.py` | `log`, `install`, `get_logger` |
 | [`py/deps.md`](py/deps.md) | `sdk/deps.py` | `install_reqs`, `preview_reqs`, `install_reqs_json`, `preview_reqs_json` |
 | [`py/dispatcher.md`](py/dispatcher.md) | `sdk/dispatcher.py` | `CommandEntry`, `EventEntry`, `registration_scope`, `register_command`, `register_event`, `build_index`, `dispatch_command`, `dispatch_event` |
+| [`py/dom.md`](py/dom.md) | `sdk/dom.py` | `normalize_text`, `index_by_ref`, `walk_ancestors`, `is_descendant`, `is_inside_any`, `find_owning_row`, `find_by_id`, `first_text`, `collect_descendants` |
 | [`py/loader.md`](py/loader.md) | `sdk/loader.py` (+ `sdk/_meta.py`) | `read_meta`, `read_meta_json`, `reload_all`, `reload_scope`, `get_error_trace`, `get_adapter_error`, `get_context_class`, `call_adapter`, `run_task` |
 | [`py/state.md`](py/state.md) | `sdk/_state.py` | `CallScope`, `LeasedHandle`, `pause_event`, `configure`, `set_loop`, `set_paused`, `is_paused`, `wait_for_pause`, `use_scope`, `invoke`, `invoke_nowait`, `format_error_json` |
 | [`py/callbacks.md`](py/callbacks.md) | `sdk/_callbacks.py` | `CallbackRegistry` (`get`, `copy`, `replace`, `restore`, `clear`, `clear_by_field`) |

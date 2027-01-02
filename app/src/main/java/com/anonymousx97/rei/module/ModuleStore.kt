@@ -86,6 +86,7 @@ class ModuleStore(val pythonRoot: File) {
             "device.py",
             "dialog.py",
             "dispatcher.py",
+            "dom.py",
             "env.py",
             "errors.py",
             "jobs.py",
