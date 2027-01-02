@@ -371,8 +371,8 @@ async def _test_can_draw() -> dict[str, Any]:
     group="Overlay",
     title="Draw overlay preset",
     args={
-        "preset": {"type": "choice", "choices": ["card", "toast", "chips", "progress"], "default": "card"},
-        "v_align": {
+        "preset": {"type": "choice", "choices": ["pill", "banner", "card", "chips", "quick_replies"], "default": "card"},
+        "v": {
             "type": "choice",
             "choices": ["top", "center", "bottom", "input", "above_input", "below_input"],
             "default": "above_input",
@@ -381,21 +381,19 @@ async def _test_can_draw() -> dict[str, Any]:
         "duration_ms": {"type": "int", "default": 2500},
     },
 )
-async def _test_overlay_preset(preset: str, v_align: str, title: str, duration_ms: int) -> dict[str, Any]:
+async def _test_overlay_preset(preset: str, v: str, title: str, duration_ms: int) -> dict[str, Any]:
     kwargs: dict[str, Any] = {
         "preset": preset,
         "title": title,
-        "body": f"preset={preset} · v_align={v_align}",
-        "anchor": {"v_align": v_align, "h_align": "center"},
+        "body": f"preset={preset} · v={v}",
+        "anchor": {"v": v, "h": "center"},
         "duration_ms": max(500, min(15_000, duration_ms)),
     }
-    if preset == "chips":
+    if preset in {"chips", "quick_replies"}:
         kwargs["items"] = [
-            {"id": "c1", "label": "Reply A"},
-            {"id": "c2", "label": "Reply B"},
-            {"id": "c3", "label": "Reply C"},
+            {"id": "c1", "text": "Reply A"},
+            {"id": "c2", "text": "Reply B"},
+            {"id": "c3", "text": "Reply C"},
         ]
-    elif preset == "progress":
-        kwargs["body"] = "Progress 60%"
     handle = await draw(**kwargs)
-    return {"overlay_id": handle.id, "preset": preset, "v_align": v_align}
+    return {"overlay_id": handle.id, "preset": preset, "v": v}

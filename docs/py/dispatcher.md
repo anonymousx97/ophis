@@ -106,4 +106,10 @@ async def dispatch_event(
     payload_json: str,
 ) -> str:            # JSON {"ok": bool, "count": int, "errors": list[dict]}
     res = await dispatcher.dispatch_event("*", "share_received", payload_json)
+
+async def dispatch_share(
+    module_id: str,
+    payload_json: str,
+) -> str:            # JSON {"ok": bool, "returned": str | None} or error JSON
+    res = await dispatcher.dispatch_share("my_plugin", payload_json)
 ```

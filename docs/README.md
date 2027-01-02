@@ -18,9 +18,9 @@ Per-file reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adap
 
 | Doc | Source File | Key Exports |
 | --- | --- | --- |
-| [`py/app.md`](py/app.md) | `sdk/app.py` | `init`, `to_thread`, `App`, `Session` (`cmd`, `on`) |
+| [`py/app.md`](py/app.md) | `sdk/app.py` | `init`, `to_thread`, `App`, `Session` (`cmd`, `on`, `on_share`) |
 | [`py/context.md`](py/context.md) | `sdk/context.py` | `Context`, `NotifyHandle`, `DisplayHandle`, `toast` |
-| [`py/types.md`](py/types.md) | `sdk/types.py` | `Command`, `ContextMatch`, `Bounds`, `Chat`, `Message`, `Event`, `MemEntry`, `StorageEntry` |
+| [`py/types.md`](py/types.md) | `sdk/types.py` | `Command`, `ContextMatch`, `Bounds`, `Chat`, `Message`, `Event`, `ShareItem`, `MemEntry`, `StorageEntry` |
 | [`py/errors.md`](py/errors.md) | `sdk/errors.py` | `SdkError` & subclasses, `make_error`, `raise_for_error` |
 | [`py/overlay.md`](py/overlay.md) | `sdk/overlay.py` | `sdk.overlay.draw` (`input`/`above_input`/`below_input` anchors), `OverlayAction`, `OverlayHandle`, `can_draw`, `dismiss`, `dispatch_callback` |
 | [`py/dialog.md`](py/dialog.md) | `sdk/dialog.py` | `DialogButton`, `show_dialog`, `default_confirm_send`, `parse_confirm_choice`, `format_reply_details` |
@@ -33,8 +33,9 @@ Per-file reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adap
 | [`py/env.md`](py/env.md) | `sdk/env.py` | `_EnvNamespace` (`get`, `keys`) |
 | [`py/log.md`](py/log.md) | `sdk/log.py` | `log`, `install`, `get_logger` |
 | [`py/deps.md`](py/deps.md) | `sdk/deps.py` | `install_reqs`, `preview_reqs`, `install_reqs_json`, `preview_reqs_json` |
-| [`py/dispatcher.md`](py/dispatcher.md) | `sdk/dispatcher.py` | `CommandEntry`, `EventEntry`, `registration_scope`, `register_command`, `register_event`, `build_index`, `dispatch_command`, `dispatch_event` |
+| [`py/dispatcher.md`](py/dispatcher.md) | `sdk/dispatcher.py` | `CommandEntry`, `EventEntry`, `ShareEntry`, `registration_scope`, `register_command`, `register_event`, `register_share`, `build_index`, `dispatch_command`, `dispatch_event`, `dispatch_share` |
 | [`py/dom.md`](py/dom.md) | `sdk/dom.py` | `normalize_text`, `index_by_ref`, `walk_ancestors`, `is_descendant`, `is_inside_any`, `find_owning_row`, `find_by_id`, `first_text`, `collect_descendants` |
+| [`py/testing.md`](py/testing.md) | `sdk/testing.py` | `register`, `list_tests`, `list_tests_json`, `run_test_json`, `coerce_args` (manual-only Developer Tester) |
 | [`py/loader.md`](py/loader.md) | `sdk/loader.py` (+ `sdk/_meta.py`) | `read_meta`, `read_meta_json`, `reload_all`, `reload_scope`, `get_error_trace`, `get_adapter_error`, `get_context_class`, `call_adapter`, `run_task` |
 | [`py/state.md`](py/state.md) | `sdk/_state.py` | `CallScope`, `LeasedHandle`, `pause_event`, `configure`, `set_loop`, `set_paused`, `is_paused`, `wait_for_pause`, `use_scope`, `invoke`, `invoke_nowait`, `format_error_json` |
 | [`py/callbacks.md`](py/callbacks.md) | `sdk/_callbacks.py` | `CallbackRegistry` (`get`, `copy`, `replace`, `restore`, `clear`, `clear_by_field`) |
@@ -108,7 +109,12 @@ Parsed safely via `ast.literal_eval` in [`sdk/_meta.py`](../app/src/main/python/
 | `EVENTS` | `list[str]` | `[]` | Task event names (max 32; see [`py/jobs.md`](py/jobs.md)) |
 | `ON_LAUNCH` | `list[str]` | `[]` | Package names triggering `main(event="on_launch", package=...)`, max 50 |
 | `ON_LEAVE` | `list[str]` | `[]` | Package names triggering `main(event="on_leave", package=...)`, max 50 |
+| `SHARE_MIME` | `list[str]` | `[]` | MIME patterns (e.g. `["image/*", "*/*"]`, max 16) matching `ACTION_SEND` via `@s.on_share` |
 | `ALLOW_MULTIPLE` | `bool` | `False` | `False` skips overlapping runs of the same `job_id` |
+| `REQUIRE_CHARGING` | `bool` | `False` | Task guard: skip run when not charging |
+| `REQUIRE_WIFI` | `bool` | `False` | Task guard: skip run when network is metered / disconnected |
+| `MIN_BATTERY` | `int \| None` | `None` | Task guard: skip run when battery % is below `1..100` |
+| `QUIET_HOURS` | `str \| None` | `None` | Task guard: `"HH:MM-HH:MM"` window (supports midnight wrap) |
 
 ---
 

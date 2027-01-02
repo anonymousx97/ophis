@@ -97,4 +97,14 @@ class Session:
         @s.on("share_received")
         async def on_share(event):
             sdk.log.info("shared %s (%s)", event.type, event.payload)
+
+    # Register a direct ACTION_SEND share target (paired with module SHARE_MIME = ["image/*"])
+    def on_share(
+        self,
+        mime_pattern: str = "*/*",            # exact MIME, "type/*", or "*/*"
+        fn: Callable[..., Any] | None = None, # handler receiving sdk.types.ShareItem; optional str return is toasted
+    ) -> Callable[..., Any]:
+        @s.on_share("image/*")
+        async def handle_image(item):
+            return f"Received {item.display_name} ({item.size_bytes} B)"
 ```
