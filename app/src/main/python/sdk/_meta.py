@@ -26,6 +26,10 @@ CONFIG_KEYS = (
     "ON_LEAVE",
     "SHARE_MIME",
     "ALLOW_MULTIPLE",
+    "REQUIRE_CHARGING",
+    "REQUIRE_WIFI",
+    "MIN_BATTERY",
+    "QUIET_HOURS",
 )
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -114,9 +118,30 @@ def read_meta(file_path: str | Path) -> dict[str, Any]:
         "on_leave": _clean_str_list(raw.get("ON_LEAVE"), lambda p: len(p) <= 255 and bool(_PKG_RE.match(p)), limit=50),
         "share_mime": _clean_str_list(raw.get("SHARE_MIME"), lambda m: "/" in m and len(m) <= 80, limit=16),
         "allow_multiple": bool(raw.get("ALLOW_MULTIPLE", False)),
+        "require_charging": bool(raw.get("REQUIRE_CHARGING", False)),
+        "require_wifi": bool(raw.get("REQUIRE_WIFI", False)),
+        "min_battery": _parse_min_battery(raw.get("MIN_BATTERY")),
+        "quiet_hours": _parse_quiet_hours(raw.get("QUIET_HOURS")),
         "file": path.name,
         "path": str(path),
     }
+
+
+_QUIET_HOURS_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _parse_min_battery(raw: Any) -> int | None:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    val = int(raw)
+    return val if 1 <= val <= 100 else None
+
+
+def _parse_quiet_hours(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    return text if _QUIET_HOURS_RE.match(text) else None
 
 
 def read_meta_json(file_path: str) -> str:

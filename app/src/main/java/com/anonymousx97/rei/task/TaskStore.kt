@@ -16,6 +16,7 @@ internal data class TaskFileMeta(
     val onLaunch: List<String>,
     val onLeave: List<String>,
     val env: List<String> = emptyList(),
+    val conditions: TaskConditions = TaskConditions.NONE,
     val fileName: String,
     val path: String
 )
@@ -34,7 +35,8 @@ internal data class ScheduledJob(
     val lastRunAtMs: Long? = null,
     val runCount: Int = 0,
     val lastError: String? = null,
-    val source: String = SOURCE_PLUGIN
+    val source: String = SOURCE_PLUGIN,
+    val conditions: TaskConditions = TaskConditions.NONE
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -51,6 +53,7 @@ internal data class ScheduledJob(
         .put("run_count", runCount)
         .put("last_error", lastError ?: JSONObject.NULL)
         .put("source", source)
+        .put("conditions", conditions.toJson())
 
     fun toPublicJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -65,6 +68,7 @@ internal data class ScheduledJob(
         .put("run_count", runCount)
         .put("last_error", lastError ?: JSONObject.NULL)
         .put("source", source)
+        .put("conditions", conditions.toJson())
 
     companion object {
         const val SOURCE_DECLARED = "declared"
@@ -91,7 +95,8 @@ internal data class ScheduledJob(
                 lastRunAtMs = if (obj.isNull("last_run_at")) null else obj.optLong("last_run_at"),
                 runCount = obj.optInt("run_count", 0),
                 lastError = if (obj.isNull("last_error")) null else obj.optString("last_error", "").takeIf { it.isNotEmpty() },
-                source = obj.optString("source", SOURCE_PLUGIN)
+                source = obj.optString("source", SOURCE_PLUGIN),
+                conditions = TaskConditions.fromJson(obj.optJSONObject("conditions"))
             )
         }
     }

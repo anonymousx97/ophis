@@ -45,11 +45,19 @@ internal class TaskScheduler(
     var taskMetaList: List<TaskFileMeta> = emptyList()
         private set
 
+    private val appContext: Context = context.applicationContext ?: context
     private val executor = TaskExecutor(
         store = store,
         isTasksBlocked = { isTasksBlocked() },
         taskRunnerProvider = { taskRunner },
-        rescheduleAfterFire = { job -> rescheduleAfterFire(job) }
+        rescheduleAfterFire = { job -> rescheduleAfterFire(job) },
+        checkConditions = { job ->
+            if (!job.conditions.hasAny()) null
+            else TaskConditionEvaluator.evaluate(
+                job.conditions,
+                TaskConditionEvaluator.snapshotFromContext(appContext)
+            )
+        }
     )
 
     companion object {

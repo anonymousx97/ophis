@@ -30,6 +30,7 @@ internal object TaskReconciler {
             val onLeave = obj.optJSONArray("on_leave").toStringList()
             val envKeys = obj.optJSONArray("env").toStringList()
             val rawSched = obj.opt("schedule").takeUnless { it == null || it === JSONObject.NULL }
+            val conditions = TaskConditions.fromJson(obj)
 
             metas.add(
                 TaskFileMeta(
@@ -44,6 +45,7 @@ internal object TaskReconciler {
                     onLaunch = onLaunch,
                     onLeave = onLeave,
                     env = envKeys,
+                    conditions = conditions,
                     fileName = obj.optString("file", "$taskId.py"),
                     path = obj.optString("path", "")
                 )
@@ -52,26 +54,26 @@ internal object TaskReconciler {
             parseDeclaredSchedule(rawSched)?.let { sched ->
                 upsertDeclared(
                     "task:$taskId:sched", taskId, sched.first, sched.second,
-                    enabled, allowMultiple, now, activeDeclaredIds, store, schedule
+                    enabled, allowMultiple, conditions, now, activeDeclaredIds, store, schedule
                 )
             }
             for (ev in events) {
                 if (ev !in TaskSchedule.SUPPORTED_EVENTS) continue
                 upsertDeclared(
                     "task:$taskId:ev:$ev", taskId, TaskSchedule.KIND_EVENT, ev,
-                    enabled, allowMultiple, now, activeDeclaredIds, store, schedule
+                    enabled, allowMultiple, conditions, now, activeDeclaredIds, store, schedule
                 )
             }
             for (pkg in onLaunch) {
                 upsertDeclared(
                     "task:$taskId:launch:$pkg", taskId, TaskSchedule.KIND_ON_LAUNCH, pkg,
-                    enabled, allowMultiple, now, activeDeclaredIds, store, schedule
+                    enabled, allowMultiple, conditions, now, activeDeclaredIds, store, schedule
                 )
             }
             for (pkg in onLeave) {
                 upsertDeclared(
                     "task:$taskId:leave:$pkg", taskId, TaskSchedule.KIND_ON_LEAVE, pkg,
-                    enabled, allowMultiple, now, activeDeclaredIds, store, schedule
+                    enabled, allowMultiple, conditions, now, activeDeclaredIds, store, schedule
                 )
             }
         }
@@ -91,6 +93,7 @@ internal object TaskReconciler {
         value: String,
         enabled: Boolean,
         allowMultiple: Boolean,
+        conditions: TaskConditions,
         nowMs: Long,
         activeIds: MutableSet<String>,
         store: TaskStore,
@@ -102,7 +105,8 @@ internal object TaskReconciler {
             existing.kind == kind &&
             existing.value == value &&
             existing.enabled == enabled &&
-            existing.allowMultiple == allowMultiple
+            existing.allowMultiple == allowMultiple &&
+            existing.conditions == conditions
         ) {
             if (TaskSchedule.isTimeBased(kind) && enabled && !existing.paused && existing.nextRunAtMs == null) {
                 schedule(existing, nowMs)
@@ -120,7 +124,8 @@ internal object TaskReconciler {
                 allowMultiple = allowMultiple,
                 lastRunAtMs = existing?.lastRunAtMs,
                 runCount = existing?.runCount ?: 0,
-                source = ScheduledJob.SOURCE_DECLARED
+                source = ScheduledJob.SOURCE_DECLARED,
+                conditions = conditions
             ),
             nowMs
         )

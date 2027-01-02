@@ -19,7 +19,8 @@ internal class TaskExecutor(
     private val store: TaskStore,
     private val isTasksBlocked: () -> Boolean,
     private val taskRunnerProvider: () -> ((jobId: String, taskId: String, argsJson: String, kwargsJson: String) -> Pair<Boolean, String?>)?,
-    private val rescheduleAfterFire: (ScheduledJob) -> ScheduledJob?
+    private val rescheduleAfterFire: (ScheduledJob) -> ScheduledJob?,
+    private val checkConditions: (ScheduledJob) -> String? = { null }
 ) {
     private val runningJobIds = ConcurrentHashMap.newKeySet<String>()
     private val pool = ThreadPoolExecutor(
@@ -68,6 +69,10 @@ internal class TaskExecutor(
                     LogBuffer.log("Task", "skip paused id=${job.id} task=${job.taskId}")
                     return@execute
                 }
+                checkConditions(job)?.let { reason ->
+                    LogBuffer.log("Task", "skipped id=${job.id} task=${job.taskId} reason=$reason")
+                    return@execute
+                }
                 if (!tryAcquireRun(job)) {
                     LogBuffer.log("Task", "skip overlap id=${job.id}")
                     return@execute
@@ -110,6 +115,10 @@ internal class TaskExecutor(
                 try {
                     if (isTasksBlocked()) {
                         LogBuffer.log("Task", "ev=$eventName id=${job.id} aborted (paused)")
+                        return@execute
+                    }
+                    checkConditions(job)?.let { reason ->
+                        LogBuffer.log("Task", "skipped id=${job.id} task=${job.taskId} reason=$reason")
                         return@execute
                     }
                     val (ok, err) = runner(job.id, job.taskId, job.argsJson, kwargsJson)
