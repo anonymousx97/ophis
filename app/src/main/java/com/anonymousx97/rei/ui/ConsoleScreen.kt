@@ -49,6 +49,7 @@ import com.anonymousx97.rei.ui.console.DiagnosticsFormatter
 import com.anonymousx97.rei.ui.console.DumpRecordCard
 import com.anonymousx97.rei.ui.console.DumpReplayDialog
 import com.anonymousx97.rei.ui.console.LOG_FILTERS
+import com.anonymousx97.rei.ui.console.RestartPythonDialog
 import com.anonymousx97.rei.ui.console.appendStyledLogLine
 import com.anonymousx97.rei.ui.console.filterLogLines
 import com.anonymousx97.rei.ui.console.isErrorLogLine
@@ -495,80 +496,45 @@ internal fun ConsoleScreen(
     }
 
     if (showRestartDialog) {
-        AlertDialog(
-            onDismissRequest = { showRestartDialog = false },
-            title = { Text(stringResource(R.string.console_restart_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(rhythm.formGap)) {
-                    Text(
-                        text = stringResource(R.string.console_restart_soft_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            showRestartDialog = false
-                            restarting = true
-                            scope.launch {
-                                val ok = withContext(app.backendDispatcher) {
-                                    app.softRestartPython(
-                                        commandManager.getTriggerPrefixes(),
-                                        commandManager.getClosingTrigger()
-                                    )
-                                }
-                                lastLogVersion = LogBuffer.version()
-                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
-                                scrollToBottomPending = true
-                                notice = if (ok) restartSoftDone else restartSoftFailed
-                                restarting = false
-                            }
-                        },
-                        enabled = !restarting,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.console_restart_soft))
+        RestartPythonDialog(
+            restarting = restarting,
+            onSoftRestart = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                showRestartDialog = false
+                restarting = true
+                scope.launch {
+                    val ok = withContext(app.backendDispatcher) {
+                        app.softRestartPython(
+                            commandManager.getTriggerPrefixes(),
+                            commandManager.getClosingTrigger()
+                        )
                     }
-                    SlateDivider()
-                    Text(
-                        text = stringResource(R.string.console_restart_hard_desc),
-                        fontSize = rhythm.captionSize,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            showRestartDialog = false
-                            restarting = true
-                            scope.launch {
-                                val ok = withContext(app.backendDispatcher) {
-                                    app.hardRestartPython(
-                                        commandManager.getTriggerPrefixes(),
-                                        commandManager.getClosingTrigger()
-                                    )
-                                }
-                                lastLogVersion = LogBuffer.version()
-                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
-                                scrollToBottomPending = true
-                                notice = if (ok) restartHardDone else restartSoftFailed
-                                restarting = false
-                            }
-                        },
-                        enabled = !restarting,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.console_restart_hard))
-                    }
+                    lastLogVersion = LogBuffer.version()
+                    logText = LogBuffer.dump(includeVerbose = verboseLogs)
+                    scrollToBottomPending = true
+                    notice = if (ok) restartSoftDone else restartSoftFailed
+                    restarting = false
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showRestartDialog = false }) {
-                    Text(stringResource(R.string.commands_cancel))
+            onHardRestart = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                showRestartDialog = false
+                restarting = true
+                scope.launch {
+                    val ok = withContext(app.backendDispatcher) {
+                        app.hardRestartPython(
+                            commandManager.getTriggerPrefixes(),
+                            commandManager.getClosingTrigger()
+                        )
+                    }
+                    lastLogVersion = LogBuffer.version()
+                    logText = LogBuffer.dump(includeVerbose = verboseLogs)
+                    scrollToBottomPending = true
+                    notice = if (ok) restartHardDone else restartSoftFailed
+                    restarting = false
                 }
-            }
+            },
+            onDismiss = { showRestartDialog = false }
         )
     }
 

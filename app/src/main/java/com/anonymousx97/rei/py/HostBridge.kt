@@ -4,20 +4,14 @@ import android.os.Looper
 import com.anonymousx97.rei.manager.DumpBuffer
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.manager.SecurityGuard
-import com.anonymousx97.rei.mem.MemEntryMeta
 import com.anonymousx97.rei.mem.MemStore
 import com.anonymousx97.rei.module.ModuleEnvStore
 import com.anonymousx97.rei.module.ModuleLimits
 import com.anonymousx97.rei.service.ScreenBridge
 import com.anonymousx97.rei.service.ScreenSnapshot
 import com.anonymousx97.rei.service.ScreenshotCaptureResult
-import com.anonymousx97.rei.service.SnapshotBounds
-import com.anonymousx97.rei.service.SnapshotEntry
 import com.anonymousx97.rei.service.SnapshotOptions
-import com.anonymousx97.rei.service.parseActionArgsObject
-import com.anonymousx97.rei.service.parseGestureStrokes
 import com.anonymousx97.rei.storage.ConfinedStorage
-import com.anonymousx97.rei.storage.StorageEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -166,7 +160,7 @@ class HostBridge internal constructor(
         }
         if (!adapterMode) checkActionRateLimit(moduleId, "nodeAction")?.let { return it }
         val safeOwner = ownerId.ifBlank { ScreenBridge.DEFAULT_OWNER_ID }
-        val args = parseActionArgsJson(argsJson)
+        val args = HostBridgeCodec.parseActionArgsJson(argsJson)
         val ok = screenBridge.nodeAction(ref = ref, actionId = actionId, args = args, ownerId = safeOwner)
         return if (ok) okJson(true) else errJson(CODE_ACTION_FAILED, "node_action_failed")
     }
@@ -190,7 +184,7 @@ class HostBridge internal constructor(
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
         checkActionRateLimit(moduleId, "gesture")?.let { return it }
-        val spec = parseGestureJson(strokesJson, durationMs)
+        val spec = HostBridgeCodec.parseGestureJson(strokesJson, durationMs)
             ?: return errJson(CODE_INVALID_ARGS, "invalid_gesture")
         val ok = screenBridge.gesture(spec) { securityGuard.isPaused() }
         return if (ok) okJson(true) else errJson(CODE_ACTION_FAILED, "gesture_failed")
@@ -199,7 +193,7 @@ class HostBridge internal constructor(
     fun screenshot(moduleId: String?, boundsJson: String?, quality: Int): String {
         guardRuntime(moduleId = moduleId)?.let { return it }
         requireOffMainThread()?.let { return it }
-        val bounds = if (boundsJson.isNullOrBlank()) null else parseBoundsJson(boundsJson)
+        val bounds = if (boundsJson.isNullOrBlank()) null else HostBridgeCodec.parseBoundsJson(boundsJson)
             ?: return errJson(CODE_INVALID_ARGS, "invalid_bounds")
         return when (val res = sessionActionsProvider().captureScreenshot(bounds, moduleId, quality.coerceIn(30, 95))) {
             is ScreenshotCaptureResult.Success -> okJson(
@@ -209,7 +203,7 @@ class HostBridge internal constructor(
                     .put("height", res.height)
                     .put("size", res.sizeBytes)
             )
-            is ScreenshotCaptureResult.Error -> errJson(mapScreenshotCode(res.reason), res.reason)
+            is ScreenshotCaptureResult.Error -> errJson(HostBridgeCodec.mapScreenshotCode(res.reason), res.reason)
         }
     }
 
@@ -233,13 +227,13 @@ class HostBridge internal constructor(
 
     fun memInfo(memId: String): String {
         val meta = memStore.getMeta(memId) ?: return errJson(CODE_MEM_NOT_FOUND, "mem entry missing or expired")
-        return okJson(encodeMemMeta(meta))
+        return okJson(HostBridgeCodec.encodeMemMeta(meta))
     }
 
     fun memList(): String {
         val arr = JSONArray()
         for (meta in memStore.listMeta()) {
-            arr.put(encodeMemMeta(meta))
+            arr.put(HostBridgeCodec.encodeMemMeta(meta))
         }
         return okJson(arr)
     }
@@ -250,7 +244,7 @@ class HostBridge internal constructor(
         guardRuntime(moduleId = moduleId, pkg = targetPackage)?.let { return it }
         val (uri, err) = sessionActionsProvider().memShareUri(moduleId, memId, targetPackage)
         if (uri != null) return okJson(uri)
-        return errJson(mapGenericCode(err), err ?: "share_failed")
+        return errJson(HostBridgeCodec.mapGenericCode(err), err ?: "share_failed")
     }
 
     fun memShareIntent(moduleId: String?, memId: String, targetPackage: String?, caption: String?): String {
@@ -333,10 +327,10 @@ class HostBridge internal constructor(
     fun storageList(path: String): String {
         guardRuntime(moduleId = null)?.let { return it }
         val (entries, err) = confinedStorage.list(path)
-        if (entries == null) return errJson(mapStorageCode(err), err ?: "list_failed")
+        if (entries == null) return errJson(HostBridgeCodec.mapStorageCode(err), err ?: "list_failed")
         val arr = JSONArray()
         for (entry in entries) {
-            arr.put(encodeStorageEntry(entry))
+            arr.put(HostBridgeCodec.encodeStorageEntry(entry))
         }
         return okJson(arr)
     }
@@ -345,7 +339,7 @@ class HostBridge internal constructor(
     fun storageResolve(path: String): String {
         guardRuntime(moduleId = null)?.let { return it }
         val (resolved, err) = confinedStorage.resolve(path)
-        if (resolved == null) return errJson(mapStorageCode(err), err ?: "path_denied")
+        if (resolved == null) return errJson(HostBridgeCodec.mapStorageCode(err), err ?: "path_denied")
         return okJson(resolved)
     }
 
@@ -361,14 +355,14 @@ class HostBridge internal constructor(
             currentExternalGlobalBytes = actions.externalGlobalRamBytes(),
             currentExternalModuleBytes = moduleId?.let { actions.externalModuleRamBytes(it) } ?: 0L
         )
-        if (memId == null) return errJson(mapStorageCode(err), err ?: "read_failed")
+        if (memId == null) return errJson(HostBridgeCodec.mapStorageCode(err), err ?: "read_failed")
         return okJson(memId)
     }
 
     fun storageWriteMedia(path: String, memId: String): String {
         guardRuntime(moduleId = null)?.let { return it }
         val (ok, err) = confinedStorage.writeMedia(path, memId, memStore)
-        if (!ok) return errJson(mapStorageCode(err), err ?: "write_failed")
+        if (!ok) return errJson(HostBridgeCodec.mapStorageCode(err), err ?: "write_failed")
         return okJson(true)
     }
 
@@ -667,73 +661,5 @@ class HostBridge internal constructor(
             return errJson(CODE_MAIN_THREAD, "main_thread")
         }
         return null
-    }
-
-    private fun mapStorageCode(raw: String?): String = when (raw) {
-        "storage permission not granted" -> CODE_STORAGE_PERMISSION
-        "path denied", "write restricted to media folders" -> CODE_PATH_DENIED
-        "mem entry missing or expired" -> CODE_MEM_NOT_FOUND
-        "file exceeds RAM limit", "quota exceeded" -> CODE_QUOTA_EXCEEDED
-        else -> CODE_ACTION_FAILED
-    }
-
-    private fun mapScreenshotCode(raw: String): String = when (raw) {
-        CODE_PAUSED -> CODE_PAUSED
-        CODE_SERVICE_DISCONNECTED -> CODE_SERVICE_DISCONNECTED
-        "disallowed" -> CODE_APP_NOT_ALLOWED
-        "quota_exceeded" -> CODE_QUOTA_EXCEEDED
-        CODE_MAIN_THREAD -> CODE_MAIN_THREAD
-        else -> CODE_SCREENSHOT_ERROR
-    }
-
-    private fun mapGenericCode(raw: String?): String = when (raw) {
-        CODE_PAUSED -> CODE_PAUSED
-        CODE_SERVICE_DISCONNECTED -> CODE_SERVICE_DISCONNECTED
-        "target app not allowed", "disallowed" -> CODE_APP_NOT_ALLOWED
-        "mem entry missing or expired" -> CODE_MEM_NOT_FOUND
-        else -> CODE_ACTION_FAILED
-    }
-
-    private fun encodeMemMeta(meta: MemEntryMeta): JSONObject = JSONObject()
-        .put("id", meta.id)
-        .put("mime", meta.mimeType)
-        .put("name", meta.displayName)
-        .put("size", meta.sizeBytes)
-        .put("created_at", meta.createdAtMs)
-        .put("expires_at", meta.expiresAtMs)
-
-    private fun encodeStorageEntry(entry: StorageEntry): JSONObject = JSONObject()
-        .put("name", entry.name)
-        .put("path", entry.relativePath)
-        .put("dir", entry.isDirectory)
-        .put("size", entry.sizeBytes)
-        .put("mtime", entry.lastModifiedMs)
-
-    private fun parseActionArgsJson(argsJson: String?): Map<String, Any?>? {
-        if (argsJson.isNullOrBlank()) return null
-        return try {
-            parseActionArgsObject(JSONObject(argsJson))
-        } catch (e: Exception) {
-            LogBuffer.log("Bridge", "invalid action args json (${e.javaClass.simpleName})")
-            null
-        }
-    }
-
-    private fun parseBoundsJson(boundsJson: String): SnapshotBounds? = try {
-        val b = JSONObject(boundsJson)
-        val left = b.getInt("left")
-        val top = b.getInt("top")
-        val right = b.getInt("right")
-        val bottom = b.getInt("bottom")
-        if (right > left && bottom > top) SnapshotBounds(left, top, right, bottom) else null
-    } catch (e: Exception) {
-        LogBuffer.log("Bridge", "invalid bounds json (${e.javaClass.simpleName})")
-        null
-    }
-
-    private fun parseGestureJson(strokesJson: String, durationMs: Long) = try {
-        parseGestureStrokes(JSONArray(strokesJson), durationMs)
-    } catch (_: Exception) {
-        null
     }
 }

@@ -13,63 +13,6 @@ import com.anonymousx97.rei.session.TriggerSpanMatcher
 import org.json.JSONObject
 import java.io.File
 
-internal data class ModuleCommandMatch(
-    val cmdId: String,
-    val moduleId: String,
-    val commandName: String,
-    val trigger: String,
-    val isBuiltin: Boolean = false,
-    val packageName: String = "*",
-    val prefix: String = "",
-    val usesGlobalPrefix: Boolean = false,
-    val suffix: String? = null,
-    val matchMode: TriggerMatchMode = TriggerMatchMode.END,
-    val autoClear: Boolean = true,
-    val span: TriggerSpan? = null
-)
-
-sealed class ModuleCommandResult {
-    data class Output(val text: String?, val acted: Boolean = false) : ModuleCommandResult()
-    data class Failed(val autoPaused: Boolean, val reason: String) : ModuleCommandResult()
-    object Blocked : ModuleCommandResult()
-}
-
-internal data class DepInstallPlan(
-    val ok: Boolean,
-    val requested: List<String>,
-    val deps: List<String>,
-    val totalBytes: Long,
-    val errors: List<String>
-)
-
-internal fun formatTriggerMapLines(triggers: List<ModuleCommandMatch>): List<String> {
-    if (triggers.isEmpty()) return listOf("Triggers: (none)")
-    val grouped = LinkedHashMap<Pair<String, String?>, MutableList<ModuleCommandMatch>>()
-    val sorted = triggers.sortedWith(
-        compareBy<ModuleCommandMatch> { it.prefix }
-            .thenBy { if (it.suffix.isNullOrEmpty()) 0 else 1 }
-            .thenBy { it.suffix.orEmpty() }
-            .thenBy { if (it.isBuiltin) 0 else 1 }
-            .thenBy { it.commandName }
-    )
-    for (t in sorted) {
-        grouped.getOrPut(t.prefix to t.suffix) { ArrayList() }.add(t)
-    }
-    val lines = ArrayList<String>()
-    for ((key, items) in grouped) {
-        val (pfx, sfx) = key
-        val header = if (sfx.isNullOrEmpty()) "Trigger [$pfx]:" else "Trigger [$pfx] ... [$sfx]:"
-        lines.add(header)
-        val builtins = items.filter { it.isBuiltin }.map { it.commandName }.distinct()
-        val users = items.filter { !it.isBuiltin }.map {
-            if (it.moduleId == it.commandName) it.commandName else "${it.commandName} (${it.moduleId})"
-        }.distinct()
-        if (builtins.isNotEmpty()) lines.add("  builtins: ${builtins.joinToString(", ")}")
-        if (users.isNotEmpty()) lines.add("  user: ${users.joinToString(", ")}")
-    }
-    return lines
-}
-
 /**
  * Coordinates Python plugin/built-in metadata, overrides, trigger matching, and dispatch
  * via [PythonHost].
@@ -268,7 +211,7 @@ internal class ModuleRuntime(
                 val obj = JSONObject(raw)
                 if (obj.optBoolean("ok", false)) {
                     reloadObj = obj
-                    loadedIds.addAll(parseLoadedIds(obj))
+                    loadedIds.addAll(ModuleIndexParser.parseLoadedIds(obj))
                     obj.optJSONObject("errors")?.let { errObj ->
                         val keys = errObj.keys()
                         while (keys.hasNext()) {
@@ -277,8 +220,8 @@ internal class ModuleRuntime(
                             if (trace.isNotEmpty()) newErrors[k] = trace
                         }
                     }
-                    newTriggers = parseTriggers(obj)
-                    newEvents = parseEvents(obj)
+                    newTriggers = ModuleIndexParser.parseTriggers(obj)
+                    newEvents = ModuleIndexParser.parseEvents(obj)
                     obj.optJSONArray("tasks")?.let { tasksArr ->
                         try {
                             onTasksReloaded?.invoke(tasksArr)
@@ -350,7 +293,7 @@ internal class ModuleRuntime(
             "Modules",
             "reloaded loaded=${loadedIds.size} triggers=${expandedTriggers.size} prefixes=[${cleanedPrefixes.joinToString(",")}] errors=${newErrors.size}"
         )
-        reloadObj?.let { logLoadedFilesVerbose(it, divergedFiles.toSet(), newErrors.keys) }
+        reloadObj?.let { ModuleIndexParser.logLoadedFilesVerbose(it, divergedFiles.toSet(), newErrors.keys) }
         for (line in formatTriggerMapLines(expandedTriggers)) {
             LogBuffer.log("Modules", line)
         }
@@ -390,9 +333,9 @@ internal class ModuleRuntime(
                     overrides.bumpRevision()
                 }
                 "plugins", "builtins" -> {
-                    val newTriggers = parseTriggers(obj)
-                    val newEvents = parseEvents(obj)
-                    val loadedIds = parseLoadedIds(obj)
+                    val newTriggers = ModuleIndexParser.parseTriggers(obj)
+                    val newEvents = ModuleIndexParser.parseEvents(obj)
+                    val loadedIds = ModuleIndexParser.parseLoadedIds(obj)
                     val errObj = obj.optJSONObject("errors")
                     val prefix = if (scope == "builtins") "builtin:" else "plugin:"
                     val mergedTraces = synchronized(stateLock) {
@@ -426,7 +369,7 @@ internal class ModuleRuntime(
                         cachedHasNonSuffix = expandedTriggers.any { it.suffix == null }
                     }
                     LogBuffer.log("Modules", "reloaded scope=$scope triggers=${expandedTriggers.size}")
-                    logLoadedFilesVerbose(obj, emptySet(), mergedTraces.keys)
+                    ModuleIndexParser.logLoadedFilesVerbose(obj, emptySet(), mergedTraces.keys)
                     for (line in formatTriggerMapLines(expandedTriggers)) {
                         LogBuffer.log("Modules", line)
                     }
@@ -567,71 +510,11 @@ internal class ModuleRuntime(
         }
     }
 
-    fun previewReqs(reqs: List<String>): DepInstallPlan {
-        if (reqs.isEmpty()) return DepInstallPlan(false, emptyList(), emptyList(), 0L, listOf("No package specified"))
-        val raw = pythonHost.previewReqs(reqs)
-            ?: return DepInstallPlan(false, emptyList(), emptyList(), 0L, listOf("Python resolver unavailable"))
-        return try {
-            val obj = JSONObject(raw)
-            fun readLabels(key: String): List<String> {
-                val arr = obj.optJSONArray(key) ?: return emptyList()
-                return buildList {
-                    for (i in 0 until arr.length()) {
-                        val item = arr.optJSONObject(i) ?: continue
-                        val n = item.optString("name", "")
-                        val v = item.optString("version", "")
-                        if (n.isNotEmpty()) add(if (v.isNotEmpty()) "$n $v" else n)
-                    }
-                }
-            }
-            val errs = obj.optJSONArray("errors")?.let { arr ->
-                buildList {
-                    for (i in 0 until arr.length()) add(arr.optString(i))
-                }
-            }.orEmpty()
-            DepInstallPlan(
-                ok = obj.optBoolean("ok", false),
-                requested = readLabels("requested"),
-                deps = readLabels("deps"),
-                totalBytes = obj.optLong("total_bytes", 0L),
-                errors = errs
-            )
-        } catch (e: Exception) {
-            LogBuffer.log("Modules", "previewReqs invalid json (${e.javaClass.simpleName})")
-            DepInstallPlan(false, emptyList(), emptyList(), 0L, listOf("Invalid resolver response"))
-        }
-    }
+    fun previewReqs(reqs: List<String>): DepInstallPlan =
+        ModuleDepsHelper.previewReqs(pythonHost, reqs)
 
-    fun installReqs(reqs: List<String>): Pair<Boolean, String> {
-        if (reqs.isEmpty()) return true to "No requirements declared"
-        val raw = pythonHost.installReqs(reqs) ?: return false to "Python installer unavailable"
-        return try {
-            val obj = JSONObject(raw)
-            val ok = obj.optBoolean("ok", false)
-            val installedArr = obj.optJSONArray("installed")
-            val errorsArr = obj.optJSONArray("errors")
-            val installed = buildList {
-                if (installedArr != null) {
-                    for (i in 0 until installedArr.length()) add(installedArr.optString(i))
-                }
-            }
-            val errors = buildList {
-                if (errorsArr != null) {
-                    for (i in 0 until errorsArr.length()) add(errorsArr.optString(i))
-                }
-            }
-            val msg = when {
-                ok && installed.isNotEmpty() -> "Installed: ${installed.joinToString(", ")}"
-                ok -> "Requirements already satisfied"
-                errors.isNotEmpty() -> errors.joinToString("; ")
-                else -> "Install failed"
-            }
-            ok to msg
-        } catch (e: Exception) {
-            LogBuffer.log("Modules", "installReqs invalid json (${e.javaClass.simpleName})")
-            false to "Invalid installer response"
-        }
-    }
+    fun installReqs(reqs: List<String>): Pair<Boolean, String> =
+        ModuleDepsHelper.installReqs(pythonHost, reqs)
 
     fun executeCommand(
         cmdId: String,
@@ -831,130 +714,4 @@ internal class ModuleRuntime(
         }
         return out
     }
-
-    private fun logLoadedFilesVerbose(obj: JSONObject, diverged: Set<String>, errorKeys: Set<String>) {
-        val failedStems = errorKeys.map { it.substringAfter(':', it) }.toSet()
-        for ((bucketKey, dirName) in listOf("builtins" to ModuleStore.BUILTINS_DIR, "plugins" to ModuleStore.PLUGINS_DIR)) {
-            val arr = obj.optJSONArray(bucketKey) ?: continue
-            val bundled = ArrayList<String>()
-            val divergedLoaded = ArrayList<String>()
-            val userLoaded = ArrayList<String>()
-            val disabled = ArrayList<String>()
-            val rejected = ArrayList<String>()
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val file = item.optString("file", "").ifBlank { "${item.optString("id", "?")}.py" }
-                val id = item.optString("id", "")
-                val rel = "$dirName/$file"
-                val loaded = item.optBoolean("loaded", false)
-                val enabled = item.optBoolean("enabled", true)
-                when {
-                    !enabled -> disabled.add(file)
-                    !loaded || id in failedStems || file.removeSuffix(".py") in failedStems -> rejected.add(file)
-                    dirName == ModuleStore.BUILTINS_DIR && rel in diverged -> divergedLoaded.add(file)
-                    dirName == ModuleStore.BUILTINS_DIR -> bundled.add(file)
-                    else -> userLoaded.add(file)
-                }
-            }
-            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [bundled]: ${bundled.joinToString(", ")}")
-            if (divergedLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [diverged]: ${divergedLoaded.joinToString(", ")}")
-            if (userLoaded.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [user]: ${userLoaded.joinToString(", ")}")
-            if (disabled.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [disabled]: ${disabled.joinToString(", ")}")
-            if (rejected.isNotEmpty()) LogBuffer.logVerbose("Modules", "$bucketKey [rejected]: ${rejected.joinToString(", ")}")
-        }
-        obj.optJSONArray("adapters")?.let { arr ->
-            val bundled = ArrayList<String>()
-            val divergedAdapters = ArrayList<String>()
-            val user = ArrayList<String>()
-            for (i in 0 until arr.length()) {
-                val pkg = arr.optString(i, "")
-                if (pkg.isEmpty()) continue
-                val file = "$pkg.py"
-                val rel = "${ModuleStore.ADAPTERS_DIR}/$file"
-                when {
-                    rel in diverged -> divergedAdapters.add(file)
-                    pkg in ModuleStore.DEFAULT_BUNDLED_ADAPTERS -> bundled.add(file)
-                    else -> user.add(file)
-                }
-            }
-            if (bundled.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [bundled]: ${bundled.joinToString(", ")}")
-            if (divergedAdapters.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [diverged]: ${divergedAdapters.joinToString(", ")}")
-            if (user.isNotEmpty()) LogBuffer.logVerbose("Modules", "adapters [user]: ${user.joinToString(", ")}")
-        }
-        obj.optJSONArray("tasks")?.let { arr ->
-            val tasks = ArrayList<String>()
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val file = item.optString("file", "")
-                if (file.isNotEmpty()) tasks.add(file)
-            }
-            if (tasks.isNotEmpty()) LogBuffer.logVerbose("Modules", "tasks [user]: ${tasks.joinToString(", ")}")
-        }
-    }
-
-    private fun parseLoadedIds(obj: JSONObject): HashSet<String> {
-        val loadedIds = HashSet<String>()
-        for (bucketKey in listOf("builtins", "plugins")) {
-            val arr = obj.optJSONArray(bucketKey) ?: continue
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val id = item.optString("id", "").trim()
-                if (id.isNotEmpty() && item.optBoolean("loaded", false)) loadedIds.add(id)
-            }
-        }
-        return loadedIds
-    }
-
-    private fun parseTriggers(obj: JSONObject): ArrayList<ModuleCommandMatch> {
-        val out = ArrayList<ModuleCommandMatch>()
-        val trigArr = obj.optJSONArray("triggers") ?: return out
-        for (i in 0 until trigArr.length()) {
-            val t = trigArr.optJSONObject(i) ?: continue
-            val cmdId = t.optString("cmd_id", "")
-            val modId = t.optString("module_id", "")
-            val cmd = t.optString("cmd", "")
-            val trig = t.optString("trigger", "")
-            if (cmdId.isEmpty() || modId.isEmpty() || trig.isEmpty()) continue
-            out.add(
-                ModuleCommandMatch(
-                    cmdId = cmdId,
-                    moduleId = modId,
-                    commandName = cmd,
-                    trigger = trig,
-                    isBuiltin = t.optBoolean("is_builtin", false),
-                    packageName = t.optString("package", "*").ifBlank { "*" },
-                    prefix = t.optString("prefix", ""),
-                    usesGlobalPrefix = t.optBoolean("uses_global_prefix", false),
-                    suffix = t.optNonNullString("suffix"),
-                    matchMode = when (t.optString("match", "end").lowercase()) {
-                        "start" -> TriggerMatchMode.START
-                        "exact" -> TriggerMatchMode.EXACT
-                        "any" -> TriggerMatchMode.ANY
-                        else -> TriggerMatchMode.END
-                    },
-                    autoClear = t.optBoolean("auto_clear", true)
-                )
-            )
-        }
-        return out
-    }
-
-    private fun parseEvents(obj: JSONObject): HashMap<String, MutableSet<String>> {
-        val out = HashMap<String, MutableSet<String>>()
-        val evObj = obj.optJSONObject("events") ?: return out
-        val pkgKeys = evObj.keys()
-        while (pkgKeys.hasNext()) {
-            val pkg = pkgKeys.next()
-            val arr = evObj.optJSONArray(pkg) ?: continue
-            val set = out.getOrPut(pkg) { HashSet() }
-            for (i in 0 until arr.length()) {
-                val evName = arr.optString(i, "").trim()
-                if (evName.isNotEmpty()) set.add(evName)
-            }
-        }
-        return out
-    }
-
-    private fun JSONObject.optNonNullString(name: String): String? =
-        if (!has(name) || isNull(name)) null else optString(name, "").takeIf { it.isNotEmpty() }
 }
