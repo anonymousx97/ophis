@@ -290,17 +290,32 @@ internal fun ModulesScreen(
                     scope.launch {
                         busy = true
                         statusMessage = null
-                        withContext(Dispatchers.IO) {
-                            moduleRuntime.reloadScope(targetScope, prefix)
+                        try {
+                            val ok = withContext(Dispatchers.IO) {
+                                moduleRuntime.reloadScope(targetScope, prefix)
+                            }
+                            refreshList()
+                            statusMessage = if (ok) "Reloaded $targetScope" else "Python worker unavailable — reload skipped"
+                            statusIsError = !ok
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            statusMessage = "Reload failed: ${e.message ?: e.javaClass.simpleName}"
+                            statusIsError = true
+                        } finally {
+                            busy = false
                         }
-                        refreshList()
-                        statusMessage = "Reloaded $targetScope"
-                        statusIsError = false
-                        busy = false
                     }
                 }
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Reload active tab")
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = "Reload active tab")
+                }
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
@@ -345,13 +360,16 @@ internal fun ModulesScreen(
                             scope.launch {
                                 busy = true
                                 statusMessage = null
-                                val ok = withContext(Dispatchers.IO) {
-                                    moduleRuntime.resetSdk(prefix)
+                                try {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        moduleRuntime.resetSdk(prefix)
+                                    }
+                                    refreshList()
+                                    statusMessage = if (ok) sdkResetDoneMsg else null
+                                    statusIsError = !ok
+                                } finally {
+                                    busy = false
                                 }
-                                refreshList()
-                                statusMessage = if (ok) sdkResetDoneMsg else null
-                                statusIsError = !ok
-                                busy = false
                             }
                         }
                     )

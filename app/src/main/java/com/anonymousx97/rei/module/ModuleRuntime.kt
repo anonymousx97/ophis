@@ -348,16 +348,16 @@ internal class ModuleRuntime(
     }
 
     /** Reloads only one tab scope (`plugins`, `builtins`, `adapters`, `tasks`, or `all`). */
-    fun reloadScope(scope: String, globalPrefix: String = cachedGlobalPrefix) {
+    fun reloadScope(scope: String, globalPrefix: String = cachedGlobalPrefix): Boolean {
         if (scope == "all") {
             reloadAll(globalPrefix)
-            return
+            return true
         }
         val raw = if (pythonHost.isStarted()) pythonHost.reloadScope(scope, globalPrefix) else null
-        if (raw == null) return
+        if (raw == null) return false
         try {
             val obj = JSONObject(raw)
-            if (!obj.optBoolean("ok", false)) return
+            if (!obj.optBoolean("ok", false)) return false
             when (scope) {
                 "tasks" -> {
                     obj.optJSONArray("tasks")?.let { tasksArr ->
@@ -418,8 +418,10 @@ internal class ModuleRuntime(
                     overrides.bumpRevision()
                 }
             }
+            return true
         } catch (e: Exception) {
             LogBuffer.logError("ModuleRuntime", "reloadScope($scope) parse error", e)
+            return false
         }
     }
 
