@@ -3,7 +3,7 @@
 LLM-executable rules for Kotlin/Android code in this repo. Plain imperative constraints; check every rule against your diff before finishing.
 
 ## 0. Mandatory Gates
-- `kt_verify_honest`: no local Android SDK/JDK/Gradle on this machine — manually verify imports, Kotlin types, nullability, `Build.VERSION.SDK_INT` guards (`minSdk = 24`), XML/resources, and ProGuard `-keep` rules. State clearly that CI will verify `lint` / `test` / APK build.
+- `kt_verify_honest`: if running in a cloud-hosted VM with JDK, Android SDK, and Gradle network access, run `./gradlew lint test --no-daemon` and report the result. On a local CLI without Android SDK/JDK/Gradle (or blocked Gradle hosts), manually verify imports, Kotlin types, nullability, `Build.VERSION.SDK_INT` guards (`minSdk = 24`), XML/resources, and ProGuard `-keep` rules, and state clearly that CI will verify `lint` / `test` / APK build.
 - `self_audit`: verify your diff passes every rule below before replying.
 
 ## 1. Scope, Contracts & Reuse

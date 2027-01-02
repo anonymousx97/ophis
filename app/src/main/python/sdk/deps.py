@@ -8,6 +8,7 @@ and prevents zip-slip extraction.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -24,6 +25,7 @@ from . import _state
 from .errors import DependencyError
 
 MAX_WHEEL_BYTES = 10 * 1024 * 1024
+MAX_EXTRACTED_BYTES = 50 * 1024 * 1024
 MAX_PACKAGES = 40
 _REQ_RE = re.compile(
     r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?"
@@ -81,10 +83,11 @@ def _pick_pure_python_wheel(urls: list[dict[str, Any]]) -> dict[str, Any] | None
     return None
 
 
-def _extract_wheel_safe(wheel_bytes: bytes, dest_dir: str) -> list[str]:
+def _extract_wheel_safe(wheel_bytes: bytes, dest_dir: str, max_extracted_bytes: int = MAX_EXTRACTED_BYTES) -> list[str]:
     base = os.path.realpath(dest_dir)
     os.makedirs(base, exist_ok=True)
     extracted: list[str] = []
+    total_extracted = 0
     with zipfile.ZipFile(io.BytesIO(wheel_bytes), "r") as zf:
         for info in zf.infolist():
             name = info.filename
@@ -93,6 +96,9 @@ def _extract_wheel_safe(wheel_bytes: bytes, dest_dir: str) -> list[str]:
             target = os.path.realpath(os.path.join(base, name))
             if not (target == base or target.startswith(base + os.sep)):
                 raise ValueError(f"Blocked unsafe archive path: {name!r}")
+            total_extracted += max(0, info.file_size)
+            if total_extracted > max_extracted_bytes:
+                raise ValueError(f"Extracted wheel exceeds {max_extracted_bytes // (1024 * 1024)} MB limit")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with zf.open(info, "r") as src, open(target, "wb") as dst:
                 shutil.copyfileobj(src, dst)
@@ -199,7 +205,15 @@ def _fetch_and_apply_req(
         if not wheel_url.startswith("https://"):
             errors.append(f"{raw}: refusing non-HTTPS wheel URL")
             return 0
-        _extract_wheel_safe(_fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s), download_to)
+        wheel_bytes = _fetch_bytes(wheel_url, MAX_WHEEL_BYTES, timeout_s)
+        digests = wheel.get("digests")
+        expected_sha = digests.get("sha256") if isinstance(digests, dict) else None
+        if isinstance(expected_sha, str) and expected_sha.strip():
+            actual_sha = hashlib.sha256(wheel_bytes).hexdigest()
+            if actual_sha.lower() != expected_sha.strip().lower():
+                errors.append(f"{raw}: SHA-256 digest mismatch for {filename}")
+                return 0
+        _extract_wheel_safe(wheel_bytes, download_to)
         installed.append(filename)
     else:
         added_bytes = int(wheel.get("size") or 0)

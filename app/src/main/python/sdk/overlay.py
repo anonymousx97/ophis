@@ -287,11 +287,19 @@ async def draw(
             action="overlay.draw",
         )
     except Exception:
-        clear_callbacks(overlay_id)
+        with _lock:
+            if prev is not None:
+                _callbacks[overlay_id] = prev
+            else:
+                _callbacks.pop(overlay_id, None)
         raise
 
     if not ok:
-        clear_callbacks(overlay_id)
+        with _lock:
+            if prev is not None:
+                _callbacks[overlay_id] = prev
+            else:
+                _callbacks.pop(overlay_id, None)
         raise ActionFailed(action="overlay.draw", reason="overlay_failed")
 
     with _lock:

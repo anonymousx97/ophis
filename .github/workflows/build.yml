@@ -218,9 +218,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - name: Run pytest
+      - name: Run ruff and pytest
         run: |
-          python -m pip install pytest
+          python -m pip install pytest ruff
+          ruff check .
           python -m pytest tests/python -v
 
   build:
@@ -357,7 +358,8 @@ jobs:
               --generate-notes
           fi
 
-  # Side-by-side preview APK (com.anonymousx97.rei.preview), always debug-signed (never uses release keys).
+  # Preview APK: PR builds use com.anonymousx97.rei.pr<N> (debug-signed, side-by-side);
+  # main builds use com.anonymousx97.rei (release-signed, updates in-place).
   preview-apk:
     name: Preview APK
     needs: [target]

@@ -27,12 +27,12 @@ Minimal, offline-first, sandboxed **Python 3.13 Accessibility bot** (fork of Swi
 - Backup-excluded prefs/data: `dev_mode.xml`, `module_overrides.xml`, `module_runtime.xml`, `module_env.xml`, `tasks.xml`, `noBackupFilesDir/backup_tmp/`, and `python/`.
 - See `docs/README.md` (`docs/py/`, `docs/kt/`) for full Python SDK, adapter, and Kotlin bridge API docs.
 
-## Build & Test Environment (Remote CI Only)
-- This repo runs lint, unit tests, `pytest tests/python/`, and APK builds on **GitHub Actions** (`lint`, `test`, `preview-apk` on feature branches).
-- **Mandatory Python check:** Whenever any `.py` file under `app/src/main/python/` or `tests/python/` is touched, run `ruff check app/src/main/python` (uses repo `ruff.toml`, `target-version = "py313"`) once on the directory and fix all errors. Also review the diff against `ANTI_STUPID.md` — every rule in it must pass before finishing.
+## Build & Test Environment (Cloud VM / Remote CI)
+- When running in a **cloud-hosted VM** with JDK 21, Android SDK (`ANDROID_HOME`), and Gradle network access, run `./gradlew lint --no-daemon` and `./gradlew test --no-daemon` directly to verify Kotlin/Compose/Android changes before pushing.
+- When running on a **user's local CLI** (e.g. `agy` without an Android SDK/JDK/Gradle setup) or when outbound Gradle hosts are blocked, skip Gradle, carefully check imports/types/nullability/`minSdk = 24` guards/XML by reading the live files, and let **GitHub Actions** (`lint`, `test`, `python-test`, `preview-apk`) verify.
+- **Mandatory Python check:** Whenever any `.py` file under `app/src/main/python/` or `tests/python/` is touched, run `ruff check .` (uses repo `ruff.toml`, `target-version = "py313"`) and fix all errors. Also review the diff against `ANTI_STUPID.md` — every rule in it must pass before finishing.
 - **Triggering a preview APK build:** PRs touching `app/**` auto-build `Rei-preview-pr<N>`. On `main`, update `preview.txt` with the current ISO-8601 timestamp (e.g. `2026-12-29T19:21:25+05:30`) and include it in the commit — `.github/workflows/build.yml` sets `RUN_PREVIEW=true` whenever `preview.txt` changes.
 - Do **not** delete the Gradle wrapper jar (CI needs it to run `./gradlew`).
-- When verifying edits without a local Android SDK/JDK/Gradle setup, carefully check imports, Kotlin types, syntax, API 23+ guards, and XML by reading the live files directly, then summarize changes so CI can verify.
 
 ## Grounding & Anti-Hallucination Rules
 - Always inspect the current repo tree and relevant files before editing. Never assume a file name, API, class, or WhatsApp view ID exists.

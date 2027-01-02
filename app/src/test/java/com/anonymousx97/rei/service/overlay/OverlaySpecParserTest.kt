@@ -105,5 +105,12 @@ class OverlaySpecParserTest {
         assertEquals(pal.primary, OverlaySpecParser.resolveColor("primary", pal, Color.RED))
         assertEquals(Color.parseColor("#FF00AA55"), OverlaySpecParser.resolveColor("#FF00AA55", pal, Color.RED))
         assertEquals(Color.RED, OverlaySpecParser.resolveColor("not-a-color", pal, Color.RED))
+
+        val inputAuto = OverlaySpecParser.parse("""{"id":"a","anchor":{"v":"input"},"preset":"pill"}""")
+        assertEquals(OverlayVAlign.INPUT, inputAuto?.placement?.vAlign)
+        val inputAbove = OverlaySpecParser.parse("""{"id":"b","anchor":{"v":"above_input"},"preset":"pill"}""")
+        assertEquals(OverlayVAlign.INPUT_ABOVE, inputAbove?.placement?.vAlign)
+        val inputBelow = OverlaySpecParser.parse("""{"id":"c","anchor":{"v":"below_input"},"preset":"pill"}""")
+        assertEquals(OverlayVAlign.INPUT_BELOW, inputBelow?.placement?.vAlign)
     }
 }

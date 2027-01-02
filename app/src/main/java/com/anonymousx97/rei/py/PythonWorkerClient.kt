@@ -65,9 +65,6 @@ internal class PythonWorkerClient(
     private var serviceConnection: ServiceConnection? = null
 
     @Volatile
-    private var serverSocket: LocalServerSocket? = null
-
-    @Volatile
     private var workerPid: Int = -1
 
     @Volatile
@@ -208,29 +205,19 @@ internal class PythonWorkerClient(
     fun bootstrapSdk(divergedSdkFiles: List<String> = emptyList()): Boolean {
         val ch = ensureConnected() ?: return false
         if (sdkReady) return true
-        val args = JSONArray()
-            .put(JSONArray(divergedSdkFiles))
-            .put(isPausedProvider())
-        val res = ch.call("bootstrap_sdk", args, timeoutMs = 30_000L)
-        val payload = res.optJSONObject("d") ?: (if (res.optString("d").startsWith("{")) {
-            try { JSONObject(res.optString("d")) } catch (_: Throwable) { null }
-        } else null)
-        val ok = res.optBoolean("ok", false) && payload?.optBoolean("ok", false) == true
-        if (ok) {
-            usingFallbackSdk = payload?.optBoolean("fallback", false) ?: false
-            sdkReady = true
-            lastWorkerPingAtMs = SystemClock.elapsedRealtime()
-            scheduleWatchdog()
-        }
-        return ok
+        return runSdkInit(ch, "bootstrap_sdk", divergedSdkFiles)
     }
 
     fun reloadSdk(divergedSdkFiles: List<String> = emptyList()): Boolean {
         val ch = ensureConnected() ?: return false
+        return runSdkInit(ch, "reload_sdk", divergedSdkFiles)
+    }
+
+    private fun runSdkInit(ch: PyRpcChannel, method: String, divergedSdkFiles: List<String>): Boolean {
         val args = JSONArray()
             .put(JSONArray(divergedSdkFiles))
             .put(isPausedProvider())
-        val res = ch.call("reload_sdk", args, timeoutMs = 30_000L)
+        val res = ch.call(method, args, timeoutMs = 30_000L)
         val payload = res.optJSONObject("d") ?: (if (res.optString("d").startsWith("{")) {
             try { JSONObject(res.optString("d")) } catch (_: Throwable) { null }
         } else null)
@@ -472,14 +459,14 @@ internal class PythonWorkerClient(
                 LogBuffer.logError("Python", "bind PythonWorkerService failed", e)
                 false
             }
-            if (!bound || !accepted.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) || holder[0] == null) {
+            val clientSocket = if (bound && accepted.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) holder[0] else null
+            if (clientSocket == null) {
                 try { server.close() } catch (_: Throwable) {}
                 try { appContext.unbindService(conn) } catch (_: Throwable) {}
-                LogBuffer.log("Python", "worker connect timed out")
+                recordQuickCrash("connect timed out")
                 return@synchronized null
             }
             try { server.close() } catch (_: Throwable) {}
-            val clientSocket = holder[0]!!
             val dispatcher = HostBridgeDispatcher(hostBridgeProvider())
             intentionalKill = false
             lateinit var rpc: PyRpcChannel
@@ -501,7 +488,6 @@ internal class PythonWorkerClient(
                     if (channel === rpc) handleWorkerDisconnect()
                 }
             )
-            serverSocket = server
             serviceConnection = conn
             channel = rpc
             sdkReady = false
@@ -535,12 +521,22 @@ internal class PythonWorkerClient(
         else -> null
     }
 
+    private fun recordQuickCrash(reason: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastCrashAtMs < QUICK_CRASH_WINDOW_MS) {
+            quickCrashCount++
+        } else {
+            quickCrashCount = 1
+        }
+        lastCrashAtMs = now
+        LogBuffer.log("Python", ":python worker $reason (crashes=$quickCrashCount)")
+    }
+
     private fun handleWorkerDisconnect() {
         stopWatchdog()
         val wasIntentional = intentionalKill
         val oldConn = serviceConnection
         serviceConnection = null
-        serverSocket = null
         channel = null
         workerPid = -1
         sdkReady = false
@@ -549,14 +545,7 @@ internal class PythonWorkerClient(
         }
         onWorkerDisconnected?.invoke()
         if (!wasIntentional) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastCrashAtMs < QUICK_CRASH_WINDOW_MS) {
-                quickCrashCount++
-            } else {
-                quickCrashCount = 1
-            }
-            lastCrashAtMs = now
-            LogBuffer.log("Python", ":python worker exited unexpectedly (crashes=$quickCrashCount)")
+            recordQuickCrash("exited unexpectedly")
         }
     }
 
@@ -573,7 +562,6 @@ internal class PythonWorkerClient(
             workerPid = -1
             channel = null
             serviceConnection = null
-            serverSocket = null
             sdkReady = false
             usingFallbackSdk = false
         }

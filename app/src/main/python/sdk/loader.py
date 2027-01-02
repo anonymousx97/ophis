@@ -57,6 +57,13 @@ _toasted_adapter_errors: set[tuple[str, str]] = set()
 _adapter_cache: dict[str, tuple[int, int, ModuleType, type[Context] | None]] = {}
 _task_cache: dict[str, tuple[int, int, ModuleType]] = {}
 _task_paths: dict[str, Path] = {}
+_bucket_modules: dict[str, set[str]] = {"builtin": set(), "plugin": set()}
+
+
+def _evict_modules(names: set[str]) -> None:
+    for name in names:
+        sys.modules.pop(name, None)
+    names.clear()
 
 
 def _is_valid_id(value: str) -> bool:
@@ -224,8 +231,10 @@ def _load_bucket(
             out.append(meta)
             continue
         try:
+            mod_name = f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}"
             with dispatcher.registration_scope(meta["id"], is_builtin):
-                _exec_file(path, f"_lt_{kind}_{meta['id'].replace('-', '_').replace('.', '_')}")
+                _exec_file(path, mod_name)
+            _bucket_modules[kind].add(mod_name)
             meta["loaded"] = True
         except Exception:  # noqa: BLE001 — isolate broken module execution
             dispatcher.clear_module(meta["id"])
@@ -285,6 +294,7 @@ def _reload_scope_sync(scope: str, global_prefix: str = ".") -> str:
                 notifications.clear_module_callbacks(mid)
                 overlay.clear_module_callbacks(mid)
                 dispatcher.clear_module(mid)
+            _evict_modules(_bucket_modules[kind])
             for k in [k for k in _errors if k.startswith(f"{kind}:")]:
                 _errors.pop(k, None)
             out_list = _load_bucket(folder, kind, is_builtin, global_prefix)
@@ -314,6 +324,8 @@ def _reload_all_sync(global_prefix: str = ".") -> str:
         _adapter_cache.clear()
         _task_cache.clear()
         _task_paths.clear()
+        for mod_set in _bucket_modules.values():
+            _evict_modules(mod_set)
         notifications.clear_callbacks()
         overlay.clear_callbacks()
         dispatcher.clear_all()

@@ -83,8 +83,7 @@ internal fun LuaScriptEditorDialog(
                     },
                     enabled = !saving,
                     minHeight = 200.dp,
-                    maxHeight = 420.dp,
-                    modifier = Modifier.weight(1f, fill = false)
+                    maxHeight = 420.dp
                 )
                 errorMsg?.let { msg ->
                     Spacer(modifier = Modifier.height(rhythm.tightGap))

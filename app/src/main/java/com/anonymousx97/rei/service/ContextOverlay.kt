@@ -51,15 +51,7 @@ class ContextOverlay(private val context: Context, private val handler: Handler)
             return
         }
         dismiss()
-        val windowType = OverlayWindowSupport.resolveNonInteractiveWindowType(context)
-        if (windowType == null) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastFallbackToastMs >= FALLBACK_TOAST_DEBOUNCE_MS) {
-                lastFallbackToastMs = now
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
+        val windowType = OverlayWindowSupport.resolvePromptWindowType(context)
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
 
         val dm = context.resources.displayMetrics

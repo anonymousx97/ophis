@@ -89,6 +89,44 @@ class OverlayWindowSupportTest {
                 placement = OverlayPlacement(OverlayVAlign.BOTTOM, OverlayHAlign.END)
             )
         )
+
+        val input = SnapshotBounds(1100, 700, 1900, 780)
+        // Auto INPUT prefers above the input box with gap.
+        assertEquals(
+            1350 to 632,
+            OverlayWindowSupport.computeOverlayPosition(
+                pane = pane, contentW = 300, contentH = 60,
+                safeTopPx = 240, safeBottomPx = 980,
+                offsetXPx = 0, offsetYPx = 0,
+                placement = OverlayPlacement(OverlayVAlign.INPUT, OverlayHAlign.CENTER),
+                inputBounds = input,
+                anchorGapPx = 8
+            )
+        )
+        // Explicit INPUT_BELOW places beneath the input box.
+        assertEquals(
+            1350 to 788,
+            OverlayWindowSupport.computeOverlayPosition(
+                pane = pane, contentW = 300, contentH = 60,
+                safeTopPx = 240, safeBottomPx = 980,
+                offsetXPx = 0, offsetYPx = 0,
+                placement = OverlayPlacement(OverlayVAlign.INPUT_BELOW, OverlayHAlign.CENTER),
+                inputBounds = input,
+                anchorGapPx = 8
+            )
+        )
+        // Explicit INPUT_ABOVE falls back to bottom when inputBounds is null.
+        assertEquals(
+            1350 to 920,
+            OverlayWindowSupport.computeOverlayPosition(
+                pane = pane, contentW = 300, contentH = 60,
+                safeTopPx = 240, safeBottomPx = 980,
+                offsetXPx = 0, offsetYPx = 0,
+                placement = OverlayPlacement(OverlayVAlign.INPUT_ABOVE, OverlayHAlign.CENTER),
+                inputBounds = null,
+                anchorGapPx = 8
+            )
+        )
     }
 
     @Test

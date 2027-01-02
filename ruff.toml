@@ -23,3 +23,5 @@ relative-imports-order = "closest-to-furthest"
 "app/src/main/python/builtins/exec_py.py" = ["S102"]
 # RPC convenience wrappers match HostBridge Kotlin method names.
 "app/src/main/python/rei_rpc.py" = ["N802"]
+# Test fake mirrors HostBridge Kotlin camelCase method names.
+"tests/python/conftest.py" = ["N802"]

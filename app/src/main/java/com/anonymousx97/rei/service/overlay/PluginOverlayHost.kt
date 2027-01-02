@@ -306,7 +306,9 @@ internal class PluginOverlayHost(
             safeBottomPx = safeBottom.coerceAtLeast(safeTop + 1),
             offsetXPx = context.dp(entry.spec.placement.offsetXDp),
             offsetYPx = context.dp(entry.spec.placement.offsetYDp),
-            placement = entry.spec.placement
+            placement = entry.spec.placement,
+            inputBounds = entry.anchor?.input,
+            anchorGapPx = context.dp(8)
         )
         if (entry.params.x != px || entry.params.y != py) {
             entry.params.x = px

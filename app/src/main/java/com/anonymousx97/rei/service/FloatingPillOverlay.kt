@@ -176,9 +176,8 @@ internal class FloatingPillOverlay(private val context: Context, private val han
             removeRootView()
             return
         }
-        val windowType = OverlayWindowSupport.resolveNonInteractiveWindowType(context)
-        if (windowType == null) {
-            removeRootView()
+        val windowType = OverlayWindowSupport.resolvePromptWindowType(context)
+        val root = ensureRootView(windowType) ?: run {
             for ((id, item) in activeItems) {
                 if (toastedOwnerIds.add(id)) {
                     Toast.makeText(context, item.text, Toast.LENGTH_SHORT).show()
@@ -186,7 +185,6 @@ internal class FloatingPillOverlay(private val context: Context, private val han
             }
             return
         }
-        val root = ensureRootView(windowType) ?: return
         root.visibility = if (hiddenByAppSwitch) View.GONE else View.VISIBLE
         val iter = activeItems.values.iterator()
         val first = iter.next()

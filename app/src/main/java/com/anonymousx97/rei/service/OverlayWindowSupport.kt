@@ -5,7 +5,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 
-internal enum class OverlayVAlign { TOP, CENTER, BOTTOM }
+internal enum class OverlayVAlign { TOP, CENTER, BOTTOM, INPUT, INPUT_ABOVE, INPUT_BELOW }
 internal enum class OverlayHAlign { START, CENTER, END }
 
 internal data class OverlayPlacement(
@@ -101,7 +101,9 @@ internal object OverlayWindowSupport {
         safeBottomPx: Int,
         offsetXPx: Int,
         offsetYPx: Int,
-        placement: OverlayPlacement
+        placement: OverlayPlacement,
+        inputBounds: SnapshotBounds? = null,
+        anchorGapPx: Int = 0
     ): Pair<Int, Int> {
         val paneW = (pane.right - pane.left).coerceAtLeast(1)
         val safeW = contentW.coerceIn(1, paneW)
@@ -117,10 +119,28 @@ internal object OverlayWindowSupport {
         val effBottom = minOf(pane.bottom, safeBottomPx).coerceAtLeast(effTop + 1)
         val effH = (effBottom - effTop).coerceAtLeast(1)
         val maxY = (effBottom - contentH).coerceAtLeast(effTop)
+        val validInput = inputBounds?.takeIf { it.bottom > it.top }
         val baseY = when (placement.vAlign) {
             OverlayVAlign.TOP -> effTop
             OverlayVAlign.CENTER -> effTop + (effH - contentH) / 2
             OverlayVAlign.BOTTOM -> effBottom - contentH
+            OverlayVAlign.INPUT -> PromptStyle.computeFloatingCardY(
+                anchor = validInput,
+                cardHeightPx = contentH,
+                safeTopPx = effTop,
+                safeBottomPx = effBottom,
+                gapPx = anchorGapPx
+            )
+            OverlayVAlign.INPUT_ABOVE -> if (validInput != null) {
+                validInput.top - anchorGapPx - contentH
+            } else {
+                effBottom - contentH
+            }
+            OverlayVAlign.INPUT_BELOW -> if (validInput != null) {
+                validInput.bottom + anchorGapPx
+            } else {
+                effBottom - contentH
+            }
         }
         val y = (baseY + offsetYPx).coerceIn(effTop, maxY)
         return x to y

@@ -133,6 +133,9 @@ internal object OverlaySpecParser {
         val vAlign = when (anchorObj?.optString("v", "top")?.lowercase()) {
             "center" -> OverlayVAlign.CENTER
             "bottom" -> OverlayVAlign.BOTTOM
+            "input" -> OverlayVAlign.INPUT
+            "above_input" -> OverlayVAlign.INPUT_ABOVE
+            "below_input" -> OverlayVAlign.INPUT_BELOW
             else -> OverlayVAlign.TOP
         }
         val hAlign = when (anchorObj?.optString("h", "center")?.lowercase()) {

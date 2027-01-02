@@ -21,6 +21,7 @@ from contextlib import suppress
 from typing import Any
 
 MAX_FRAME_BYTES = 16 * 1024 * 1024
+MAX_WRITE_QUEUE_FRAMES = 512
 DEFAULT_TIMEOUT_S = 120.0
 WORKER_PING_INTERVAL_S = 10.0
 _SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
@@ -138,6 +139,12 @@ class _RpcClient:
     def _enqueue_frame(self, payload: dict[str, Any]) -> None:
         if self._closed:
             return
+        if self._write_queue.qsize() >= MAX_WRITE_QUEUE_FRAMES and payload.get("id") == 0:
+            method = payload.get("m")
+            args = payload.get("a")
+            is_log = method == "log" or (method == "host" and isinstance(args, list) and args and args[0] == "logRecord")
+            if is_log:
+                return
         raw = (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         self._write_queue.put_nowait(raw)
 
@@ -227,6 +234,8 @@ class _RpcClient:
                     continue
                 if isinstance(msg, dict):
                     self._handle_frame(msg)
+        except (asyncio.LimitOverrunError, ValueError) as exc:
+            self.emit_log("Python", f"rpc frame rejected: {type(exc).__name__}")
         except (OSError, asyncio.CancelledError, RuntimeError):
             pass
         finally:
