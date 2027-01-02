@@ -443,3 +443,19 @@ class Context:
         confirm: bool = True,
     ) -> Any:
         raise self._no_adapter("reply_to")
+
+
+# --- Manual self-tests (Settings → Developer → Tester) ---
+from . import testing as _testing  # noqa: E402
+
+
+@_testing.register("context.types_check", group="Context", title="Check Chat/Bounds serialization")
+def _test_context_types() -> dict[str, Any]:
+    from .types import Bounds, Chat
+
+    bounds = Bounds(left=10, top=20, right=110, bottom=70)
+    chat = Chat.from_dict({"key": "demo", "kind": "direct"}, package="com.example.app")
+    return {
+        "bounds": {"w": bounds.width, "h": bounds.height, "center": bounds.center},
+        "chat": chat.to_dict(),
+    }

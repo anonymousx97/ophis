@@ -149,3 +149,35 @@ async def default_confirm_send(
         ],
     )
     return parse_confirm_choice(raw, text)
+
+
+# --- Manual self-tests (Settings → Developer → Tester) ---
+from . import testing as _testing  # noqa: E402
+
+
+@_testing.register(
+    "dialog.sample",
+    group="Dialog",
+    title="Show test dialog",
+    args={
+        "title": {"type": "str", "default": "Dialog Test"},
+        "via": {"type": "choice", "choices": ["auto", "ime", "overlay"], "default": "auto"},
+        "editable": {"type": "bool", "default": False},
+        "with_details": {"type": "bool", "default": False},
+    },
+)
+async def _test_dialog_sample(title: str, via: str, editable: bool, with_details: bool) -> dict[str, Any]:
+    raw = await show_dialog(
+        title=title,
+        subtitle=f"via={via}",
+        body="Manual self-test dialog from Developer Tester.",
+        details="Replying to: Sample message quote" if with_details else None,
+        via=via,
+        editable=editable,
+        timeout_ms=15_000,
+        buttons=[
+            DialogButton("Cancel", id="cancel"),
+            DialogButton("OK", id="ok", primary=True),
+        ],
+    )
+    return {"via": via, "editable": editable, "raw": raw}

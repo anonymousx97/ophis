@@ -52,6 +52,7 @@ import com.anonymousx97.rei.ui.components.SlateDivider
 import com.anonymousx97.rei.ui.components.SlateTextField
 import com.anonymousx97.rei.ui.components.loadAppEntries
 import com.anonymousx97.rei.ui.settings.BackupCard
+import com.anonymousx97.rei.ui.settings.DevTesterDialog
 import com.anonymousx97.rei.ui.settings.PythonDepsCard
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,8 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
     var devModeEnabled by remember { mutableStateOf(app.devModeConfig.isEnabled()) }
     var devModePort by remember { mutableIntStateOf(app.activeDevModePort() ?: app.devModeConfig.getPort()) }
     var devModeStatus by remember { mutableStateOf<String?>(null) }
+    var devToolsExpanded by remember { mutableStateOf(false) }
+    var showDevTester by remember { mutableStateOf(false) }
     val devTokenCopiedMsg = stringResource(R.string.devmode_token_copied)
     val devTokenRegenMsg = stringResource(R.string.devmode_token_regenerated)
 
@@ -699,6 +702,54 @@ fun SettingsScreen(app: ReiApp, commandManager: CommandManager, securityGuard: S
                     modifier = Modifier.padding(top = rhythm.formGap)
                 )
             }
+            Spacer(modifier = Modifier.height(rhythm.groupGap))
+            SlateDivider()
+            Spacer(modifier = Modifier.height(rhythm.tightGap))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { devToolsExpanded = !devToolsExpanded }
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Developer tools",
+                    fontSize = rhythm.captionSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (devToolsExpanded) "Hide" else "Show",
+                    fontSize = rhythm.captionSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (devToolsExpanded) {
+                Spacer(modifier = Modifier.height(rhythm.tightGap))
+                Text(
+                    text = "Manual self-tests for overlays, dialogs, notifications, memory, and rate limits. Never auto-run.",
+                    fontSize = rhythm.captionSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(rhythm.tightGap))
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showDevTester = true
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) {
+                    Text("Open Developer Tester", maxLines = 1)
+                }
+            }
+        }
+
+        if (showDevTester) {
+            DevTesterDialog(
+                app = app,
+                onDismiss = { showDevTester = false }
+            )
         }
 
         Spacer(modifier = Modifier.height(rhythm.cardGap))

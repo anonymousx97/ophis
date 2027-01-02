@@ -355,3 +355,47 @@ async def dispatch_callback(
         return json.dumps({"ok": True, "called": True})
     except Exception as exc:  # noqa: BLE001 — return callback errors as JSON payload
         return _state.format_error_json(exc)
+
+
+# --- Manual self-tests (Settings → Developer → Tester) ---
+from . import testing as _testing  # noqa: E402
+
+
+@_testing.register("overlay.can_draw", group="Overlay", title="Check overlay permission")
+async def _test_can_draw() -> dict[str, Any]:
+    return {"can_draw": await can_draw()}
+
+
+@_testing.register(
+    "overlay.preset",
+    group="Overlay",
+    title="Draw overlay preset",
+    args={
+        "preset": {"type": "choice", "choices": ["card", "toast", "chips", "progress"], "default": "card"},
+        "v_align": {
+            "type": "choice",
+            "choices": ["top", "center", "bottom", "input", "above_input", "below_input"],
+            "default": "above_input",
+        },
+        "title": {"type": "str", "default": "Overlay Test"},
+        "duration_ms": {"type": "int", "default": 2500},
+    },
+)
+async def _test_overlay_preset(preset: str, v_align: str, title: str, duration_ms: int) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {
+        "preset": preset,
+        "title": title,
+        "body": f"preset={preset} · v_align={v_align}",
+        "anchor": {"v_align": v_align, "h_align": "center"},
+        "duration_ms": max(500, min(15_000, duration_ms)),
+    }
+    if preset == "chips":
+        kwargs["items"] = [
+            {"id": "c1", "label": "Reply A"},
+            {"id": "c2", "label": "Reply B"},
+            {"id": "c3", "label": "Reply C"},
+        ]
+    elif preset == "progress":
+        kwargs["body"] = "Progress 60%"
+    handle = await draw(**kwargs)
+    return {"overlay_id": handle.id, "preset": preset, "v_align": v_align}

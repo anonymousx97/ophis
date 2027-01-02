@@ -97,6 +97,7 @@ class ModuleStore(val pythonRoot: File) {
             "overlay.py",
             "screen.py",
             "storage.py",
+            "testing.py",
             "types.py"
         )
 

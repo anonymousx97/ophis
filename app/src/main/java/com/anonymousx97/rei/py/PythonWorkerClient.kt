@@ -226,6 +226,12 @@ internal class PythonWorkerClient(
             trackActive = true
         )
 
+    fun listTests(): String? =
+        callWorkerStr("list_tests", JSONArray())
+
+    fun runTest(testId: String, argsJson: String = "{}"): String? =
+        callWorkerStr("run_test", JSONArray().put(testId).put(argsJson), trackActive = true)
+
     fun callAdapter(packageName: String, func: String, vararg args: Any?): String? {
         val extra = JSONArray()
         for (a in args) extra.put(toJsonValue(a))

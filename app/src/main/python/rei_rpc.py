@@ -34,9 +34,11 @@ _SDK_ASYNC: dict[str, tuple[str, str]] = {
     "run_task": ("sdk.loader", "run_task"),
     "reload_all": ("sdk.loader", "reload_all"),
     "reload_scope": ("sdk.loader", "reload_scope"),
+    "run_test": ("sdk.testing", "run_test_json"),
 }
 _SDK_SYNC: dict[str, tuple[str, str]] = {
     "read_meta": ("sdk.loader", "read_meta_json"),
+    "list_tests": ("sdk.testing", "list_tests_json"),
 }
 
 

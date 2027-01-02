@@ -223,3 +223,30 @@ async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "")
         return json.dumps({"ok": True, "called": True})
     except Exception as exc:  # noqa: BLE001 — return callback errors as JSON payload
         return _state.format_error_json(exc)
+
+
+# --- Manual self-tests (Settings → Developer → Tester) ---
+from . import testing as _testing  # noqa: E402
+
+
+@_testing.register(
+    "notif.sample",
+    group="Notifications",
+    title="Show test notification",
+    args={
+        "title": {"type": "str", "default": "Rei Test"},
+        "body": {"type": "str", "default": "Notification self-test"},
+        "ongoing": {"type": "bool", "default": False},
+        "with_button": {"type": "bool", "default": True},
+    },
+)
+async def _test_notification_sample(title: str, body: str, ongoing: bool, with_button: bool) -> dict[str, Any]:
+    buttons = [NotificationButton("Ping", lambda: None)] if with_button else None
+    handle = await show_notification(
+        title=title,
+        body=body,
+        ongoing=ongoing,
+        auto_cancel=not ongoing,
+        buttons=buttons,
+    )
+    return {"notif_id": handle.id, "ongoing": ongoing, "with_button": with_button}

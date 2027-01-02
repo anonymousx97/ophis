@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from . import _state, deps, dialog, dispatcher, errors, loader, notifications, overlay
+from . import _state, deps, dialog, dispatcher, errors, loader, notifications, overlay, testing
 from .app import App, Session, app
 from .context import Context, NotifyHandle
 from .device import device
@@ -107,6 +107,7 @@ __all__ = [
     "storage",
     "swipe",
     "tap",
+    "testing",
     "to_thread",
     "toast",
     "wait_for",
