@@ -18,6 +18,8 @@ object ModuleLimits {
     const val MAX_COMMANDS = 50
     const val MAX_COMMAND_NAME_LENGTH = 48
     const val MAX_ENV_KEYS = 64
+    const val DEFAULT_MAX_ACTIONS_PER_MIN = 30
+    const val MAX_ACTIONS_PER_MIN_CAP = 600
 
     const val DEFAULT_VERSION = "1.0.0"
     const val DEFAULT_ENABLED = true
@@ -74,17 +76,19 @@ data class ModuleConfig(
 
 /**
  * User edits persisted separately from `.py` source files.
- * Null means "inherit from script".
+ * Null means "inherit from script" (or default `30/min` for `maxActionsPerMin`; `0` = unlimited).
  */
 data class ModuleOverride(
     val enabled: Boolean? = null,
     val apps: Set<String>? = null,
-    val triggers: List<String>? = null
+    val triggers: List<String>? = null,
+    val maxActionsPerMin: Int? = null
 ) {
     fun isEmpty(): Boolean =
         enabled == null &&
             apps == null &&
-            triggers == null
+            triggers == null &&
+            maxActionsPerMin == null
 }
 
 /**
@@ -101,7 +105,8 @@ data class EffectiveModuleConfig(
     val triggers: List<String>,
     val commands: List<String>,
     val reqs: List<String>,
-    val env: List<String> = emptyList()
+    val env: List<String> = emptyList(),
+    val maxActionsPerMin: Int = ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
 ) {
     fun fullTriggers(globalPrefix: String): List<String> {
         val prefixes = if (triggers.isNotEmpty()) triggers else listOf(globalPrefix)
@@ -137,7 +142,10 @@ fun mergeModuleConfig(header: ModuleConfig, override: ModuleOverride?): Effectiv
             .distinct()
             .take(ModuleLimits.MAX_COMMANDS),
         reqs = header.reqs.filter { it.isNotBlank() }.distinct().take(ModuleLimits.MAX_COMMANDS),
-        env = header.env.filter { ModuleLimits.isValidEnvKey(it) }.distinct().take(ModuleLimits.MAX_ENV_KEYS)
+        env = header.env.filter { ModuleLimits.isValidEnvKey(it) }.distinct().take(ModuleLimits.MAX_ENV_KEYS),
+        maxActionsPerMin = override?.maxActionsPerMin
+            ?.coerceIn(0, ModuleLimits.MAX_ACTIONS_PER_MIN_CAP)
+            ?: ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
     )
 
 data class ModuleErrorState(

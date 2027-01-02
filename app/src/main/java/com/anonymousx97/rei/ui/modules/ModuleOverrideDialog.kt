@@ -79,6 +79,9 @@ internal fun ModuleOverrideDialog(
     var triggersText by remember(module.effective.id) {
         mutableStateOf((existing?.triggers ?: header.triggers).joinToString(" "))
     }
+    var rateLimitText by remember(module.effective.id) {
+        mutableStateOf(existing?.maxActionsPerMin?.toString() ?: "")
+    }
     var builtinGlobal by remember(module.effective.id) {
         mutableStateOf(module.isBuiltin && securityGuard.isBuiltInGlobal(header.id))
     }
@@ -173,6 +176,23 @@ internal fun ModuleOverrideDialog(
                 )
                 Text(
                     text = stringResource(R.string.modules_edit_triggers_hint, globalPrefix),
+                    fontSize = rhythm.captionSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(rhythm.formGap))
+                SlateTextField(
+                    value = rateLimitText,
+                    onValueChange = { raw ->
+                        rateLimitText = raw.filter { it.isDigit() }.take(3)
+                        errorMsg = null
+                    },
+                    label = { Text("Action rate limit (per min)") },
+                    placeholder = { Text(ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN.toString()) },
+                    singleLine = true
+                )
+                Text(
+                    text = "Default: ${ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN} · 0 = unlimited · max ${ModuleLimits.MAX_ACTIONS_PER_MIN_CAP}",
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -314,11 +334,22 @@ internal fun ModuleOverrideDialog(
                     errorMsg = invalidTriggersMsg
                     return@TextButton
                 }
+                val parsedLimit = if (rateLimitText.isBlank()) {
+                    null
+                } else {
+                    val v = rateLimitText.toIntOrNull()
+                    if (v == null || v !in 0..ModuleLimits.MAX_ACTIONS_PER_MIN_CAP) {
+                        errorMsg = "Rate limit must be 0–${ModuleLimits.MAX_ACTIONS_PER_MIN_CAP} (0 = unlimited)"
+                        return@TextButton
+                    }
+                    v
+                }
                 val nextTriggers = if (tokens == header.triggers && existing?.triggers == null) null else tokens
                 val merged = ModuleOverride(
                     enabled = existing?.enabled,
                     apps = draftApps,
-                    triggers = nextTriggers
+                    triggers = nextTriggers,
+                    maxActionsPerMin = parsedLimit
                 ).takeUnless { it.isEmpty() }
                 val builtinPolicy = if (module.isBuiltin) {
                     BuiltinPolicyDraft(global = builtinGlobal, followAllowlist = builtinFollowAllowlist, apps = builtinApps)

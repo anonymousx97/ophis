@@ -42,7 +42,8 @@ class HostBridge internal constructor(
         securityGuard.isAllowed(pkg)
     },
     private val envStore: ModuleEnvStore? = null,
-    private val sessionActionsProvider: () -> SessionBridgeActions = { DefaultSessionActions }
+    private val sessionActionsProvider: () -> SessionBridgeActions = { DefaultSessionActions },
+    private val maxActionsPerMinProvider: (moduleId: String?) -> Int = { ActionRateLimiter.DEFAULT_MAX_ACTIONS_PER_MIN }
 ) {
     private val actionRateLimiter = ActionRateLimiter()
 
@@ -143,8 +144,9 @@ class HostBridge internal constructor(
     }
 
     private fun checkActionRateLimit(moduleId: String?, action: String): String? {
-        if (actionRateLimiter.allow(moduleId)) return null
-        LogBuffer.log("Bridge", "rate_limited action=$action module=${moduleId ?: "default"}")
+        val limit = maxActionsPerMinProvider(moduleId)
+        if (actionRateLimiter.allow(moduleId, limit)) return null
+        LogBuffer.log("Bridge", "rate_limited action=$action module=${moduleId ?: "default"} limit=$limit")
         return errJson(CODE_ACTION_FAILED, "rate_limited")
     }
 

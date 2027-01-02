@@ -127,6 +127,12 @@ internal class ModuleRuntime(
 
     fun isBuiltinModule(moduleId: String): Boolean = store.isBuiltinId(moduleId)
 
+    fun maxActionsPerMin(moduleId: String?): Int {
+        if (moduleId.isNullOrBlank()) return ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
+        return cachedSnapshots.firstOrNull { it.effective.id == moduleId }?.effective?.maxActionsPerMin
+            ?: ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
+    }
+
     fun isModulePackageAllowed(moduleId: String, packageName: String?): Boolean {
         if (securityGuard.isPaused()) return false
         val eff = cachedSnapshots.firstOrNull { it.effective.id == moduleId }?.effective

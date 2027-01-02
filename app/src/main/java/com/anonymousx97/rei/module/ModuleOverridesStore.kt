@@ -66,10 +66,17 @@ class ModuleOverridesStore(
             } else {
                 null
             }
+            val maxActionsPerMin = if (obj.has("max_actions_per_min") && !obj.isNull("max_actions_per_min")) {
+                obj.optInt("max_actions_per_min", ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN)
+                    .coerceIn(0, ModuleLimits.MAX_ACTIONS_PER_MIN_CAP)
+            } else {
+                null
+            }
             ModuleOverride(
                 enabled = enabled,
                 apps = apps,
-                triggers = triggers
+                triggers = triggers,
+                maxActionsPerMin = maxActionsPerMin
             ).takeUnless { it.isEmpty() }
         } catch (_: Exception) {
             null
@@ -98,6 +105,9 @@ class ModuleOverridesStore(
                 .take(ModuleLimits.MAX_TRIGGERS)
                 .forEach { arr.put(it) }
             obj.put("triggers", arr)
+        }
+        override.maxActionsPerMin?.let { limit ->
+            obj.put("max_actions_per_min", limit.coerceIn(0, ModuleLimits.MAX_ACTIONS_PER_MIN_CAP))
         }
         overridesPrefs.edit().putString(key, obj.toString()).apply()
     }

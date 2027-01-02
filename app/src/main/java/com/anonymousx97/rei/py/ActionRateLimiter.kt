@@ -19,8 +19,13 @@ internal class ActionRateLimiter(
     private val lock = Any()
     private val buckets = HashMap<String, ArrayDeque<Long>>()
 
-    /** Returns `true` if the action is allowed, or `false` if [moduleId] exceeded [maxActions]. */
-    fun allow(moduleId: String?): Boolean {
+    /**
+     * Returns `true` if the action is allowed, or `false` if [moduleId] exceeded the effective
+     * limit (`limitOverride ?: maxActions`; `0` means unlimited).
+     */
+    fun allow(moduleId: String?, limitOverride: Int? = null): Boolean {
+        val effectiveLimit = limitOverride ?: maxActions
+        if (effectiveLimit <= 0) return true
         val key = moduleId?.takeIf { it.isNotBlank() } ?: "default"
         val now = clockMs()
         val cutoff = now - windowMs
@@ -29,7 +34,7 @@ internal class ActionRateLimiter(
             while (deque.isNotEmpty() && deque.first() <= cutoff) {
                 deque.removeFirst()
             }
-            if (deque.size >= maxActions) return false
+            if (deque.size >= effectiveLimit) return false
             deque.addLast(now)
             return true
         }

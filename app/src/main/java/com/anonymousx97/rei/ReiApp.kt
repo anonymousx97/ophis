@@ -551,7 +551,8 @@ class ReiApp : Application() {
             confinedStorage = confinedStorage,
             modulePackageAllowed = { modId, pkg -> moduleRuntime.isModulePackageAllowed(modId, pkg) },
             envStore = moduleEnvStore,
-            sessionActionsProvider = { activeSessionActions ?: appFallbackActions }
+            sessionActionsProvider = { activeSessionActions ?: appFallbackActions },
+            maxActionsPerMinProvider = { modId -> moduleRuntime.maxActionsPerMin(modId) }
         )
 
         BotEventBus.addListener { event ->

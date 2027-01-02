@@ -22,5 +22,10 @@ class ActionRateLimiterTest {
         // Advancing past the window frees slots.
         now = 61_001L
         assertTrue(limiter.allow("alpha"))
+
+        // Override limit of 1 blocks second action, while 0 bypasses limit.
+        assertTrue(limiter.allow("gamma", limitOverride = 1))
+        assertFalse(limiter.allow("gamma", limitOverride = 1))
+        repeat(5) { assertTrue(limiter.allow("gamma", limitOverride = 0)) }
     }
 }
