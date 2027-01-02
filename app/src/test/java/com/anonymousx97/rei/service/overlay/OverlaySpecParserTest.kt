@@ -112,5 +112,14 @@ class OverlaySpecParserTest {
         assertEquals(OverlayVAlign.INPUT_ABOVE, inputAbove?.placement?.vAlign)
         val inputBelow = OverlaySpecParser.parse("""{"id":"c","anchor":{"v":"below_input"},"preset":"pill"}""")
         assertEquals(OverlayVAlign.INPUT_BELOW, inputBelow?.placement?.vAlign)
+
+        val chips = OverlaySpecParser.parse(
+            """{"id":"qr","preset":"quick_replies","anchor":{"v":"above_input"},"buttons":[{"type":"button","id":"c1","text":"On my way"}]}"""
+        )
+        assertNotNull(chips)
+        assertEquals("scroll", chips!!.root.type)
+        assertEquals("horizontal", chips.root.axis)
+        assertEquals("row", chips.root.children.first().type)
+        assertEquals(OverlayVAlign.INPUT_ABOVE, chips.placement.vAlign)
     }
 }

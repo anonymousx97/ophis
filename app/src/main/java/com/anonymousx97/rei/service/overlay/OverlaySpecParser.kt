@@ -394,6 +394,24 @@ internal object OverlaySpecParser {
                         if (buttons.length() > 0) put(buttons.optJSONObject(0) ?: JSONObject())
                     })
                 }
+                "chips", "quick_replies" -> {
+                    put("type", "scroll")
+                    put("axis", "horizontal")
+                    put("bg", "card")
+                    put("radius", 999)
+                    put("border_color", "outline")
+                    put("border_width", 1)
+                    put("padding", JSONArray(listOf(8, 6, 8, 6)))
+                    val chipSource = if (buttons.length() > 0) buttons else items
+                    val row = JSONObject().apply {
+                        put("type", "row")
+                        put("gap", 8)
+                        put("align", "center")
+                        put("select_mode", obj.optString("select_mode", "none"))
+                        put("children", chipSource)
+                    }
+                    put("children", JSONArray().put(row))
+                }
                 else -> {
                     val isRowPicker = name == "picker_row"
                     val isGridPicker = name == "picker_grid"

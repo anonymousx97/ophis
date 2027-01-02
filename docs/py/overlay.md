@@ -6,13 +6,13 @@ Draws HTML-like native `TYPE_APPLICATION_OVERLAY` UI bounded to the active targe
 
 ## `sdk.overlay.draw()`
 
-Creates or updates an overlay from a preset (`pill`, `banner`, `card`, `picker_row`, `picker_grid`) or custom `root` node tree. Also reachable via `ctx.overlay.draw(...)` (same function). Returns an `OverlayHandle` supporting `async with` for automatic lease cleanup.
+Creates or updates an overlay from a preset (`pill`, `banner`, `card`, `picker_row`, `picker_grid`, `chips` / `quick_replies`) or custom `root` node tree. Also reachable via `ctx.overlay.draw(...)` (same function). Returns an `OverlayHandle` supporting `async with` for automatic lease cleanup.
 
 ```python
 # Preset horizontal picker with native tap action and lease cleanup
 async with await sdk.overlay.draw(
     id: str | None = None,                        # max 64 chars; default "ov_<10-hex>"
-    preset: str | None = None,                    # "pill" | "banner" | "card" | "picker_row" | "picker_grid"
+    preset: str | None = None,                    # "pill" | "banner" | "card" | "picker_row" | "picker_grid" | "chips" | "quick_replies"
     duration_ms: int = 0,                         # 0 (until dismissed/pause) | 1..120_000 ms
     persist: bool = False,                        # False -> LeasedHandle (2s ping / 4s timeout); True -> no lease
     touchable: bool = True,                       # False -> pass all touches through
