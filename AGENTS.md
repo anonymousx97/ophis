@@ -25,7 +25,7 @@ Minimal, offline-first, sandboxed **Python 3.13 Accessibility bot** (fork of Swi
 - `app/src/test/java/com/anonymousx97/rei/` — JUnit/Robolectric unit tests.
 - `tests/python/` — `pytest` suite testing `sdk/`, `builtins/`, and `adapters/` against a fake `HostBridge`.
 - Backup-excluded prefs/data: `dev_mode.xml`, `module_overrides.xml`, `module_runtime.xml`, `module_env.xml`, `tasks.xml`, `noBackupFilesDir/backup_tmp/`, and `python/`.
-- See `docs/plugins.md` for full Python plugin/SDK/adapter API docs.
+- See `docs/README.md` (`docs/py/`, `docs/kt/`) for full Python SDK, adapter, and Kotlin bridge API docs.
 
 ## Build & Test Environment (Remote CI Only)
 - This repo runs lint, unit tests, `pytest tests/python/`, and APK builds on **GitHub Actions** (`lint`, `test`, `preview-apk` on feature branches).

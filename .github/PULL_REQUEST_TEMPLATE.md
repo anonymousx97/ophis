@@ -27,4 +27,4 @@
 - [ ] Focused on one task
 - [ ] No hardcoded secrets, tokens, or personal data
 - [ ] `minSdk = 24` compatible (explicit `Build.VERSION.SDK_INT` guards where needed)
-- [ ] Updated `docs/plugins.md` or `docs/adapters/*.md` if plugin/SDK/adapter APIs changed
+- [ ] Updated `docs/README.md` and affected `docs/py/` or `docs/kt/` docs if plugin/SDK/adapter/bridge APIs changed
