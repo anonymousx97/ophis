@@ -52,9 +52,16 @@ internal fun LuaScriptEditorDialog(
     var source by remember(state) { mutableStateOf(state.initialSource) }
     var saving by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    val isDirty = source != state.initialSource
+
+    fun requestDismiss() {
+        if (saving) return
+        if (isDirty) showDiscardConfirm = true else onDismiss()
+    }
 
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = { requestDismiss() },
         title = {
             Text(
                 when {
@@ -83,7 +90,8 @@ internal fun LuaScriptEditorDialog(
                     },
                     enabled = !saving,
                     minHeight = 200.dp,
-                    maxHeight = 420.dp
+                    maxHeight = 420.dp,
+                    showSymbolBar = true
                 )
                 errorMsg?.let { msg ->
                     Spacer(modifier = Modifier.height(rhythm.tightGap))
@@ -145,11 +153,32 @@ internal fun LuaScriptEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) {
+            TextButton(enabled = !saving, onClick = { requestDismiss() }) {
                 Text(stringResource(R.string.commands_cancel))
             }
         }
     )
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("Discard unsaved changes?") },
+            text = { Text("Your edits to this script haven't been saved yet.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    onDismiss()
+                }) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text("Keep editing")
+                }
+            }
+        )
+    }
 }
 
 internal fun queryDisplayName(context: Context, uri: Uri): String? =

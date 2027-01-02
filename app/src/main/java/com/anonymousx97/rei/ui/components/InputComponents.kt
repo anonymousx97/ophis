@@ -2,7 +2,10 @@ package com.anonymousx97.rei.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +54,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+private val CODE_SYMBOLS = listOf(
+    "Tab" to "    ",
+    ":" to ":",
+    "(" to "(",
+    ")" to ")",
+    "[" to "[",
+    "]" to "]",
+    "{" to "{",
+    "}" to "}",
+    "\"" to "\"",
+    "'" to "'",
+    "=" to "=",
+    "#" to "#"
+)
+
 /**
  * Shared monospace multi-line editor for script/task dialogs.
  * Owns its own [rememberScrollState] and keeps the active cursor visible when the IME resizes
@@ -65,6 +83,7 @@ fun SlateCodeField(
     enabled: Boolean = true,
     minHeight: Dp = Dp.Unspecified,
     maxHeight: Dp = 420.dp,
+    showSymbolBar: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
@@ -107,52 +126,90 @@ fun SlateCodeField(
         }
     }
 
+    fun insertToken(token: String) {
+        val text = currentValue.text
+        val start = currentValue.selection.start.coerceIn(0, text.length)
+        val end = currentValue.selection.end.coerceIn(start, text.length)
+        val nextText = text.replaceRange(start, end, token)
+        val nextCursor = start + token.length
+        internalValue = TextFieldValue(nextText, TextRange(nextCursor))
+        onValueChange(nextText)
+    }
+
     val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = minHeight, max = maxHeight),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(if (isFocused) 1.5.dp else 1.dp, borderColor)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { viewportHeightPx = it.height }
-                .verticalScroll(scrollState)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            BasicTextField(
-                value = currentValue,
-                onValueChange = { updated ->
-                    internalValue = updated
-                    if (updated.text != value) {
-                        onValueChange(updated.text)
-                    }
-                },
-                enabled = enabled,
-                singleLine = false,
-                maxLines = Int.MAX_VALUE,
-                textStyle = LocalTextStyle.current.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = rhythm.captionSize,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                onTextLayout = { textLayoutResult = it },
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showSymbolBar && enabled) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { isFocused = it.isFocused },
-                decorationBox = { innerTextField ->
-                    if (currentValue.text.isEmpty() && placeholder != null) {
-                        placeholder()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                for ((label, token) in CODE_SYMBOLS) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.clickable { insertToken(token) }
+                    ) {
+                        Text(
+                            text = label,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = rhythm.captionSize,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
-                    innerTextField()
                 }
-            )
+            }
+        }
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeight, max = maxHeight),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(if (isFocused) 1.5.dp else 1.dp, borderColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { viewportHeightPx = it.height }
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                BasicTextField(
+                    value = currentValue,
+                    onValueChange = { updated ->
+                        internalValue = updated
+                        if (updated.text != value) {
+                            onValueChange(updated.text)
+                        }
+                    },
+                    enabled = enabled,
+                    singleLine = false,
+                    maxLines = Int.MAX_VALUE,
+                    textStyle = LocalTextStyle.current.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = rhythm.captionSize,
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    onTextLayout = { textLayoutResult = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused },
+                    decorationBox = { innerTextField ->
+                        if (currentValue.text.isEmpty() && placeholder != null) {
+                            placeholder()
+                        }
+                        innerTextField()
+                    }
+                )
+            }
         }
     }
 }

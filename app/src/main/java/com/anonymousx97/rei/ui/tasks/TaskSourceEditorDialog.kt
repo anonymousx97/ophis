@@ -49,7 +49,8 @@ internal fun TaskSourceEditorDialog(
                 value = source,
                 onValueChange = { source = it },
                 minHeight = 240.dp,
-                maxHeight = 380.dp
+                maxHeight = 380.dp,
+                showSymbolBar = true
             )
         },
         confirmButton = {
