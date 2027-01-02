@@ -55,4 +55,19 @@ class MemStoreTest {
         assertNotNull(bounded)
         assertNull(readStreamBoundedBytes(ByteArray(11).inputStream(), 10))
     }
+
+    @Test
+    fun breakdownByModule_groupsUnscopedAndSortsDescending() {
+        var now = 0L
+        var seq = 1
+        val store = MemStore(clockMs = { now }, idGenerator = { "b-${seq++}" })
+
+        store.put(ByteArray(20), "image/png", "a.png", moduleId = "alpha")
+        store.put(ByteArray(50), "image/png", "b.png", moduleId = "beta")
+        store.put(ByteArray(40), "image/png", "c.png", moduleId = "alpha")
+        store.put(ByteArray(10), "image/png", "u.png", moduleId = null)
+
+        val breakdown = store.breakdownByModule()
+        assertEquals(listOf("alpha" to 60L, "beta" to 50L, "unscoped" to 10L), breakdown.entries.map { it.key to it.value })
+    }
 }

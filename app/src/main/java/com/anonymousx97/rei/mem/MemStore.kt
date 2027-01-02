@@ -204,6 +204,18 @@ internal class MemStore(
         moduleBytesLocked(moduleId)
     }
 
+    fun breakdownByModule(): Map<String, Long> = synchronized(lock) {
+        sweepExpiredLocked(clockMs())
+        val totals = HashMap<String, Long>()
+        for (entry in entries.values) {
+            val key = entry.moduleId?.takeIf { it.isNotBlank() } ?: "unscoped"
+            totals[key] = (totals[key] ?: 0L) + entry.sizeBytes
+        }
+        totals.entries
+            .sortedByDescending { it.value }
+            .associate { it.key to it.value }
+    }
+
     fun count(): Int = synchronized(lock) {
         sweepExpiredLocked(clockMs())
         entries.size
