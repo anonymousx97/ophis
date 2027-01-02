@@ -44,36 +44,18 @@ import com.anonymousx97.rei.service.assistant.setClipboardText
 import com.anonymousx97.rei.ui.components.LocalSlateRhythm
 import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
-import com.anonymousx97.rei.ui.components.SlateCodeField
 import com.anonymousx97.rei.ui.components.SlateDivider
+import com.anonymousx97.rei.ui.console.DumpRecordCard
+import com.anonymousx97.rei.ui.console.LOG_FILTERS
+import com.anonymousx97.rei.ui.console.appendStyledLogLine
+import com.anonymousx97.rei.ui.console.filterLogLines
+import com.anonymousx97.rei.ui.console.isErrorLogLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val LOG_FILTERS = listOf("All", "Errors", "Task", "Cmd", "Session", "REPL", "Adapter", "Modules", "Notif", "Dump")
 private val DUMP_DELAYS = listOf(0, 3, 5, 10)
-
-private fun isErrorLogLine(line: String): Boolean =
-    line.contains("FAIL", ignoreCase = true) ||
-        line.contains("ERR:", ignoreCase = false) ||
-        line.contains("error", ignoreCase = true) ||
-        line.contains("failed", ignoreCase = true) ||
-        line.contains("exc=", ignoreCase = true) ||
-        line.contains("denied", ignoreCase = true) ||
-        line.contains("Traceback", ignoreCase = false)
-
-private fun filterLogLines(raw: String, activeFilters: Set<String>): List<String> {
-    if (raw.isEmpty()) return emptyList()
-    val lines = raw.split('\n').filter { it.isNotEmpty() }
-    if (activeFilters.isEmpty()) return lines
-    return lines.filter { line ->
-        activeFilters.any { f ->
-            if (f == "Errors") isErrorLogLine(line)
-            else line.contains("[$f]") || line.contains("$f ") || line.contains("$f:")
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,8 +72,10 @@ internal fun ConsoleScreen(
     val rhythm = LocalSlateRhythm.current
     val logScrollState = rememberScrollState()
 
+    val settingsPrefs = remember(context) { context.getSharedPreferences("settings", 0) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var logText by remember { mutableStateOf(LogBuffer.dump()) }
+    var verboseLogs by remember { mutableStateOf(settingsPrefs.getBoolean(LogBuffer.PREF_VERBOSE, false)) }
+    var logText by remember { mutableStateOf(LogBuffer.dump(includeVerbose = verboseLogs)) }
     var lastLogVersion by remember { mutableLongStateOf(LogBuffer.version()) }
     var scrollToBottomPending by remember { mutableStateOf(false) }
     var activeFiltersCsv by rememberSaveable { mutableStateOf("") }
@@ -106,26 +90,36 @@ internal fun ConsoleScreen(
     var dumpDelaySec by rememberSaveable { mutableIntStateOf(3) }
     var dumpCountdown by remember { mutableIntStateOf(0) }
 
-    var inputCode by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(securityGuard.isPaused()) }
-    val history = remember { mutableStateListOf<String>() }
-    var historyIndex by remember { mutableIntStateOf(-1) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var showRestartDialog by remember { mutableStateOf(false) }
+    var restarting by remember { mutableStateOf(false) }
 
     val dumpSavedTemplate = stringResource(R.string.toast_dump_saved)
     val dumpFailedMsg = stringResource(R.string.toast_dump_failed)
+    val restartSoftDone = stringResource(R.string.console_restart_soft_done)
+    val restartSoftFailed = stringResource(R.string.console_restart_soft_failed)
+    val restartHardDone = stringResource(R.string.console_restart_hard_done)
 
     val filteredLines = remember(logText, activeFilters) { filterLogLines(logText, activeFilters) }
     val errorColor = MaterialTheme.colorScheme.error
     val normalColor = MaterialTheme.colorScheme.onSurface
-    val coloredLogs = remember(filteredLines, errorColor, normalColor) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val coloredLogs = remember(filteredLines, errorColor, normalColor, primaryColor, tertiaryColor, mutedColor) {
         buildAnnotatedString {
             filteredLines.forEachIndexed { idx, line ->
                 if (idx > 0) append('\n')
-                withStyle(SpanStyle(color = if (isErrorLogLine(line)) errorColor else normalColor)) {
-                    append(line)
-                }
+                appendStyledLogLine(
+                    line = line,
+                    isError = isErrorLogLine(line),
+                    errorColor = errorColor,
+                    normalColor = normalColor,
+                    primaryColor = primaryColor,
+                    tertiaryColor = tertiaryColor,
+                    mutedColor = mutedColor
+                )
             }
         }
     }
@@ -144,14 +138,16 @@ internal fun ConsoleScreen(
         onDispose { securityGuard.unregisterListener(listener) }
     }
 
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, verboseLogs) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             isPaused = securityGuard.isPaused()
+            logText = LogBuffer.dump(includeVerbose = verboseLogs)
+            lastLogVersion = LogBuffer.version()
             while (true) {
                 val lv = LogBuffer.version()
                 if (lv != lastLogVersion) {
                     lastLogVersion = lv
-                    logText = LogBuffer.dump()
+                    logText = LogBuffer.dump(includeVerbose = verboseLogs)
                 }
                 val dv = DumpBuffer.version()
                 if (dv != lastDumpVersion) {
@@ -173,38 +169,41 @@ internal fun ConsoleScreen(
         }
     }
 
-    fun executeInput() {
-        val code = inputCode.trim()
-        if (code.isEmpty() || running) return
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (history.lastOrNull() != code) {
-            history.add(code)
-            if (history.size > 50) history.removeAt(0)
-        }
-        historyIndex = -1
-        inputCode = ""
-        running = true
-        LogBuffer.log("REPL", "> $code")
-        scrollToBottomPending = true
-        scope.launch {
-            val (ok, output) = withContext(app.backendDispatcher) {
-                app.evalRepl(code)
-            }
-            LogBuffer.log("REPL", if (ok) output else "ERR: $output")
-            lastLogVersion = LogBuffer.version()
-            logText = LogBuffer.dump()
-            scrollToBottomPending = true
-            running = false
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { }
             .padding(horizontal = rhythm.screenPaddingH, vertical = rhythm.screenPaddingV)
     ) {
-        ScreenTitle(stringResource(R.string.console_title))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = rhythm.titleGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ScreenTitle(
+                stringResource(R.string.console_title),
+                modifier = Modifier.weight(1f),
+                bottomPadding = 0.dp
+            )
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showRestartDialog = true
+                },
+                enabled = !restarting,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    stringResource(R.string.console_restart),
+                    fontSize = rhythm.captionSize,
+                    maxLines = 1
+                )
+            }
+        }
 
         if (isPaused) {
             Text(
@@ -248,30 +247,41 @@ internal fun ConsoleScreen(
         }
 
         if (selectedTab == 0) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    val filterLabel = when (activeFilters.size) {
-                        0 -> "Filter"
-                        1 -> "Filter: ${activeFilters.first()}"
-                        else -> "Filters (${activeFilters.size})"
-                    }
-                    FilterChip(
-                        selected = showFilters || activeFilters.isNotEmpty(),
-                        onClick = { showFilters = !showFilters },
-                        label = {
-                            Text(
-                                filterLabel,
-                                fontSize = rhythm.captionSize,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
+                val filterLabel = when (activeFilters.size) {
+                    0 -> "Filter"
+                    1 -> "Filter: ${activeFilters.first()}"
+                    else -> "Filters (${activeFilters.size})"
                 }
+                FilterChip(
+                    selected = showFilters || activeFilters.isNotEmpty(),
+                    onClick = { showFilters = !showFilters },
+                    label = {
+                        Text(
+                            filterLabel,
+                            fontSize = rhythm.captionSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = verboseLogs,
+                    onClick = {
+                        val next = !verboseLogs
+                        verboseLogs = next
+                        settingsPrefs.edit().putBoolean(LogBuffer.PREF_VERBOSE, next).apply()
+                        logText = LogBuffer.dump(includeVerbose = next)
+                        lastLogVersion = LogBuffer.version()
+                        scrollToBottomPending = true
+                    },
+                    label = { Text(stringResource(R.string.console_verbose), fontSize = rhythm.captionSize, maxLines = 1) }
+                )
                 OutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -354,65 +364,6 @@ internal fun ConsoleScreen(
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(rhythm.formGap))
-
-            SlateCard {
-                SlateCodeField(
-                    value = inputCode,
-                    onValueChange = { inputCode = it.take(4096) },
-                    placeholder = { Text(stringResource(R.string.console_input_hint)) },
-                    maxHeight = 120.dp
-                )
-                Spacer(modifier = Modifier.height(rhythm.tightGap))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            if (history.isEmpty()) return@OutlinedButton
-                            val nextIdx = if (historyIndex == -1) history.lastIndex else (historyIndex - 1).coerceAtLeast(0)
-                            historyIndex = nextIdx
-                            inputCode = history[nextIdx]
-                        },
-                        enabled = history.isNotEmpty(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp)
-                    ) {
-                        Text("↑")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (history.isEmpty() || historyIndex == -1) return@OutlinedButton
-                            if (historyIndex < history.lastIndex) {
-                                historyIndex++
-                                inputCode = history[historyIndex]
-                            } else {
-                                historyIndex = -1
-                                inputCode = ""
-                            }
-                        },
-                        enabled = historyIndex != -1,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp)
-                    ) {
-                        Text("↓")
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = { executeInput() },
-                        enabled = !running && inputCode.isNotBlank(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 42.dp)
-                    ) {
-                        Text(stringResource(R.string.console_run))
                     }
                 }
             }
@@ -520,66 +471,82 @@ internal fun ConsoleScreen(
             }
         }
     }
-}
 
-@Composable
-private fun DumpRecordCard(
-    record: DumpRecord,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onCopy: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val rhythm = LocalSlateRhythm.current
-    SlateCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onToggle() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = record.packageName,
-                    fontSize = rhythm.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = buildString {
-                        append(record.timestamp)
-                        append(" · ${record.nodeCount} nodes")
-                        if (record.truncated) append(" · truncated")
-                    },
-                    fontSize = rhythm.captionSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    if (showRestartDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestartDialog = false },
+            title = { Text(stringResource(R.string.console_restart_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(rhythm.formGap)) {
+                    Text(
+                        text = stringResource(R.string.console_restart_soft_desc),
+                        fontSize = rhythm.captionSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showRestartDialog = false
+                            restarting = true
+                            scope.launch {
+                                val ok = withContext(app.backendDispatcher) {
+                                    app.softRestartPython(
+                                        commandManager.getTriggerPrefixes(),
+                                        commandManager.getClosingTrigger()
+                                    )
+                                }
+                                lastLogVersion = LogBuffer.version()
+                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
+                                scrollToBottomPending = true
+                                notice = if (ok) restartSoftDone else restartSoftFailed
+                                restarting = false
+                            }
+                        },
+                        enabled = !restarting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.console_restart_soft))
+                    }
+                    SlateDivider()
+                    Text(
+                        text = stringResource(R.string.console_restart_hard_desc),
+                        fontSize = rhythm.captionSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showRestartDialog = false
+                            restarting = true
+                            scope.launch {
+                                val ok = withContext(app.backendDispatcher) {
+                                    app.hardRestartPython(
+                                        commandManager.getTriggerPrefixes(),
+                                        commandManager.getClosingTrigger()
+                                    )
+                                }
+                                lastLogVersion = LogBuffer.version()
+                                logText = LogBuffer.dump(includeVerbose = verboseLogs)
+                                scrollToBottomPending = true
+                                notice = if (ok) restartHardDone else restartSoftFailed
+                                restarting = false
+                            }
+                        },
+                        enabled = !restarting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.console_restart_hard))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showRestartDialog = false }) {
+                    Text(stringResource(R.string.commands_cancel))
+                }
             }
-            TextButton(onClick = onCopy) {
-                Text("Copy", fontSize = rhythm.captionSize, maxLines = 1)
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete dump",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        if (expanded) {
-            Spacer(modifier = Modifier.height(rhythm.tightGap))
-            SlateDivider()
-            Spacer(modifier = Modifier.height(rhythm.tightGap))
-            SelectionContainer {
-                Text(
-                    text = record.content,
-                    fontSize = rhythm.captionSize,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
+        )
     }
 }
