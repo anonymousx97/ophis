@@ -45,7 +45,9 @@ import com.anonymousx97.rei.ui.components.LocalSlateRhythm
 import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
 import com.anonymousx97.rei.ui.components.SlateDivider
+import com.anonymousx97.rei.ui.console.DiagnosticsFormatter
 import com.anonymousx97.rei.ui.console.DumpRecordCard
+import com.anonymousx97.rei.ui.console.DumpReplayDialog
 import com.anonymousx97.rei.ui.console.LOG_FILTERS
 import com.anonymousx97.rei.ui.console.appendStyledLogLine
 import com.anonymousx97.rei.ui.console.filterLogLines
@@ -87,6 +89,7 @@ internal fun ConsoleScreen(
     var dumpRecords by remember { mutableStateOf(DumpBuffer.listRecords()) }
     var lastDumpVersion by remember { mutableLongStateOf(DumpBuffer.version()) }
     var expandedDumpId by remember { mutableStateOf<Long?>(null) }
+    var replayDump by remember { mutableStateOf<DumpRecord?>(null) }
     var dumpDelaySec by rememberSaveable { mutableIntStateOf(3) }
     var dumpCountdown by remember { mutableIntStateOf(0) }
 
@@ -302,6 +305,24 @@ internal fun ConsoleScreen(
                 OutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val report = DiagnosticsFormatter.build(
+                            context = context,
+                            app = app,
+                            securityGuard = securityGuard,
+                            includeVerbose = verboseLogs
+                        )
+                        copyToClipboard("Rei Diagnostics", report)
+                        notice = "Copied sanitized diagnostics"
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text("Diagnostics", fontSize = rhythm.captionSize, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         LogBuffer.clear()
                         lastLogVersion = LogBuffer.version()
                         logText = ""
@@ -454,6 +475,7 @@ internal fun ConsoleScreen(
                             record = rec,
                             expanded = expanded,
                             onToggle = { expandedDumpId = if (expanded) null else rec.id },
+                            onReplay = { replayDump = rec },
                             onCopy = {
                                 copyToClipboard("Dump ${rec.packageName}", rec.content, sensitive = true)
                                 notice = "Copied dump from ${rec.timestamp} (${rec.nodeCount} nodes)"
@@ -547,6 +569,14 @@ internal fun ConsoleScreen(
                     Text(stringResource(R.string.commands_cancel))
                 }
             }
+        )
+    }
+
+    replayDump?.let { rec ->
+        DumpReplayDialog(
+            app = app,
+            record = rec,
+            onDismiss = { replayDump = null }
         )
     }
 }

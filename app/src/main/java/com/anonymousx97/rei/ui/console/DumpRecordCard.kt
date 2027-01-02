@@ -32,6 +32,7 @@ internal fun DumpRecordCard(
     record: DumpRecord,
     expanded: Boolean,
     onToggle: () -> Unit,
+    onReplay: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -60,6 +61,9 @@ internal fun DumpRecordCard(
                     fontSize = rhythm.captionSize,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            TextButton(onClick = onReplay) {
+                Text("Replay", fontSize = rhythm.captionSize, maxLines = 1)
             }
             TextButton(onClick = onCopy) {
                 Text("Copy", fontSize = rhythm.captionSize, maxLines = 1)
