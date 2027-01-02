@@ -77,6 +77,8 @@ class ModuleStore(val pythonRoot: File) {
 
         val SDK_FILES: List<String> = listOf(
             "__init__.py",
+            "_callbacks.py",
+            "_meta.py",
             "_state.py",
             "app.py",
             "context.py",

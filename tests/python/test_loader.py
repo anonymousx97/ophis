@@ -66,3 +66,17 @@ async def ok(ctx):
     assert "ok_plugin" in [t["module_id"] for t in res["triggers"]]
     assert "plugin:broken" in res["errors"]
     assert "SyntaxError" in res["errors"]["plugin:broken"]
+
+
+def test_module_store_lists_all_sdk_files():
+    import re
+
+    repo_root = Path(__file__).resolve().parents[2]
+    sdk_dir = repo_root / "app" / "src" / "main" / "python" / "sdk"
+    module_store = (repo_root / "app" / "src" / "main" / "java" / "com" / "anonymousx97" / "rei" / "module" / "ModuleStore.kt").read_text(encoding="utf-8")
+
+    match = re.search(r"val SDK_FILES: List<String> = listOf\((.*?)\)", module_store, re.DOTALL)
+    assert match is not None
+    listed = set(re.findall(r'"([^"]+\.py)"', match.group(1)))
+    on_disk = {p.name for p in sdk_dir.glob("*.py")}
+    assert listed == on_disk, f"ModuleStore.SDK_FILES mismatch: missing={on_disk - listed}, extra={listed - on_disk}"
