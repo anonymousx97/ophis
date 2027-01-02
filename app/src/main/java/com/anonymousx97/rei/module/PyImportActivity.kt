@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.anonymousx97.rei.ReiApp
+import com.anonymousx97.rei.manager.CommandManager
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.mem.readStreamBoundedBytes
 import com.anonymousx97.rei.service.overlay.ActionDrawerOverlay
@@ -114,7 +115,7 @@ class PyImportActivity : ComponentActivity() {
     }
 
     private fun runImportAsPlugin(app: ReiApp, bytes: ByteArray, fallbackId: String) {
-        val prefix = app.commandManager.getTriggerPrefix()
+        val prefix = CommandManager(app).getTriggerPrefix()
         app.backendExecutor.execute {
             val result = app.moduleRuntime.store.installPythonBytes(bytes, fallbackId = fallbackId)
             val msg = when (result) {
@@ -131,7 +132,7 @@ class PyImportActivity : ComponentActivity() {
     }
 
     private fun runImportAsTask(app: ReiApp, bytes: ByteArray, fallbackId: String) {
-        val prefix = app.commandManager.getTriggerPrefix()
+        val prefix = CommandManager(app).getTriggerPrefix()
         app.backendExecutor.execute {
             val source = bytes.toString(Charsets.UTF_8)
             val safeId = when (val parsed = ModuleHeaderParser.parsePythonSource(source, fallbackId)) {
