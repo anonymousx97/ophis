@@ -1,6 +1,6 @@
 # Notifications (`sdk.notifications`)
 
-Source: [`app/src/main/python/sdk/notifications.py`](../../../app/src/main/python/sdk/notifications.py), [`app/src/main/java/com/anonymousx97/rei/session/SessionNotificationHelper.kt`](../../../app/src/main/java/com/anonymousx97/rei/session/SessionNotificationHelper.kt)
+Source: [`app/src/main/python/sdk/notifications.py`](../../app/src/main/python/sdk/notifications.py), [`app/src/main/java/com/anonymousx97/rei/session/SessionNotificationHelper.kt`](../../app/src/main/java/com/anonymousx97/rei/session/SessionNotificationHelper.kt)
 
 Posts customizable system notifications with optional progress bars, expandable text, up to 3 buttons, and RAM-only tap/dismiss callbacks (blocked when Global Pause is ON except `on_dismiss` cleanup).
 

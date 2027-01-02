@@ -1,6 +1,6 @@
 # Errors (`sdk.errors`)
 
-Source: [`app/src/main/python/sdk/errors.py`](../../../app/src/main/python/sdk/errors.py)
+Source: [`app/src/main/python/sdk/errors.py`](../../app/src/main/python/sdk/errors.py)
 
 Typed exception hierarchy mapped 1-to-1 from Kotlin `HostBridge` error codes. Carries only safe metadata (`code`, `action`, `cmd`, `chat`, `reason`) — never user text or secrets.
 

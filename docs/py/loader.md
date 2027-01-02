@@ -1,6 +1,6 @@
 # Loader (`sdk.loader`) *(Internal)*
 
-Source: [`app/src/main/python/sdk/loader.py`](../../../app/src/main/python/sdk/loader.py)
+Source: [`app/src/main/python/sdk/loader.py`](../../app/src/main/python/sdk/loader.py)
 
 Parses module metadata safely via `ast.literal_eval`, hot-loads plugins/built-ins/adapters/tasks (registering `sys.modules` before exec for Python 3.13 `@dataclass` support), and invokes adapter hooks and standalone tasks.
 

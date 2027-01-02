@@ -1,12 +1,12 @@
 # Plugin Overlays (`sdk.overlay`)
 
-Source: [`app/src/main/python/sdk/overlay.py`](../../../app/src/main/python/sdk/overlay.py), [`app/src/main/java/com/anonymousx97/rei/service/overlay/OverlaySpecParser.kt`](../../../app/src/main/java/com/anonymousx97/rei/service/overlay/OverlaySpecParser.kt), [`app/src/main/java/com/anonymousx97/rei/service/overlay/OverlayNodeBuilder.kt`](../../../app/src/main/java/com/anonymousx97/rei/service/overlay/OverlayNodeBuilder.kt)
+Source: [`app/src/main/python/sdk/overlay.py`](../../app/src/main/python/sdk/overlay.py), [`app/src/main/java/com/anonymousx97/rei/service/overlay/OverlaySpecParser.kt`](../../app/src/main/java/com/anonymousx97/rei/service/overlay/OverlaySpecParser.kt), [`app/src/main/java/com/anonymousx97/rei/service/overlay/OverlayNodeBuilder.kt`](../../app/src/main/java/com/anonymousx97/rei/service/overlay/OverlayNodeBuilder.kt)
 
 Draws HTML-like native `TYPE_APPLICATION_OVERLAY` UI bounded to the active target app pane (`FLAG_NOT_FOCUSABLE`, max 3 concurrent overlays, requires **Settings → Display over other apps**; never falls back to `TYPE_ACCESSIBILITY_OVERLAY`). Also accessible via `ctx.overlay`.
 
-## `draw`
+## `sdk.overlay.draw()`
 
-Creates or updates an overlay from a preset (`pill`, `banner`, `card`, `picker_row`, `picker_grid`) or custom `root` node tree. Returns an `OverlayHandle` supporting `async with` for automatic lease cleanup.
+Creates or updates an overlay from a preset (`pill`, `banner`, `card`, `picker_row`, `picker_grid`) or custom `root` node tree. Also reachable via `ctx.overlay.draw(...)` (same function). Returns an `OverlayHandle` supporting `async with` for automatic lease cleanup.
 
 ```python
 # Preset horizontal picker with native tap action and lease cleanup
@@ -16,7 +16,7 @@ async with await sdk.overlay.draw(
     duration_ms: int = 0,                         # 0 (until dismissed/pause) | 1..120_000 ms
     persist: bool = False,                        # False -> LeasedHandle (2s ping / 4s timeout); True -> no lease
     touchable: bool = True,                       # False -> pass all touches through
-    anchor: dict[str, Any] | None = None,         # v: "top"|"center"|"bottom"; h: "start"|"left"|"center"|"end"|"right"; dx: -400..400; dy: -600..600; width: "wrap"|"match"|"full"|0..1200|0.0..1.0; max_height_dp: 48..900
+    anchor: dict[str, Any] | None = None,         # v: "top"|"center"|"bottom"|"input"|"above_input"|"below_input"; h: "start"|"left"|"center"|"end"|"right"; dx: -400..400; dy: -600..600; width: "wrap"|"match"|"full"|0..1200|0.0..1.0; max_height_dp: 48..900
     title: str | None = None,                     # max 120 chars
     items: list[dict[str, Any]] | None = None,    # node dicts (max 128 total nodes, depth <= 10); images <= 768px
     buttons: list[dict[str, Any]] | None = None,  # button node dicts; on_tap: callable | OverlayAction.* | "dismiss"

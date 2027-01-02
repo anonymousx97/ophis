@@ -1,6 +1,6 @@
 # Pure-Python Dependencies (`sdk.deps`)
 
-Source: [`app/src/main/python/sdk/deps.py`](../../../app/src/main/python/sdk/deps.py)
+Source: [`app/src/main/python/sdk/deps.py`](../../app/src/main/python/sdk/deps.py)
 
 Installs pure-Python wheels (`*-py3-none-any.whl` / `*-none-any.whl`) over HTTPS from PyPI into `filesDir/python/packages/` via RAM (never `cacheDir`), with zip-slip protection and limits of **10 MB per wheel** and **40 packages** max. Rejects native C/Rust wheels.
 

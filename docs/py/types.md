@@ -1,6 +1,6 @@
 # Core Data Types
 
-Source: [`app/src/main/python/sdk/types.py`](../../../app/src/main/python/sdk/types.py)
+Source: [`app/src/main/python/sdk/types.py`](../../app/src/main/python/sdk/types.py)
 
 Shared string, enum, and dataclass models passed across commands, events, adapters, `MemStore`, and `ConfinedStorage`.
 

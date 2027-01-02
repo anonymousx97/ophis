@@ -1,6 +1,52 @@
-# Card & Layer Rendering (`sdk.mem.render_*`)
+# Media, Cards & Clipboard (`sdk.media`)
 
-Source: [`app/src/main/python/sdk/media.py`](../../../app/src/main/python/sdk/media.py), [`app/src/main/java/com/anonymousx97/rei/service/CardRenderer.kt`](../../../app/src/main/java/com/anonymousx97/rei/service/CardRenderer.kt), [`app/src/main/java/com/anonymousx97/rei/service/CardLayerRenderer.kt`](../../../app/src/main/java/com/anonymousx97/rei/service/CardLayerRenderer.kt)
+Source: [`app/src/main/python/sdk/media.py`](../../app/src/main/python/sdk/media.py)
+---
+
+Manages temporary binary entries stored strictly in RAM (`MemStore`, never `cacheDir`) with TTL expiration and quota enforcement. For `sdk.mem.render_card()` and `sdk.mem.render_layers()`, see [`media/render.md`](render.md).
+
+## `MemClient` (`sdk.mem`)
+
+Singleton client for inspecting, deleting, and sharing RAM media entries.
+
+```python
+class MemClient:
+    # Fetch metadata for one live MemStore entry (raises MemNotFound if missing/expired)
+    async def info(
+        self,
+        mem_id: str,
+    ) -> MemEntry:
+        meta = await sdk.mem.info(mem_id)
+
+    # List all live MemStore entries
+    async def list(self) -> list[MemEntry]:
+        entries = await sdk.mem.list()
+
+    # Delete an entry from RAM immediately
+    async def delete(
+        self,
+        mem_id: str,
+    ) -> bool:
+        await sdk.mem.delete(mem_id)
+
+    # Mint a content:// URI and grant read permission to an allowlisted target package
+    async def share_uri(
+        self,
+        mem_id: str,
+        target_package: str | None = None,  # None skips URI grant; else must pass allowlist
+    ) -> str:
+        uri = await sdk.mem.share_uri(mem_id, target_package="com.whatsapp")
+
+    # Launch Android ACTION_SEND with the RAM entry and optional caption
+    async def share(
+        self,
+        mem_id: str,
+        target_package: str | None = None,  # None opens system chooser; else direct target app
+        caption: str | None = None,         # optional EXTRA_TEXT
+    ) -> bool:
+        await sdk.mem.share(mem_id, target_package=ctx.package, caption="Now playing")
+```
+---
 
 Zero-dependency Kotlin `Canvas` renderers storing output JPEG/PNG/WebP images directly in RAM `MemStore`. Returns `{"mem_id": str, "width": int, "height": int, "size": int}`.
 
@@ -97,4 +143,57 @@ async def render_layers(
 #   text.anchor:        "top" (default) | "bottom" (y is bottom baseline edge)
 #   text:               max 300 chars, size 8..160, max_lines 1..6
 #   pill:               max 32 chars, x or right, size 8..64
+```
+---
+
+On-demand `MediaSession` reading, headless `InputConnectionCompat.commitContent()` sticker/media insertion, and host clipboard helpers.
+
+## `now_playing`
+
+Queries active `MediaSession` metadata on demand (with `MediaStyle`/`CATEGORY_TRANSPORT` fallback). Requires **Settings → Notification Access** (raises `PermissionDenied` with `notification_access_required` otherwise). Returns `None` when nothing is playing.
+
+```python
+async def now_playing(
+    include_art: bool = False,  # True -> stores album art (JPEG) and app icon (PNG) in MemStore
+) -> dict[str, Any] | None:     # {title, artist, album, package, app_name, state, position_ms, duration_ms, [art_mem_id, icon_mem_id]}
+    info = await sdk.now_playing(include_art=True)
+    # state: "playing" | "paused" | "buffering" | "stopped" | "unknown"
+```
+
+## `commit_media`
+
+Temporarily swaps to headless `MediaImeService` (API 30+, **Settings → Media Keyboard**), commits a `MemStore` URI via `InputConnectionCompat.commitContent()`, and reverts strictly to the previous active IME. Serialized FIFO with dialogs via `promptImeMutex`.
+
+```python
+async def commit_media(
+    mem_id: str,                                # live MemStore handle
+    mime_type: str = "image/webp.wasticker",    # max 128 chars; e.g. "image/webp.wasticker" | "image/gif" | "image/jpeg"
+    target_package: str | None = None,          # None skips package check; else must match editor & allowlist
+    description: str = "media",                 # ClipDescription label (max 80 chars)
+) -> dict[str, Any]:                            # {"committed": True, "accepted_mimes": list[str]}
+    res = await sdk.commit_media(
+        card["mem_id"],
+        mime_type="image/webp.wasticker",
+        target_package=ctx.package,
+        description="Now Playing",
+    )
+# Note: WhatsApp expects 512x512 WebP under 100 KB for "image/webp.wasticker" (pass max_bytes=95_000 when rendering).
+```
+
+## `ClipboardClient` (`sdk.clipboard`)
+
+Singleton client for writing to the system clipboard and reading the host's last tracked copy.
+
+```python
+class ClipboardClient:
+    # Write text to the Android clipboard (gated by Global Pause)
+    async def set(
+        self,
+        text: str,
+    ) -> bool:
+        await sdk.clipboard.set("hello world")
+
+    # Return the last text copied/tracked by the host (None when paused or empty)
+    async def last(self) -> str | None:
+        previous = await sdk.clipboard.last()
 ```

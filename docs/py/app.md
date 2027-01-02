@@ -1,6 +1,6 @@
 # App, Session & Top-Level SDK
 
-Source: [`app/src/main/python/sdk/app.py`](../../../app/src/main/python/sdk/app.py), [`app/src/main/python/sdk/__init__.py`](../../../app/src/main/python/sdk/__init__.py)
+Source: [`app/src/main/python/sdk/app.py`](../../app/src/main/python/sdk/app.py), [`app/src/main/python/sdk/__init__.py`](../../app/src/main/python/sdk/__init__.py)
 
 Entry points for initializing the SDK, running blocking work off the `asyncio` loop, and registering package-scoped commands and event listeners.
 

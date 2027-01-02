@@ -61,7 +61,8 @@ def set_loop(loop: asyncio.AbstractEventLoop | None) -> None:
         _pause_event_loop = None
 
 
-def _get_pause_event() -> asyncio.Event:
+def pause_event() -> asyncio.Event:
+    """Return the asyncio.Event set while the service is globally paused."""
     global _pause_event, _pause_event_loop
     running = asyncio.get_running_loop()
     if _pause_event is None or _pause_event_loop is not running:
@@ -70,6 +71,9 @@ def _get_pause_event() -> asyncio.Event:
         if _paused_flag:
             _pause_event.set()
     return _pause_event
+
+
+_get_pause_event = pause_event
 
 
 def _sync_async_pause_event(paused: bool) -> None:

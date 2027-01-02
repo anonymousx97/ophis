@@ -1,6 +1,6 @@
 # Python Logging (`sdk.log`)
 
-Source: [`app/src/main/python/sdk/log.py`](../../../app/src/main/python/sdk/log.py)
+Source: [`app/src/main/python/sdk/log.py`](../../app/src/main/python/sdk/log.py)
 
 Bridges standard Python `logging` asynchronously (`call_nowait`, never blocking or writing to disk) into Kotlin's in-RAM `LogBuffer`. `DEBUG` records and exception tracebacks are stored with `verbose=True` so toggling **Verbose** in **Console** reveals them retroactively.
 

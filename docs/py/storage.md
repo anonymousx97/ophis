@@ -1,6 +1,6 @@
 # Confined External Storage (`sdk.storage`)
 
-Source: [`app/src/main/python/sdk/storage.py`](../../../app/src/main/python/sdk/storage.py), [`app/src/main/java/com/anonymousx97/rei/storage/ConfinedStorage.kt`](../../../app/src/main/java/com/anonymousx97/rei/storage/ConfinedStorage.kt)
+Source: [`app/src/main/python/sdk/storage.py`](../../app/src/main/python/sdk/storage.py), [`app/src/main/java/com/anonymousx97/rei/storage/ConfinedStorage.kt`](../../app/src/main/java/com/anonymousx97/rei/storage/ConfinedStorage.kt)
 
 Path-confined shared external storage client requiring **Settings → Storage Access** (`MANAGE_EXTERNAL_STORAGE` on API 30+, `READ_EXTERNAL_STORAGE` below). Always blocks `..`, backslashes, control chars, `Android/data`, `Android/obb`, and app-private dirs (`filesDir`, `cacheDir`, `codeCacheDir`, `noBackupFilesDir`, `externalCacheDir`, `getExternalFilesDir`).
 

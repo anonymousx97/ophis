@@ -1,6 +1,6 @@
 # Runtime State (`sdk._state`) *(Internal)*
 
-Source: [`app/src/main/python/sdk/_state.py`](../../../app/src/main/python/sdk/_state.py)
+Source: [`app/src/main/python/sdk/_state.py`](../../app/src/main/python/sdk/_state.py)
 
 Holds the active `HostBridge`/`RpcBridge`, `ContextVar[CallScope]`, `asyncio.Event` pause signal, unified async `invoke()` path, and `LeasedHandle` base class.
 

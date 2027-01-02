@@ -1,6 +1,6 @@
 # Jobs & Scheduler (`sdk.jobs`)
 
-Source: [`app/src/main/python/sdk/jobs.py`](../../../app/src/main/python/sdk/jobs.py), [`app/src/main/python/sdk/media.py`](../../../app/src/main/python/sdk/media.py), [`app/src/main/java/com/anonymousx97/rei/task/TaskSchedule.kt`](../../../app/src/main/java/com/anonymousx97/rei/task/TaskSchedule.kt)
+Source: [`app/src/main/python/sdk/jobs.py`](../../app/src/main/python/sdk/jobs.py), [`app/src/main/python/sdk/media.py`](../../app/src/main/python/sdk/media.py), [`app/src/main/java/com/anonymousx97/rei/task/TaskSchedule.kt`](../../app/src/main/java/com/anonymousx97/rei/task/TaskSchedule.kt)
 
 Controls Kotlin's reboot-safe `AlarmManager` task scheduler (`filesDir/python/tasks/<id>.py` with `main(*args, **kwargs)`), persisted in backup-excluded `tasks.xml`. Global Pause skips firing ticks without burst catch-up.
 

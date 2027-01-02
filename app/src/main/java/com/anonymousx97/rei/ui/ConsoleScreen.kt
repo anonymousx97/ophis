@@ -45,72 +45,17 @@ import com.anonymousx97.rei.ui.components.LocalSlateRhythm
 import com.anonymousx97.rei.ui.components.ScreenTitle
 import com.anonymousx97.rei.ui.components.SlateCard
 import com.anonymousx97.rei.ui.components.SlateDivider
+import com.anonymousx97.rei.ui.console.DumpRecordCard
+import com.anonymousx97.rei.ui.console.LOG_FILTERS
+import com.anonymousx97.rei.ui.console.appendStyledLogLine
+import com.anonymousx97.rei.ui.console.filterLogLines
+import com.anonymousx97.rei.ui.console.isErrorLogLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val LOG_FILTERS = listOf("All", "Errors", "Python", "Bridge", "Event", "Task", "Cmd", "Session", "Adapter", "Modules", "Notif", "Dump")
 private val DUMP_DELAYS = listOf(0, 3, 5, 10)
-
-private val ERROR_LINE_REGEX = Regex(
-    """(?:\bERROR\b|\bERR:|\bREJECTED\b|\bTraceback\b|\bFAIL(?:ED)?\b|\bdenied\b|\bexc=|\berrors=[1-9]\d*|\bmissing bundled\b|\berror\b(?!\.py\b|=0\b)|\w+Error:)""",
-    RegexOption.IGNORE_CASE
-)
-
-private val LOG_BADGE_REGEX = Regex(
-    """\[(bundled|custom|user|diverged|disabled|rejected|fallback|shadowed)]|Trigger \[[^\]]+](?: \.\.\. \[[^\]]+])?:|\b(builtins|user):"""
-)
-
-private fun isErrorLogLine(line: String): Boolean = ERROR_LINE_REGEX.containsMatchIn(line)
-
-private fun androidx.compose.ui.text.AnnotatedString.Builder.appendStyledLogLine(
-    line: String,
-    isError: Boolean,
-    errorColor: androidx.compose.ui.graphics.Color,
-    normalColor: androidx.compose.ui.graphics.Color,
-    primaryColor: androidx.compose.ui.graphics.Color,
-    tertiaryColor: androidx.compose.ui.graphics.Color,
-    mutedColor: androidx.compose.ui.graphics.Color
-) {
-    if (isError) {
-        withStyle(SpanStyle(color = errorColor)) { append(line) }
-        return
-    }
-    var cursor = 0
-    for (match in LOG_BADGE_REGEX.findAll(line)) {
-        val start = match.range.first
-        val end = match.range.last + 1
-        if (start > cursor) {
-            withStyle(SpanStyle(color = normalColor)) { append(line.substring(cursor, start)) }
-        }
-        val token = match.value
-        val style = when (match.groupValues[1]) {
-            "rejected" -> SpanStyle(color = errorColor, fontWeight = FontWeight.Bold)
-            "diverged", "fallback", "shadowed" -> SpanStyle(color = tertiaryColor, fontWeight = FontWeight.Bold)
-            "disabled" -> SpanStyle(color = mutedColor, fontWeight = FontWeight.Bold)
-            "bundled", "custom", "user" -> SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)
-            else -> SpanStyle(color = normalColor, fontWeight = FontWeight.Bold)
-        }
-        withStyle(style) { append(token) }
-        cursor = end
-    }
-    if (cursor < line.length) {
-        withStyle(SpanStyle(color = normalColor)) { append(line.substring(cursor)) }
-    }
-}
-
-private fun filterLogLines(raw: String, activeFilters: Set<String>): List<String> {
-    if (raw.isEmpty()) return emptyList()
-    val lines = raw.split('\n').filter { it.isNotEmpty() }
-    if (activeFilters.isEmpty()) return lines
-    return lines.filter { line ->
-        activeFilters.any { f ->
-            if (f == "Errors") isErrorLogLine(line)
-            else line.contains("[$f]") || line.contains("$f ") || line.contains("$f:")
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -603,67 +548,5 @@ internal fun ConsoleScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun DumpRecordCard(
-    record: DumpRecord,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onCopy: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val rhythm = LocalSlateRhythm.current
-    SlateCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onToggle() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = record.packageName,
-                    fontSize = rhythm.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = buildString {
-                        append(record.timestamp)
-                        append(" · ${record.nodeCount} nodes")
-                        if (record.truncated) append(" · truncated")
-                    },
-                    fontSize = rhythm.captionSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = onCopy) {
-                Text("Copy", fontSize = rhythm.captionSize, maxLines = 1)
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete dump",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        if (expanded) {
-            Spacer(modifier = Modifier.height(rhythm.tightGap))
-            SlateDivider()
-            Spacer(modifier = Modifier.height(rhythm.tightGap))
-            SelectionContainer {
-                Text(
-                    text = record.content,
-                    fontSize = rhythm.captionSize,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
     }
 }

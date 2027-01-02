@@ -313,6 +313,20 @@ class _RpcClient:
         return await asyncio.to_thread(deps.preview_reqs_json, reqs_json)
 
     async def _dispatch(self, method: str, a: list[Any]) -> Any:
+        """Route incoming Kotlin RPC frames.
+
+        Positional arg shapes (sent by PythonWorkerClient.kt):
+        - dispatch_command(cmd_id, ctx_json)
+        - dispatch_event(package_name, event_name, payload_json)
+        - dispatch_notification_callback(notif_id, event_kind, action_id)
+        - dispatch_overlay_callback(overlay_id, event_kind, node_id, selected_ids_json)
+        - run_task(job_id, task_id, args_json, kwargs_json)
+        - reload_all(global_prefix) / reload_scope(scope, global_prefix)
+        - read_meta(file_path) / eval_repl(code) / set_paused(paused)
+        - bootstrap_sdk(diverged_files, initial_paused) / reload_sdk(...)
+        - preview_reqs(reqs) / install_reqs(reqs)
+        - call_adapter(package, func, extra_args) / call_sdk(module, func, extra_args)
+        """
         if target := _SDK_ASYNC.get(method):
             return await getattr(importlib.import_module(target[0]), target[1])(*a)
         if target := _SDK_SYNC.get(method):

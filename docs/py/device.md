@@ -1,6 +1,6 @@
 # Device Controls (`sdk.device`)
 
-Source: [`app/src/main/python/sdk/device.py`](../../../app/src/main/python/sdk/device.py), [`app/src/main/java/com/anonymousx97/rei/device/DeviceController.kt`](../../../app/src/main/java/com/anonymousx97/rei/device/DeviceController.kt)
+Source: [`app/src/main/python/sdk/device.py`](../../app/src/main/python/sdk/device.py), [`app/src/main/java/com/anonymousx97/rei/device/DeviceController.kt`](../../app/src/main/java/com/anonymousx97/rei/device/DeviceController.kt)
 
 Built-in Android device controls (always blocked when Global Pause is ON). Missing OS grants raise `PermissionDenied` with `write_settings_required` (**Modify System Settings**) or `dnd_access_required` (**Do Not Disturb Access**).
 

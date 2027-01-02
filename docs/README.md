@@ -1,19 +1,12 @@
 # Rei API Documentation
 
-Complete reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adapter, and Kotlin `HostBridge` / `:python` RPC boundary (`docs/kt/`). All links point directly to the corresponding section or definition line range.
+Per-file reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adapter, and Kotlin `HostBridge` / `:python` RPC boundary (`docs/kt/`). Every doc under `docs/py/` maps **1-to-1** to its source file in `app/src/main/python/`.
 
 ---
 
 ## Table of Contents
 
-- [Python API (`docs/py/`)](#python-api-docspy)
-  - [Core](#core)
-  - [UI Surfaces](#ui-surfaces)
-  - [Screen & Input](#screen--input)
-  - [Media, Cards & Clipboard](#media-cards--clipboard)
-  - [System & Runtime](#system--runtime)
-  - [App Adapters](#app-adapters)
-  - [Internals](#internals)
+- [Python API (`docs/py/`) — 1-to-1 by Source File](#python-api-docspy--1-to-1-by-source-file)
 - [Kotlin Bridge & RPC (`docs/kt/`)](#kotlin-bridge--rpc-docskt)
 - [Python ↔ Kotlin Bridge Map](#python--kotlin-bridge-map)
 - [Plugin & Task Metadata Globals](#plugin--task-metadata-globals)
@@ -21,66 +14,31 @@ Complete reference for Rei's Python 3.13 SDK (`docs/py/`), bundled WhatsApp adap
 
 ---
 
-## Python API (`docs/py/`)
+## Python API (`docs/py/`) — 1-to-1 by Source File
 
-### Core
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/core/app.md`](py/core/app.md) | [`init`](py/core/app.md#L7-L17) · [`to_thread`](py/core/app.md#L19-L30) · [`App`](py/core/app.md#L32-L44) ([`session`](py/core/app.md#L38)) · [`Session`](py/core/app.md#L46-L100) ([`cmd`](py/core/app.md#L55), [`on`](py/core/app.md#L92)) |
-| [`py/core/context.md`](py/core/context.md) | [`Context`](py/core/context.md#L7-L217) ([`get_flag_value`](py/core/context.md#L41), [`is_context_changed`](py/core/context.md#L48), [`is_same_chat`](py/core/context.md#L53), [`invoke`](py/core/context.md#L59), [`insert`](py/core/context.md#L71), [`send`](py/core/context.md#L80), [`notify`](py/core/context.md#L92), [`notify_context_changed`](py/core/context.md#L110), [`clear_input`](py/core/context.md#L121), [`set_text`](py/core/context.md#L125), [`paste`](py/core/context.md#L133), [`undo`](py/core/context.md#L141), [`fg`](py/core/context.md#L148), [`display`](py/core/context.md#L155), [`snapshot`](py/core/context.md#L163), [`read_messages`](py/core/context.md#L174), [`scroll`](py/core/context.md#L180), [`find_messages`](py/core/context.md#L188), [`find_message`](py/core/context.md#L201), [`reply_to`](py/core/context.md#L208)) · [`NotifyHandle`](py/core/context.md#L219-L234) ([`edit`](py/core/context.md#L227)) |
-| [`py/core/types.md`](py/core/types.md) | [`Command`](py/core/types.md#L7-L29) ([`with_trigger`](py/core/types.md#L24)) · [`ContextMatch`](py/core/types.md#L31-L47) ([`from_raw`](py/core/types.md#L42)) · [`Bounds`](py/core/types.md#L49-L77) ([`is_valid`](py/core/types.md#L65), [`to_dict`](py/core/types.md#L68), [`from_dict`](py/core/types.md#L72)) · [`Chat`](py/core/types.md#L79-L119) ([`is_same`](py/core/types.md#L98), [`screenshot_photo`](py/core/types.md#L101), [`to_dict`](py/core/types.md#L107), [`from_dict`](py/core/types.md#L111)) · [`Message`](py/core/types.md#L121-L194) ([`get_flag_value`](py/core/types.md#L146), [`reply`](py/core/types.md#L152), [`insert`](py/core/types.md#L161), [`to_reply_dict`](py/core/types.md#L169), [`to_dict`](py/core/types.md#L172), [`from_reply_dict`](py/core/types.md#L176), [`from_dict`](py/core/types.md#L186)) · [`Event`](py/core/types.md#L196-L207) · [`MemEntry`](py/core/types.md#L209-L226) · [`StorageEntry`](py/core/types.md#L228-L244) |
-| [`py/core/errors.md`](py/core/errors.md) | [`SdkError` & Subclasses](py/core/errors.md#L7-L53) · [`make_error`](py/core/errors.md#L60) · [`raise_for_error`](py/core/errors.md#L69) |
-
-### UI Surfaces
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/ui/overlay.md`](py/ui/overlay.md) | [`draw`](py/ui/overlay.md#L7-L79) · [`OverlayAction`](py/ui/overlay.md#L81-L122) ([`dismiss`](py/ui/overlay.md#L88), [`commit_media`](py/ui/overlay.md#L92), [`copy_text`](py/ui/overlay.md#L102), [`insert_text`](py/ui/overlay.md#L110), [`toast`](py/ui/overlay.md#L118)) · [`OverlayHandle`](py/ui/overlay.md#L124-L150) ([`update`](py/ui/overlay.md#L132), [`wait`](py/ui/overlay.md#L139), [`dismiss`](py/ui/overlay.md#L145)) · [`can_draw`](py/ui/overlay.md#L157) · [`dismiss`](py/ui/overlay.md#L161) · [`clear_callbacks`](py/ui/overlay.md#L172) · [`clear_owner_callbacks`](py/ui/overlay.md#L177) · [`clear_module_callbacks`](py/ui/overlay.md#L180) · [`dispatch_callback`](py/ui/overlay.md#L184) |
-| [`py/ui/dialog.md`](py/ui/dialog.md) | [`DialogButton`](py/ui/dialog.md#L7-L19) · [`show_dialog`](py/ui/dialog.md#L21-L66) · [`default_confirm_send`](py/ui/dialog.md#L68-L90) · [`parse_confirm_choice`](py/ui/dialog.md#L97) · [`format_reply_details`](py/ui/dialog.md#L103) |
-| [`py/ui/notifications.md`](py/ui/notifications.md) | [`NotificationButton`](py/ui/notifications.md#L7-L19) · [`show_notification`](py/ui/notifications.md#L21-L66) · [`NotificationHandle`](py/ui/notifications.md#L68-L95) ([`edit`](py/ui/notifications.md#L76), [`cancel`](py/ui/notifications.md#L93)) · [`clear_callbacks`](py/ui/notifications.md#L102) · [`clear_module_callbacks`](py/ui/notifications.md#L107) · [`dispatch_callback`](py/ui/notifications.md#L113) |
-| [`py/ui/display.md`](py/ui/display.md) | [`DisplayHandle`](py/ui/display.md#L7-L38) ([`show`](py/ui/display.md#L22), [`progress`](py/ui/display.md#L28), [`hide`](py/ui/display.md#L36)) · [`toast`](py/ui/display.md#L40-L49) |
-
-### Screen & Input
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/screen/snapshot.md`](py/screen/snapshot.md) | [`snapshot`](py/screen/snapshot.md#L7-L22) · [`parse_snapshot`](py/screen/snapshot.md#L24-L33) · [`dump`](py/screen/snapshot.md#L35-L42) · [`find`](py/screen/snapshot.md#L44-L62) · [`wait_for`](py/screen/snapshot.md#L64-L75) · [`Snapshot`](py/screen/snapshot.md#L77-L89) · [`Node`](py/screen/snapshot.md#L91-L141) ([`from_dict`](py/screen/snapshot.md#L124), [`has_action`](py/screen/snapshot.md#L127), [`click`](py/screen/snapshot.md#L133), [`scroll`](py/screen/snapshot.md#L136)) |
-| [`py/screen/actions.md`](py/screen/actions.md) | [`ACTIONS`](py/screen/actions.md#L12) · [`GLOBAL`](py/screen/actions.md#L32) · [`node_action`](py/screen/actions.md#L50) · [`global_action`](py/screen/actions.md#L58) · [`gesture`](py/screen/actions.md#L69) · [`tap`](py/screen/actions.md#L75) · [`long_press`](py/screen/actions.md#L82) · [`swipe`](py/screen/actions.md#L89) · [`screenshot`](py/screen/actions.md#L99-L110) · [`sleep_ms`](py/screen/actions.md#L117) · [`sleep`](py/screen/actions.md#L122) |
-
-### Media, Cards & Clipboard
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/media/mem.md`](py/media/mem.md) | [`MemClient`](py/media/mem.md#L7-L47) ([`info`](py/media/mem.md#L14), [`list`](py/media/mem.md#L21), [`delete`](py/media/mem.md#L25), [`share_uri`](py/media/mem.md#L32), [`share`](py/media/mem.md#L40)) |
-| [`py/media/render.md`](py/media/render.md) | [`mem.render_card`](py/media/render.md#L7-L48) · [`mem.render_layers`](py/media/render.md#L50-L100) |
-| [`py/media/media.md`](py/media/media.md) | [`now_playing`](py/media/media.md#L7-L17) · [`commit_media`](py/media/media.md#L19-L37) · [`ClipboardClient`](py/media/media.md#L39-L55) ([`set`](py/media/media.md#L46), [`last`](py/media/media.md#L53)) |
-
-### System & Runtime
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/system/device.md`](py/system/device.md) | [`DeviceClient`](py/system/device.md#L7-L98) ([`get_volume`](py/system/device.md#L14), [`set_volume`](py/system/device.md#L20), [`get_ringer_mode`](py/system/device.md#L28), [`set_ringer_mode`](py/system/device.md#L31), [`get_dnd`](py/system/device.md#L38), [`set_dnd`](py/system/device.md#L41), [`get_brightness`](py/system/device.md#L48), [`set_brightness`](py/system/device.md#L51), [`get_auto_brightness`](py/system/device.md#L57), [`set_auto_brightness`](py/system/device.md#L60), [`get_screen_timeout`](py/system/device.md#L67), [`set_screen_timeout`](py/system/device.md#L70), [`get_auto_rotate`](py/system/device.md#L76), [`set_auto_rotate`](py/system/device.md#L79), [`set_flashlight`](py/system/device.md#L86), [`get_battery`](py/system/device.md#L93), [`get_network`](py/system/device.md#L96)) |
-| [`py/system/storage.md`](py/system/storage.md) | [`StorageClient`](py/system/storage.md#L7-L44) ([`list`](py/system/storage.md#L14), [`resolve`](py/system/storage.md#L22), [`read_mem`](py/system/storage.md#L30), [`write_media`](py/system/storage.md#L38)) |
-| [`py/system/jobs.md`](py/system/jobs.md) | [`JobInfo`](py/system/jobs.md#L7-L29) · [`JobsClient`](py/system/jobs.md#L31-L101) ([`schedule`](py/system/jobs.md#L38), [`run`](py/system/jobs.md#L80), [`list`](py/system/jobs.md#L89), [`cancel`](py/system/jobs.md#L93), [`pause`](py/system/jobs.md#L96), [`resume`](py/system/jobs.md#L99)) · [`jobs_summary`](py/system/jobs.md#L103-L110) |
-| [`py/system/env.md`](py/system/env.md) | [`_EnvNamespace`](py/system/env.md#L7-L25) ([`get`](py/system/env.md#L14), [`keys`](py/system/env.md#L23)) |
-| [`py/system/log.md`](py/system/log.md) | [`log`](py/system/log.md#L7-L21) · [`install`](py/system/log.md#L28) · [`get_logger`](py/system/log.md#L31) |
-| [`py/system/deps.md`](py/system/deps.md) | [`install_reqs`](py/system/deps.md#L12) · [`preview_reqs`](py/system/deps.md#L19) · [`install_reqs_json`](py/system/deps.md#L31) · [`preview_reqs_json`](py/system/deps.md#L37) |
-
-### App Adapters
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/adapters/com.whatsapp.md`](py/adapters/com.whatsapp.md) | [`extract_context`](py/adapters/com.whatsapp.md#L7-L16) · [`confirm_send`](py/adapters/com.whatsapp.md#L18-L30) · [`before_send`](py/adapters/com.whatsapp.md#L32-L39) · [`click_send`](py/adapters/com.whatsapp.md#L41-L53) · [`before_insert`](py/adapters/com.whatsapp.md#L55-L67) · [`WhatsAppContext`](py/adapters/com.whatsapp.md#L69-L123) ([`read_messages`](py/adapters/com.whatsapp.md#L76), [`scroll`](py/adapters/com.whatsapp.md#L83), [`find_messages`](py/adapters/com.whatsapp.md#L92), [`find_message`](py/adapters/com.whatsapp.md#L106), [`reply_to`](py/adapters/com.whatsapp.md#L114)) |
-
-### Internals
-
-| File | Sections, Classes & Methods |
-| --- | --- |
-| [`py/internal/dispatcher.md`](py/internal/dispatcher.md) | [`CommandEntry`](py/internal/dispatcher.md#L13) · [`EventEntry`](py/internal/dispatcher.md#L27) · [`registration_scope`](py/internal/dispatcher.md#L40) · [`current_registration_target`](py/internal/dispatcher.md#L47) · [`clear_all`](py/internal/dispatcher.md#L50) · [`clear_module`](py/internal/dispatcher.md#L53) · [`module_ids_for_bucket`](py/internal/dispatcher.md#L56) · [`register_command`](py/internal/dispatcher.md#L59) · [`register_event`](py/internal/dispatcher.md#L77) · [`build_index`](py/internal/dispatcher.md#L86) · [`dispatch_command`](py/internal/dispatcher.md#L97) · [`dispatch_event`](py/internal/dispatcher.md#L103) |
-| [`py/internal/loader.md`](py/internal/loader.md) | [`read_meta`](py/internal/loader.md#L12) · [`read_meta_json`](py/internal/loader.md#L17) · [`reload_all`](py/internal/loader.md#L28) · [`reload_scope`](py/internal/loader.md#L33) · [`get_error_trace`](py/internal/loader.md#L45) · [`get_adapter_error`](py/internal/loader.md#L50) · [`get_context_class`](py/internal/loader.md#L55) · [`call_adapter`](py/internal/loader.md#L60) · [`run_task`](py/internal/loader.md#L73) |
-| [`py/internal/state.md`](py/internal/state.md) | [`CallScope`](py/internal/state.md#L7-L22) · [`LeasedHandle`](py/internal/state.md#L24-L43) · [`configure`](py/internal/state.md#L50) · [`set_loop`](py/internal/state.md#L53) · [`set_paused`](py/internal/state.md#L56) · [`is_paused_cached`](py/internal/state.md#L59) · [`is_paused`](py/internal/state.md#L62) · [`wait_for_pause`](py/internal/state.md#L65) · [`get_bridge`](py/internal/state.md#L71) · [`get_root_dir`](py/internal/state.md#L72) · [`get_scope`](py/internal/state.md#L73) · [`use_scope`](py/internal/state.md#L82) · [`invoke_nowait`](py/internal/state.md#L90) · [`call_raw`](py/internal/state.md#L96) · [`invoke`](py/internal/state.md#L103) · [`format_error_json`](py/internal/state.md#L111) |
-| [`py/internal/rei_rpc.md`](py/internal/rei_rpc.md) | [`RpcBridge`](py/internal/rei_rpc.md#L7-L50) ([`call_nowait`](py/internal/rei_rpc.md#L16), [`call_bool`](py/internal/rei_rpc.md#L19), [`call`](py/internal/rei_rpc.md#L27)) · [`serve`](py/internal/rei_rpc.md#L57) · [`stop`](py/internal/rei_rpc.md#L64) |
+| Doc | Source File | Key Exports |
+| --- | --- | --- |
+| [`py/app.md`](py/app.md) | `sdk/app.py` | `init`, `to_thread`, `App`, `Session` (`cmd`, `on`) |
+| [`py/context.md`](py/context.md) | `sdk/context.py` | `Context`, `NotifyHandle`, `DisplayHandle`, `toast` |
+| [`py/types.md`](py/types.md) | `sdk/types.py` | `Command`, `ContextMatch`, `Bounds`, `Chat`, `Message`, `Event`, `MemEntry`, `StorageEntry` |
+| [`py/errors.md`](py/errors.md) | `sdk/errors.py` | `SdkError` & subclasses, `make_error`, `raise_for_error` |
+| [`py/overlay.md`](py/overlay.md) | `sdk/overlay.py` | `sdk.overlay.draw` (`input`/`above_input`/`below_input` anchors), `OverlayAction`, `OverlayHandle`, `can_draw`, `dismiss`, `dispatch_callback` |
+| [`py/dialog.md`](py/dialog.md) | `sdk/dialog.py` | `DialogButton`, `show_dialog`, `default_confirm_send`, `parse_confirm_choice`, `format_reply_details` |
+| [`py/notifications.md`](py/notifications.md) | `sdk/notifications.py` | `NotificationButton`, `show_notification`, `NotificationHandle`, `clear_callbacks`, `dispatch_callback` |
+| [`py/screen.md`](py/screen.md) | `sdk/screen.py` | `snapshot`, `parse_snapshot`, `dump`, `find`, `wait_for`, `Snapshot`, `Node`, `ACTIONS`, `GLOBAL`, `node_action`, `global_action`, `gesture`, `tap`, `long_press`, `swipe`, `screenshot`, `sleep_ms`, `sleep` |
+| [`py/media.md`](py/media.md) | `sdk/media.py` | `MemClient` (`info`, `list`, `delete`, `share_uri`, `share`, `render_card`, `render_layers`), `now_playing`, `commit_media`, `ClipboardClient` |
+| [`py/device.md`](py/device.md) | `sdk/device.py` | `DeviceClient` (volume, ringer, DND, brightness, timeout, auto-rotate, flashlight, battery, network) |
+| [`py/storage.md`](py/storage.md) | `sdk/storage.py` | `StorageClient` (`list`, `resolve`, `read_mem`, `write_media`) |
+| [`py/jobs.md`](py/jobs.md) | `sdk/jobs.py` | `JobInfo`, `JobsClient`, `jobs_summary` |
+| [`py/env.md`](py/env.md) | `sdk/env.py` | `_EnvNamespace` (`get`, `keys`) |
+| [`py/log.md`](py/log.md) | `sdk/log.py` | `log`, `install`, `get_logger` |
+| [`py/deps.md`](py/deps.md) | `sdk/deps.py` | `install_reqs`, `preview_reqs`, `install_reqs_json`, `preview_reqs_json` |
+| [`py/dispatcher.md`](py/dispatcher.md) | `sdk/dispatcher.py` | `CommandEntry`, `EventEntry`, `registration_scope`, `register_command`, `register_event`, `build_index`, `dispatch_command`, `dispatch_event` |
+| [`py/loader.md`](py/loader.md) | `sdk/loader.py` (+ `sdk/_meta.py`) | `read_meta`, `read_meta_json`, `reload_all`, `reload_scope`, `get_error_trace`, `get_adapter_error`, `get_context_class`, `call_adapter`, `run_task` |
+| [`py/state.md`](py/state.md) | `sdk/_state.py` | `CallScope`, `LeasedHandle`, `pause_event`, `configure`, `set_loop`, `set_paused`, `is_paused`, `wait_for_pause`, `use_scope`, `invoke`, `invoke_nowait`, `format_error_json` |
+| [`py/callbacks.md`](py/callbacks.md) | `sdk/_callbacks.py` | `CallbackRegistry` (`get`, `copy`, `replace`, `restore`, `clear`, `clear_by_field`) |
+| [`py/rei_rpc.md`](py/rei_rpc.md) | `rei_rpc.py` | `RpcBridge`, `serve`, `stop` |
+| [`py/adapters/com.whatsapp.md`](py/adapters/com.whatsapp.md) | `adapters/com.whatsapp.py` | `extract_context`, `confirm_send`, `before_send`, `click_send`, `before_insert`, `WhatsAppContext` |
 
 ---
 
@@ -112,27 +70,25 @@ Covers all **54** `HostBridge` RPC methods (with `*Suspend` fast-paths noted), `
 
 | Area | Python Doc | Kotlin Doc |
 | --- | --- | --- |
-| Status checks | [`py/core/context.md`](py/core/context.md) · [`py/internal/state.md`](py/internal/state.md) | [`kt/status.md`](kt/status.md) |
-| Screen, nodes & input | [`py/screen/snapshot.md`](py/screen/snapshot.md) · [`py/screen/actions.md`](py/screen/actions.md) | [`kt/screen.md`](kt/screen.md) |
-| RAM media CRUD & share | [`py/media/mem.md`](py/media/mem.md) | [`kt/mem.md`](kt/mem.md) |
-| Card / layer Canvas rendering | [`py/media/render.md`](py/media/render.md) | [`kt/render.md`](kt/render.md) |
-| Now playing, stickers & clipboard | [`py/media/media.md`](py/media/media.md) | [`kt/media_ime.md`](kt/media_ime.md) |
-| Confined external storage | [`py/system/storage.md`](py/system/storage.md) | [`kt/storage.md`](kt/storage.md) |
-| Bound session composer & send | [`py/core/context.md`](py/core/context.md) · [`py/adapters/com.whatsapp.md`](py/adapters/com.whatsapp.md) | [`kt/ctx_actions.md`](kt/ctx_actions.md) |
-| Custom overlays & leases | [`py/ui/overlay.md`](py/ui/overlay.md) | [`kt/overlay.md`](kt/overlay.md) |
-| Confirmation dialogs | [`py/ui/dialog.md`](py/ui/dialog.md) | [`kt/dialog.md`](kt/dialog.md) |
-| Custom notifications | [`py/ui/notifications.md`](py/ui/notifications.md) | [`kt/notifications.md`](kt/notifications.md) |
-| Display pill, toast, log & summary | [`py/ui/display.md`](py/ui/display.md) · [`py/system/log.md`](py/system/log.md) | [`kt/display_and_ui.md`](kt/display_and_ui.md) |
-| Jobs & AlarmManager tasks | [`py/system/jobs.md`](py/system/jobs.md) | [`kt/jobs.md`](kt/jobs.md) |
-| Device controls | [`py/system/device.md`](py/system/device.md) | [`kt/device.md`](kt/device.md) |
-| Encrypted env vars | [`py/system/env.md`](py/system/env.md) | [`kt/env.md`](kt/env.md) |
-| Worker RPC & bootstrap | [`py/internal/rei_rpc.md`](py/internal/rei_rpc.md) · [`py/internal/loader.md`](py/internal/loader.md) · [`py/internal/dispatcher.md`](py/internal/dispatcher.md) | [`kt/worker_host.md`](kt/worker_host.md) |
+| Status checks | [`py/context.md`](py/context.md) · [`py/state.md`](py/state.md) | [`kt/status.md`](kt/status.md) |
+| Screen, nodes & input | [`py/screen.md`](py/screen.md) | [`kt/screen.md`](kt/screen.md) |
+| Media, cards & clipboard | [`py/media.md`](py/media.md) | [`kt/mem.md`](kt/mem.md) · [`kt/render.md`](kt/render.md) · [`kt/media_ime.md`](kt/media_ime.md) |
+| Confined external storage | [`py/storage.md`](py/storage.md) | [`kt/storage.md`](kt/storage.md) |
+| Bound session composer & send | [`py/context.md`](py/context.md) · [`py/adapters/com.whatsapp.md`](py/adapters/com.whatsapp.md) | [`kt/ctx_actions.md`](kt/ctx_actions.md) |
+| Custom overlays & leases | [`py/overlay.md`](py/overlay.md) · [`py/callbacks.md`](py/callbacks.md) | [`kt/overlay.md`](kt/overlay.md) |
+| Confirmation dialogs | [`py/dialog.md`](py/dialog.md) | [`kt/dialog.md`](kt/dialog.md) |
+| Custom notifications | [`py/notifications.md`](py/notifications.md) · [`py/callbacks.md`](py/callbacks.md) | [`kt/notifications.md`](kt/notifications.md) |
+| Display pill, toast, log & summary | [`py/context.md`](py/context.md) · [`py/log.md`](py/log.md) | [`kt/display_and_ui.md`](kt/display_and_ui.md) |
+| Jobs & AlarmManager tasks | [`py/jobs.md`](py/jobs.md) | [`kt/jobs.md`](kt/jobs.md) |
+| Device controls | [`py/device.md`](py/device.md) | [`kt/device.md`](kt/device.md) |
+| Encrypted env vars | [`py/env.md`](py/env.md) | [`kt/env.md`](kt/env.md) |
+| Worker RPC & bootstrap | [`py/rei_rpc.md`](py/rei_rpc.md) · [`py/loader.md`](py/loader.md) · [`py/dispatcher.md`](py/dispatcher.md) | [`kt/worker_host.md`](kt/worker_host.md) |
 
 ---
 
 ## Plugin & Task Metadata Globals
 
-Parsed safely via `ast.literal_eval` in [`sdk/loader.py`](../app/src/main/python/sdk/loader.py) without executing module code (files > **2 MB** or containing null bytes are rejected).
+Parsed safely via `ast.literal_eval` in [`sdk/_meta.py`](../app/src/main/python/sdk/_meta.py) (re-exported by [`sdk/loader.py`](../app/src/main/python/sdk/loader.py)) without executing module code (files > **2 MB** or containing null bytes are rejected).
 
 | Global | Type | Default | Rules / Limits |
 | --- | --- | --- | --- |
@@ -148,7 +104,7 @@ Parsed safely via `ast.literal_eval` in [`sdk/loader.py`](../app/src/main/python
 | `REQS` | `list[str]` | `[]` | Pure-Python PyPI specs (`pkg`, `pkg==ver`, `pkg>=ver`), max 50 |
 | `ENV` | `list[str]` | `[]` | `^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`, max 64 (shown in the Env dialog) |
 | `SCHEDULE` | `str \| dict` | `None` | 5-field cron string or `{"every"|"after"|"at"|"cron": ...}` (tasks/) |
-| `EVENTS` | `list[str]` | `[]` | Task event names (max 32; see [`py/system/jobs.md`](py/system/jobs.md)) |
+| `EVENTS` | `list[str]` | `[]` | Task event names (max 32; see [`py/jobs.md`](py/jobs.md)) |
 | `ON_LAUNCH` | `list[str]` | `[]` | Package names triggering `main(event="on_launch", package=...)`, max 50 |
 | `ON_LEAVE` | `list[str]` | `[]` | Package names triggering `main(event="on_leave", package=...)`, max 50 |
 | `ALLOW_MULTIPLE` | `bool` | `False` | `False` skips overlapping runs of the same `job_id` |

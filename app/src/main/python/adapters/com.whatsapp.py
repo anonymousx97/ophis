@@ -133,23 +133,49 @@ def _find_owning_row(
     by_ref: dict[int, sdk.Node],
     row_ref_to_idx: dict[int, int],
 ) -> int | None:
-    return next((row_ref_to_idx[ref] for ref in _walk_ancestors(node, by_ref) if ref in row_ref_to_idx), None)
+    for ref in _walk_ancestors(node, by_ref):
+        if ref in row_ref_to_idx:
+            return row_ref_to_idx[ref]
+    return None
+
+
+def _is_inside_any(node: sdk.Node, ancestor_refs: set[int], by_ref: dict[int, sdk.Node]) -> bool:
+    if not ancestor_refs:
+        return False
+    for ref in _walk_ancestors(node, by_ref):
+        if ref in ancestor_refs:
+            return True
+    return False
+
+
+def _first_text(
+    nodes: list[sdk.Node],
+    view_id: str,
+    attr: str = "text",
+    fallback: str | None = None,
+) -> str | None:
+    for node in nodes:
+        if node.id != view_id:
+            continue
+        value = getattr(node, attr)
+        if value is None and fallback is not None:
+            value = getattr(node, fallback)
+        return _norm(value)
+    return None
 
 
 def _build_row(row: sdk.Node, descendants: list[sdk.Node], by_ref: dict[int, sdk.Node]) -> _Row:
-    bubble_refs = [d.ref for d in descendants if d.id == ID_QUOTED_BUBBLE and d.ref is not None]
+    bubble_refs = {d.ref for d in descendants if d.id == ID_QUOTED_BUBBLE and d.ref is not None}
     main_nodes: list[sdk.Node] = []
     bubble_nodes: list[sdk.Node] = []
     for d in descendants:
-        target = bubble_nodes if any(_is_descendant(d, b_ref, by_ref) for b_ref in bubble_refs) else main_nodes
-        target.append(d)
+        if _is_inside_any(d, bubble_refs, by_ref):
+            bubble_nodes.append(d)
+        else:
+            main_nodes.append(d)
 
     def _first(nodes: list[sdk.Node], view_id: str, attr: str = "text", fallback: str | None = None) -> str | None:
-        hit = next((n for n in nodes if n.id == view_id), None)
-        if hit is None:
-            return None
-        val = getattr(hit, attr)
-        return _norm(val if (val is not None or fallback is None) else getattr(hit, fallback))
+        return _first_text(nodes, view_id, attr=attr, fallback=fallback)
 
     sender = _first(main_nodes, ID_NAME_IN_GROUP)
     primary_body = _first(main_nodes, ID_MESSAGE_TEXT) or _first(main_nodes, ID_STICKER_IMAGE, attr="desc")

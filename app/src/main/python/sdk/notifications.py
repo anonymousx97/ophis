@@ -1,19 +1,18 @@
 from __future__ import annotations
 
 import json
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from . import _state
+from ._callbacks import CallbackRegistry
 from .errors import ActionFailed
 
 MAX_BUTTONS = 3
 _UNSET: Any = object()
 
-_lock = threading.RLock()
-_callbacks: dict[str, dict[str, Any]] = {}
+_registry = CallbackRegistry()
 
 
 @dataclass(frozen=True)
@@ -42,8 +41,7 @@ class NotificationHandle:
         on_tap: Callable[[], Any] | None = _UNSET,
         on_dismiss: Callable[[], Any] | None = _UNSET,
     ) -> NotificationHandle:
-        with _lock:
-            prev = dict(_callbacks.get(str(self.id)) or {})
+        prev = _registry.copy(str(self.id))
         prev_spec = prev.get("spec", {})
         return await show_notification(
             title=prev_spec.get("title", "") if title is _UNSET else (title or ""),
@@ -77,18 +75,11 @@ def _explicit_notif_id(existing: NotificationHandle | int | None) -> int | None:
 
 
 def clear_callbacks(notif_id: int | None = None) -> None:
-    with _lock:
-        if notif_id is None:
-            _callbacks.clear()
-        else:
-            _callbacks.pop(str(notif_id), None)
+    _registry.clear(None if notif_id is None else str(notif_id))
 
 
 def clear_module_callbacks(module_id: str) -> None:
-    with _lock:
-        stale = [nid for nid, entry in _callbacks.items() if entry.get("module_id") == module_id]
-        for nid in stale:
-            _callbacks.pop(nid, None)
+    _registry.clear_by_field("module_id", module_id)
 
 
 def _parse_buttons(
@@ -177,9 +168,7 @@ async def show_notification(
             "silent": bool(silent),
         },
     }
-    if explicit_id is not None:
-        with _lock:
-            _callbacks[str(explicit_id)] = cb_entry
+    prev_entry = _registry.replace(str(explicit_id), cb_entry) if explicit_id is not None else None
 
     try:
         posted = await _state.invoke(
@@ -190,15 +179,14 @@ async def show_notification(
         )
     except Exception:
         if explicit_id is not None:
-            clear_callbacks(explicit_id)
+            _registry.restore(str(explicit_id), prev_entry)
         raise
 
     if isinstance(posted, bool) or not isinstance(posted, int) or posted <= 0:
         if explicit_id is not None:
-            clear_callbacks(explicit_id)
+            _registry.restore(str(explicit_id), prev_entry)
         raise ActionFailed(action="show_notification", reason="notification_failed")
-    with _lock:
-        _callbacks[str(posted)] = cb_entry
+    _registry.replace(str(posted), cb_entry)
     return NotificationHandle(posted)
 
 
@@ -206,9 +194,7 @@ async def dispatch_callback(notif_id: int, event_kind: str, action_id: str = "")
     """Invoked by Kotlin SessionActionReceiver on the asyncio RPC loop."""
     from . import dispatcher
 
-    key = str(notif_id)
-    with _lock:
-        entry = _callbacks.get(key)
+    entry = _registry.get(str(notif_id))
     if entry is None:
         return json.dumps({"ok": False, "code": "missing_callback"})
 

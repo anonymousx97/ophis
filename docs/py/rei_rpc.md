@@ -1,6 +1,6 @@
 # Worker RPC Client (`rei_rpc.py`) *(Internal)*
 
-Source: [`app/src/main/python/rei_rpc.py`](../../../app/src/main/python/rei_rpc.py)
+Source: [`app/src/main/python/rei_rpc.py`](../../app/src/main/python/rei_rpc.py)
 
 Bundled-only `asyncio` abstract Unix socket RPC client (lives outside `filesDir/python/sdk/` so custom SDK edits cannot break IPC). Connects to `p1`'s `LocalServerSocket` (`\x00<socket_name>`), verifies peer UID via `SO_PEERCRED`, and uses a `16 MiB` line limit.
 

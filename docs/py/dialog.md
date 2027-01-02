@@ -1,6 +1,6 @@
 # Dialogs (`sdk.dialog`)
 
-Source: [`app/src/main/python/sdk/dialog.py`](../../../app/src/main/python/sdk/dialog.py), [`app/src/main/java/com/anonymousx97/rei/service/PromptStyle.kt`](../../../app/src/main/java/com/anonymousx97/rei/service/PromptStyle.kt)
+Source: [`app/src/main/python/sdk/dialog.py`](../../app/src/main/python/sdk/dialog.py), [`app/src/main/java/com/anonymousx97/rei/service/PromptStyle.kt`](../../app/src/main/java/com/anonymousx97/rei/service/PromptStyle.kt)
 
 Blocking monochrome SwiftSlate confirmation prompt (up to 3 buttons) routed through `MediaImeService` (docked/two-pane/floating) with `PromptOverlay` fallback.
 

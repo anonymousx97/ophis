@@ -3,16 +3,15 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
-import threading
 import uuid
 from collections.abc import Callable
 from typing import Any
 
 from . import _state
+from ._callbacks import CallbackRegistry
 from .errors import ActionFailed, ServicePaused
 
-_lock = threading.RLock()
-_callbacks: dict[str, dict[str, Any]] = {}
+_registry = CallbackRegistry()
 
 
 class OverlayAction:
@@ -69,10 +68,9 @@ class OverlayHandle(_state.LeasedHandle):
         self._wait_event = wait_event
         self._last_event_box = last_event_box if last_event_box is not None else [None]
         if leased:
-            with _lock:
-                entry = _callbacks.get(self.id)
-                if entry is not None:
-                    entry["stop_heartbeat"] = self._stop_heartbeat
+            entry = _registry.get(self.id)
+            if entry is not None:
+                entry["stop_heartbeat"] = self._stop_heartbeat
             self._ensure_heartbeat()
 
     async def update(self, spec: dict[str, Any] | None = None, **kwargs: Any) -> OverlayHandle:
@@ -80,14 +78,13 @@ class OverlayHandle(_state.LeasedHandle):
 
     async def wait(self, timeout: float | None = None) -> dict[str, Any] | None:
         """Suspend until a tap callback or dismiss fires (0% CPU, instant Pause wakeup)."""
-        with _lock:
-            entry = _callbacks.get(self.id)
-            ev = entry.get("wait_event") if entry is not None else self._wait_event
-            box = entry.get("last_event_box") if entry is not None else self._last_event_box
+        entry = _registry.get(self.id)
+        ev = entry.get("wait_event") if entry is not None else self._wait_event
+        box = entry.get("last_event_box") if entry is not None else self._last_event_box
         if ev is None:
             return dict(box[0]) if box[0] is not None else None
         if not ev.is_set():
-            pause_ev = _state._get_pause_event()
+            pause_ev = _state.pause_event()
             wait_task = asyncio.create_task(ev.wait())
             pause_task = asyncio.create_task(pause_ev.wait())
             try:
@@ -106,10 +103,9 @@ class OverlayHandle(_state.LeasedHandle):
                 for task in (wait_task, pause_task):
                     if not task.done():
                         task.cancel()
-        with _lock:
-            result = dict(box[0]) if box[0] is not None else None
-            box[0] = None
-            ev.clear()
+        result = dict(box[0]) if box[0] is not None else None
+        box[0] = None
+        ev.clear()
         return result
 
     async def dismiss(self) -> bool:
@@ -131,25 +127,15 @@ class OverlayHandle(_state.LeasedHandle):
 
 
 def clear_callbacks(overlay_id: str | None = None) -> None:
-    with _lock:
-        if overlay_id is None:
-            _callbacks.clear()
-        else:
-            _callbacks.pop(str(overlay_id), None)
+    _registry.clear(None if overlay_id is None else str(overlay_id))
 
 
 def clear_owner_callbacks(owner_id: str) -> None:
-    with _lock:
-        stale = [oid for oid, entry in _callbacks.items() if entry.get("owner_id") == owner_id]
-        for oid in stale:
-            _callbacks.pop(oid, None)
+    _registry.clear_by_field("owner_id", owner_id)
 
 
 def clear_module_callbacks(module_id: str) -> None:
-    with _lock:
-        stale = [oid for oid, entry in _callbacks.items() if entry.get("module_id") == module_id]
-        for oid in stale:
-            _callbacks.pop(oid, None)
+    _registry.clear_by_field("module_id", module_id)
 
 
 def _extract_callbacks(node: Any, action_map: dict[str, Callable[..., Any]], counter: list[int]) -> Any:
@@ -263,12 +249,13 @@ async def draw(
     except RuntimeError:
         wait_ev = None
 
-    with _lock:
-        prev = _callbacks.get(overlay_id)
-        box: list[dict[str, Any] | None] = (
-            prev["last_event_box"] if prev and "last_event_box" in prev else [None]
-        )
-        _callbacks[overlay_id] = {
+    prev = _registry.get(overlay_id)
+    box: list[dict[str, Any] | None] = (
+        prev["last_event_box"] if prev and "last_event_box" in prev else [None]
+    )
+    _registry.replace(
+        overlay_id,
+        {
             "owner_id": scope.owner_id,
             "module_id": scope.module_id,
             "expected_package": scope.expected_package,
@@ -276,7 +263,8 @@ async def draw(
             "on_dismiss": on_dismiss if callable(on_dismiss) else (prev.get("on_dismiss") if prev else None),
             "wait_event": (prev.get("wait_event") if prev and prev.get("wait_event") is not None else wait_ev),
             "last_event_box": box,
-        }
+        },
+    )
 
     try:
         ok = await _state.invoke(
@@ -287,25 +275,16 @@ async def draw(
             action="overlay.draw",
         )
     except Exception:
-        with _lock:
-            if prev is not None:
-                _callbacks[overlay_id] = prev
-            else:
-                _callbacks.pop(overlay_id, None)
+        _registry.restore(overlay_id, prev)
         raise
 
     if not ok:
-        with _lock:
-            if prev is not None:
-                _callbacks[overlay_id] = prev
-            else:
-                _callbacks.pop(overlay_id, None)
+        _registry.restore(overlay_id, prev)
         raise ActionFailed(action="overlay.draw", reason="overlay_failed")
 
-    with _lock:
-        cur = _callbacks.get(overlay_id, {})
-        ev = cur.get("wait_event")
-        out_box = cur.get("last_event_box")
+    cur = _registry.get(overlay_id) or {}
+    ev = cur.get("wait_event")
+    out_box = cur.get("last_event_box")
     return OverlayHandle(overlay_id, ev, out_box, leased=not raw.get("persist", False))
 
 
@@ -337,14 +316,12 @@ async def dispatch_callback(
         "selected_ids": selected_ids,
     }
 
-    with _lock:
-        entry = _callbacks.get(key)
+    entry = _registry.get(key)
     if entry is None:
         return json.dumps({"ok": False, "code": "missing_callback"})
 
     ev = entry.get("wait_event")
-    with _lock:
-        entry["last_event_box"][0] = event
+    entry["last_event_box"][0] = event
     if ev is not None:
         ev.set()
 

@@ -1,6 +1,6 @@
 # Dispatcher (`sdk.dispatcher`) *(Internal)*
 
-Source: [`app/src/main/python/sdk/dispatcher.py`](../../../app/src/main/python/sdk/dispatcher.py)
+Source: [`app/src/main/python/sdk/dispatcher.py`](../../app/src/main/python/sdk/dispatcher.py)
 
 In-memory registry of loaded commands and events plus coroutine-native dispatch (auto-wrapping plain sync handlers via `asyncio.to_thread()`). Called primarily by `sdk.app`, `sdk.loader`, and `rei_rpc.py`.
 
