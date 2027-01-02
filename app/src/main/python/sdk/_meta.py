@@ -24,6 +24,7 @@ CONFIG_KEYS = (
     "EVENTS",
     "ON_LAUNCH",
     "ON_LEAVE",
+    "SHARE_MIME",
     "ALLOW_MULTIPLE",
 )
 
@@ -111,6 +112,7 @@ def read_meta(file_path: str | Path) -> dict[str, Any]:
             raw.get("ON_LAUNCH"), lambda p: len(p) <= 255 and bool(_PKG_RE.match(p)), limit=50
         ),
         "on_leave": _clean_str_list(raw.get("ON_LEAVE"), lambda p: len(p) <= 255 and bool(_PKG_RE.match(p)), limit=50),
+        "share_mime": _clean_str_list(raw.get("SHARE_MIME"), lambda m: "/" in m and len(m) <= 80, limit=16),
         "allow_multiple": bool(raw.get("ALLOW_MULTIPLE", False)),
         "file": path.name,
         "path": str(path),

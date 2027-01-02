@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.anonymousx97.rei.ReiApp
 import com.anonymousx97.rei.manager.LogBuffer
 import com.anonymousx97.rei.mem.readStreamBoundedBytes
+import com.anonymousx97.rei.service.overlay.ActionDrawerOverlay
+import com.anonymousx97.rei.service.overlay.DrawerAction
 import com.anonymousx97.rei.ui.modules.queryDisplayName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,8 +20,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Handles opening or sharing `.py` files with Rei (`ACTION_VIEW` / `ACTION_SEND`) and prompts
- * the user to import the script directly as either a **Plugin** or a **Task**.
+ * Handles opening or sharing `.py` files with Rei (`ACTION_VIEW` / `ACTION_SEND`) and shows a
+ * bottom overlay drawer (falling back to `AlertDialog`) to import as a **Plugin** or **Task**.
  */
 class PyImportActivity : ComponentActivity() {
 
@@ -43,7 +45,7 @@ class PyImportActivity : ComponentActivity() {
                 return@launch
             }
             val (fileName, bytes) = loaded
-            showImportDialog(app, fileName, bytes)
+            showImportDrawerOrDialog(app, fileName, bytes)
         }
     }
 
@@ -76,65 +78,73 @@ class PyImportActivity : ComponentActivity() {
         return rawName to bytes
     }
 
-    private fun showImportDialog(app: ReiApp, fileName: String, bytes: ByteArray) {
+    private fun showImportDrawerOrDialog(app: ReiApp, fileName: String, bytes: ByteArray) {
         val fallbackId = fileName.removeSuffix(".py").replace(Regex("[^A-Za-z0-9._-]"), "_")
             .trim('.', '-', '_').ifEmpty { "imported_script" }
         val preview = try {
             when (val parsed = ModuleHeaderParser.parsePythonSource(bytes.toString(Charsets.UTF_8), fallbackId)) {
-                is ModuleParseResult.Success -> "ID: ${parsed.config.id}\nName: ${parsed.config.name}"
+                is ModuleParseResult.Success -> "ID: ${parsed.config.id} · Name: ${parsed.config.name}"
                 is ModuleParseResult.Error -> "File: $fileName"
             }
         } catch (_: Exception) {
             "File: $fileName"
         }
+        val subtitle = "$preview · ${bytes.size} bytes"
+        val shownOverlay = ActionDrawerOverlay.show(
+            context = app,
+            title = "Import $fileName",
+            subtitle = subtitle,
+            actions = listOf(
+                DrawerAction("Import as Plugin", primary = true) { runImportAsPlugin(app, bytes, fallbackId) },
+                DrawerAction("Import as Task", primary = false) { runImportAsTask(app, bytes, fallbackId) }
+            )
+        )
+        if (shownOverlay) {
+            finish()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Import $fileName")
-            .setMessage("Import this Python script into Rei as a Plugin or a Task?\n\n$preview\nSize: ${bytes.size} bytes")
-            .setPositiveButton("Plugin") { _, _ -> importAsPlugin(app, bytes, fallbackId) }
-            .setNeutralButton("Task") { _, _ -> importAsTask(app, bytes, fallbackId) }
+            .setMessage("Import this Python script into Rei as a Plugin or a Task?\n\n$subtitle")
+            .setPositiveButton("Plugin") { _, _ -> runImportAsPlugin(app, bytes, fallbackId); finish() }
+            .setNeutralButton("Task") { _, _ -> runImportAsTask(app, bytes, fallbackId); finish() }
             .setNegativeButton("Cancel") { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()
     }
 
-    private fun importAsPlugin(app: ReiApp, bytes: ByteArray, fallbackId: String) {
+    private fun runImportAsPlugin(app: ReiApp, bytes: ByteArray, fallbackId: String) {
         val prefix = app.commandManager.getTriggerPrefix()
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                app.moduleRuntime.store.installPythonBytes(bytes, fallbackId = fallbackId)
-            }
-            when (result) {
-                is ModuleInstallResult.Error -> {
-                    Toast.makeText(this@PyImportActivity, "Import failed: ${result.message}", Toast.LENGTH_LONG).show()
-                }
+        app.backendExecutor.execute {
+            val result = app.moduleRuntime.store.installPythonBytes(bytes, fallbackId = fallbackId)
+            val msg = when (result) {
+                is ModuleInstallResult.Error -> "Import failed: ${result.message}"
                 is ModuleInstallResult.Success -> {
-                    withContext(Dispatchers.IO) {
-                        app.moduleRuntime.onModuleInstalled(result.config.id, prefix)
-                    }
-                    Toast.makeText(this@PyImportActivity, "Imported plugin: ${result.config.name}", Toast.LENGTH_SHORT).show()
+                    app.moduleRuntime.onModuleInstalled(result.config.id, prefix)
+                    "Imported plugin: ${result.config.name}"
                 }
             }
-            finish()
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
-    private fun importAsTask(app: ReiApp, bytes: ByteArray, fallbackId: String) {
+    private fun runImportAsTask(app: ReiApp, bytes: ByteArray, fallbackId: String) {
         val prefix = app.commandManager.getTriggerPrefix()
-        lifecycleScope.launch {
-            val savedId = withContext(Dispatchers.IO) {
-                val source = bytes.toString(Charsets.UTF_8)
-                val safeId = when (val parsed = ModuleHeaderParser.parsePythonSource(source, fallbackId)) {
-                    is ModuleParseResult.Success -> parsed.config.id
-                    is ModuleParseResult.Error -> fallbackId
-                }
-                val dir = app.pythonHost.tasksDir
-                if (!dir.exists()) dir.mkdirs()
-                File(dir, "$safeId.py").writeBytes(bytes)
-                app.moduleRuntime.reloadScope("tasks", prefix)
-                safeId
+        app.backendExecutor.execute {
+            val source = bytes.toString(Charsets.UTF_8)
+            val safeId = when (val parsed = ModuleHeaderParser.parsePythonSource(source, fallbackId)) {
+                is ModuleParseResult.Success -> parsed.config.id
+                is ModuleParseResult.Error -> fallbackId
             }
-            Toast.makeText(this@PyImportActivity, "Imported task: tasks/$savedId.py", Toast.LENGTH_SHORT).show()
-            finish()
+            val dir = app.pythonHost.tasksDir
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, "$safeId.py").writeBytes(bytes)
+            app.moduleRuntime.reloadScope("tasks", prefix)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(app, "Imported task: tasks/$safeId.py", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

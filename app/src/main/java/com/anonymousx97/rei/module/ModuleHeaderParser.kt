@@ -48,6 +48,10 @@ object ModuleHeaderParser {
             .filter { ModuleLimits.isValidEnvKey(it) }
             .distinct()
             .take(ModuleLimits.MAX_ENV_KEYS)
+        val shareMime = readStringList(obj.optJSONArray("share_mime"))
+            .filter { "/" in it && it.length <= 80 }
+            .distinct()
+            .take(16)
 
         return ModuleParseResult.Success(
             ModuleConfig(
@@ -61,7 +65,8 @@ object ModuleHeaderParser {
                 triggers = triggers,
                 commands = commands,
                 reqs = reqs,
-                env = env
+                env = env,
+                shareMime = shareMime
             )
         )
     }
@@ -177,6 +182,12 @@ object ModuleHeaderParser {
             ?.take(ModuleLimits.MAX_ENV_KEYS)
             ?: emptyList()
 
+        val shareMime = parseListLiteral(fields["SHARE_MIME"])
+            ?.filter { "/" in it && it.length <= 80 }
+            ?.distinct()
+            ?.take(16)
+            ?: emptyList()
+
         return ModuleParseResult.Success(
             ModuleConfig(
                 id = id,
@@ -189,7 +200,8 @@ object ModuleHeaderParser {
                 triggers = triggers,
                 commands = commands,
                 reqs = reqs,
-                env = env
+                env = env,
+                shareMime = shareMime
             )
         )
     }

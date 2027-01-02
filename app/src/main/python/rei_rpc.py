@@ -28,6 +28,7 @@ _SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
 _SDK_ASYNC: dict[str, tuple[str, str]] = {
     "dispatch_command": ("sdk.dispatcher", "dispatch_command"),
     "dispatch_event": ("sdk.dispatcher", "dispatch_event"),
+    "dispatch_share": ("sdk.dispatcher", "dispatch_share"),
     "dispatch_notification_callback": ("sdk.notifications", "dispatch_callback"),
     "dispatch_overlay_callback": ("sdk.overlay", "dispatch_callback"),
     "run_task": ("sdk.loader", "run_task"),

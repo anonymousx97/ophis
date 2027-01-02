@@ -90,6 +90,29 @@ class Session:
             return register(fn)
         return register
 
+    def on_share(
+        self,
+        mime_pattern: str = "*/*",
+        fn: Callable[..., Any] | None = None,
+    ) -> Callable[..., Any]:
+        clean = mime_pattern.strip().lower() if isinstance(mime_pattern, str) else "*/*"
+        if not clean or ("/" not in clean and clean != "*"):
+            raise ValueError(f"Invalid MIME pattern: {mime_pattern!r}")
+
+        def register(handler: Callable[..., Any]) -> Callable[..., Any]:
+            if not callable(handler):
+                raise TypeError("Share handler must be callable")
+            dispatcher.register_share(
+                module_id=self._module_id,
+                mime_pattern=clean,
+                handler=handler,
+            )
+            return handler
+
+        if fn is not None:
+            return register(fn)
+        return register
+
 
 class App:
     def session(self, package: str) -> Session:

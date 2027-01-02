@@ -133,6 +133,15 @@ internal class ModuleRuntime(
             ?: ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
     }
 
+    fun findShareHandlers(mimeType: String): List<EffectiveModuleConfig> =
+        cachedSnapshots
+            .filter { snap ->
+                snap.effective.enabled &&
+                    !snap.errorState.autoPaused &&
+                    snap.effective.shareMime.any { pattern -> ModuleLimits.matchesMime(mimeType, pattern) }
+            }
+            .map { it.effective }
+
     fun isModulePackageAllowed(moduleId: String, packageName: String?): Boolean {
         if (securityGuard.isPaused()) return false
         val eff = cachedSnapshots.firstOrNull { it.effective.id == moduleId }?.effective

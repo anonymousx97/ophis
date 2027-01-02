@@ -193,6 +193,13 @@ internal class PythonWorkerClient(
             trackActive = true
         )
 
+    fun dispatchShare(moduleId: String, payloadJson: String): String? =
+        callWorkerStr(
+            "dispatch_share",
+            JSONArray().put(moduleId).put(payloadJson),
+            trackActive = true
+        )
+
     fun dispatchNotificationCallback(notifId: Int, eventKind: String, actionId: String = ""): String? =
         callWorkerStr(
             "dispatch_notification_callback",

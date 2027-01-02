@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import _state
-from .types import Event
+from .types import Event, ShareItem
 
 
 def _entry_str(entry: Any) -> str:
@@ -49,9 +49,20 @@ class EventEntry:
         return _entry_str(self)
 
 
+@dataclass(frozen=True)
+class ShareEntry:
+    module_id: str
+    mime_pattern: str
+    handler: Callable[..., Any]
+
+    def __str__(self) -> str:
+        return _entry_str(self)
+
+
 _lock = threading.RLock()
 _commands: dict[str, CommandEntry] = {}
 _events: list[EventEntry] = []
+_shares: list[ShareEntry] = []
 _seq = 0
 _reg_target: ContextVar[tuple[str, bool]] = ContextVar("rei_reg_target", default=("__repl__", False))
 
@@ -73,6 +84,7 @@ def clear_all() -> None:
     with _lock:
         _commands.clear()
         _events.clear()
+        _shares.clear()
 
 
 def clear_module(module_id: str) -> None:
@@ -80,6 +92,7 @@ def clear_module(module_id: str) -> None:
         for cid in [k for k, v in _commands.items() if v.module_id == module_id]:
             del _commands[cid]
         _events[:] = [e for e in _events if e.module_id != module_id]
+        _shares[:] = [s for s in _shares if s.module_id != module_id]
 
 
 def module_ids_for_bucket(is_builtin: bool) -> set[str]:
@@ -130,10 +143,31 @@ def register_event(
         _events.append(EventEntry(module_id=module_id, package=package, event_name=event_name, handler=handler))
 
 
+def register_share(
+    *,
+    module_id: str,
+    mime_pattern: str,
+    handler: Callable[..., Any],
+) -> None:
+    with _lock:
+        _shares.append(ShareEntry(module_id=module_id, mime_pattern=mime_pattern.lower(), handler=handler))
+
+
+def _mime_matches(mime_type: str, pattern: str) -> bool:
+    norm_mime = mime_type.strip().lower()
+    norm_pat = pattern.strip().lower()
+    if norm_pat in ("*/*", "*"):
+        return True
+    if norm_pat.endswith("/*"):
+        return norm_mime.startswith(norm_pat[:-1])
+    return norm_mime == norm_pat
+
+
 def build_index(global_prefix: str = ".") -> dict[str, Any]:
     with _lock:
         cmds = list(_commands.values())
         evs = list(_events)
+        shares = list(_shares)
 
     triggers: list[dict[str, Any]] = []
     for entry in cmds:
@@ -162,7 +196,11 @@ def build_index(global_prefix: str = ".") -> dict[str, Any]:
     for ev in evs:
         events_map.setdefault(ev.package, set()).add(ev.event_name)
     events_out = {pkg: sorted(names) for pkg, names in events_map.items()}
-    return {"triggers": triggers, "events": events_out}
+    shares_map: dict[str, set[str]] = {}
+    for sh in shares:
+        shares_map.setdefault(sh.module_id, set()).add(sh.mime_pattern)
+    shares_out = {mid: sorted(patterns) for mid, patterns in shares_map.items()}
+    return {"triggers": triggers, "events": events_out, "shares": shares_out}
 
 
 async def _invoke_callable(handler: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -254,3 +292,29 @@ async def dispatch_event(package_name: str, event_name: str, payload_json: str) 
                 }
             )
     return json.dumps({"ok": len(errors) == 0, "count": len(targets), "errors": errors}, ensure_ascii=False)
+
+
+async def dispatch_share(module_id: str, payload_json: str) -> str:
+    """Invoke matching `@s.on_share(mime)` handlers for `module_id` and return optional string result."""
+    data = json.loads(payload_json) if payload_json else {}
+    item = ShareItem.from_dict(data if isinstance(data, dict) else {})
+    with _lock:
+        targets = [s for s in _shares if s.module_id == module_id and _mime_matches(item.mime_type, s.mime_pattern)]
+    if not targets:
+        return json.dumps({"ok": False, "code": "missing_handler", "error": f"No share handler for {module_id}"})
+
+    scope = _state.CallScope(
+        owner_id=f"share:{module_id}:{item.mem_id or 'uri'}",
+        module_id=module_id,
+        cmd="on_share",
+    )
+    returned_text: str | None = None
+    try:
+        with _state.use_scope(scope, clear_refs=True):
+            for entry in targets:
+                res = await _invoke_callable(entry.handler, item)
+                if isinstance(res, str) and res.strip():
+                    returned_text = res
+        return json.dumps({"ok": True, "returned": returned_text}, ensure_ascii=False)
+    except Exception as exc:  # noqa: BLE001 — return share handler errors as JSON payload
+        return _state.format_error_json(exc, include_err_type=True)

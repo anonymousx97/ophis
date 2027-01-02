@@ -55,6 +55,14 @@ object ModuleLimits {
     }
 
     fun containsNullByte(bytes: ByteArray): Boolean = bytes.any { it == 0.toByte() }
+
+    fun matchesMime(mimeType: String, pattern: String): Boolean {
+        val normMime = mimeType.trim().lowercase()
+        val normPat = pattern.trim().lowercase()
+        if (normPat == "*/*" || normPat == "*") return true
+        if (normPat.endsWith("/*")) return normMime.startsWith(normPat.dropLast(1))
+        return normMime == normPat
+    }
 }
 
 /**
@@ -71,7 +79,8 @@ data class ModuleConfig(
     val triggers: List<String> = emptyList(),
     val commands: List<String> = emptyList(),
     val reqs: List<String> = emptyList(),
-    val env: List<String> = emptyList()
+    val env: List<String> = emptyList(),
+    val shareMime: List<String> = emptyList()
 )
 
 /**
@@ -106,7 +115,8 @@ data class EffectiveModuleConfig(
     val commands: List<String>,
     val reqs: List<String>,
     val env: List<String> = emptyList(),
-    val maxActionsPerMin: Int = ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
+    val maxActionsPerMin: Int = ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN,
+    val shareMime: List<String> = emptyList()
 ) {
     fun fullTriggers(globalPrefix: String): List<String> {
         val prefixes = if (triggers.isNotEmpty()) triggers else listOf(globalPrefix)
@@ -145,7 +155,8 @@ fun mergeModuleConfig(header: ModuleConfig, override: ModuleOverride?): Effectiv
         env = header.env.filter { ModuleLimits.isValidEnvKey(it) }.distinct().take(ModuleLimits.MAX_ENV_KEYS),
         maxActionsPerMin = override?.maxActionsPerMin
             ?.coerceIn(0, ModuleLimits.MAX_ACTIONS_PER_MIN_CAP)
-            ?: ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN
+            ?: ModuleLimits.DEFAULT_MAX_ACTIONS_PER_MIN,
+        shareMime = header.shareMime.filter { "/" in it }.distinct().take(16)
     )
 
 data class ModuleErrorState(

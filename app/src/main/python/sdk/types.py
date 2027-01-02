@@ -419,3 +419,22 @@ class StorageEntry:
             size=data.get("size", 0),
             mtime=data.get("mtime", 0),
         )
+
+
+@dataclass(frozen=True)
+class ShareItem:
+    mem_id: str = ""
+    mime_type: str = "application/octet-stream"
+    display_name: str = ""
+    size_bytes: int = 0
+    content_uri: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ShareItem:
+        return cls(
+            mem_id=data.get("mem_id", ""),
+            mime_type=data.get("mime_type", "application/octet-stream"),
+            display_name=data.get("display_name", ""),
+            size_bytes=data.get("size_bytes", 0),
+            content_uri=data.get("content_uri"),
+        )
